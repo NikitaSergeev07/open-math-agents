@@ -6,7 +6,7 @@ In an even polygon with two points outside the chosen core, failure of the
 distance bound pairs every core point with another at the same distance from
 each exterior vertex different from the center. From every core vertex, each
 exterior distance must already occur inside the core. In a polygon without such
-a core, every vertex of a counterexample has three equidistant neighbors.
+a core, a counterexample cannot lie on an ellipse, and every vertex has three equidistant neighbors.
 The orientation and deletion lemmas follow reduction Erdos982.erdos_982.R1. -/
 
 namespace OMA.R_Erdos982_erdos_982_R3
@@ -92,6 +92,122 @@ private theorem one_le {n : Nat} [NeZero n] (hn : 2 ≤ n) (p : Fin n → ℝ²)
     ⟨_, ⟨⟨1, by omega⟩, fun h => by simp [Fin.ext_iff] at h, rfl⟩⟩
   exact (Set.ncard_pos hfin).mpr hne
 
+/-- On either semicircle, the dot product with an extreme anchor strictly
+increases with the horizontal coordinate toward that anchor. -/
+private lemma dot_increases {C T x y u v : ℝ} (hxy : x < y)
+    (hx : -C ≤ x) (hy : y ≤ C) (hu : |T| ≤ u) (hv : |T| ≤ v)
+    (circle : x^2+u^2 = y^2+v^2) :
+    0 < C*(y-x)+T*(v-u) := by
+  have hc : 0 < C := by linarith
+  by_cases hn : u+v = 0
+  · have := abs_nonneg T
+    have hu0 : u = 0 := by linarith
+    have hv0 : v = 0 := by linarith
+    rw [hu0, hv0]
+    simpa using mul_pos hc (sub_pos.mpr hxy)
+  have hsum : 0 < u+v := by have := abs_nonneg T; grind
+  have hsmall : |x+y| < 2*C := abs_lt.mpr ⟨by linarith, by linarith⟩
+  have hb : T*(x+y) < C*(u+v) := by
+    calc
+      T*(x+y) ≤ |T*(x+y)| := le_abs_self _
+      _ = |T| * |x+y| := abs_mul _ _
+      _ ≤ ((u+v)/2)*|x+y| :=
+        mul_le_mul_of_nonneg_right (by linarith) (abs_nonneg _)
+      _ < ((u+v)/2)*(2*C) :=
+        mul_lt_mul_of_pos_left hsmall (by linarith)
+      _ = C*(u+v) := by ring
+  have hfac : (C*(y-x)+T*(v-u))*(u+v) = (y-x)*(C*(u+v)-T*(x+y)) := by
+    nlinarith only [congrArg (fun w : ℝ => T*w) circle]
+  exact pos_of_mul_pos_left (hfac.symm ▸ mul_pos (sub_pos.mpr hxy) (sub_pos.mpr hb)) hsum.le
+
+private lemma same_upper {A B C T x y u v : ℝ} (hB : 0 < B) (hA : B ≤ A)
+    (hx : |x| ≤ C) (hy : |y| ≤ C) (hu : 0 ≤ u) (hv : 0 ≤ v)
+    (anchor : C^2+T^2=1) (p : x^2+u^2=1) (q : y^2+v^2=1)
+    (h : A*(x-C)^2+B*(u-T)^2=A*(y-C)^2+B*(v-T)^2) : x=y ∧ u=v := by
+  obtain ⟨hx₁,hx₂⟩ := abs_le.mp hx
+  obtain ⟨hy₁,hy₂⟩ := abs_le.mp hy
+  have htu : |T| ≤ u := by
+    nlinarith [mul_nonneg (by linarith : 0 ≤ C-x) (by linarith : 0 ≤ C+x), sq_abs T, abs_nonneg T]
+  have htv : |T| ≤ v := by
+    nlinarith [mul_nonneg (by linarith : 0 ≤ C-y) (by linarith : 0 ≤ C+y), sq_abs T, abs_nonneg T]
+  have ordered : ∀ (i j a b : ℝ), i < j → -C ≤ i → j ≤ C → |T| ≤ a → |T| ≤ b →
+      i^2+a^2=1 → j^2+b^2=1 →
+      A*(i-C)^2+B*(a-T)^2 ≠ A*(j-C)^2+B*(b-T)^2 := by
+    intro i j a b hij hi hj ha hb hpi hpj
+    have hp := dot_increases hij hi hj ha hb (hpi.trans hpj.symm)
+    have hpos := mul_pos hB hp
+    have hweak := mul_nonneg (sub_nonneg.mpr hA)
+      (mul_nonneg (sub_nonneg.mpr hij.le) (show 0 ≤ 2*C-i-j by linarith))
+    intro he
+    nlinarith only [he, hpos, hweak, congrArg (fun w : ℝ => B*w) (hpi.trans hpj.symm)]
+  have heq : x = y := by
+    rcases lt_trichotomy x y with hlt | heq | hgt
+    · exact (ordered x y u v hlt hx₁ hy₂ htu htv p q h).elim
+    · exact heq
+    · exact (ordered y x v u hgt hy₁ hx₂ htv htu q p h.symm).elim
+  exact ⟨heq, by subst y; nlinarith⟩
+
+private lemma same_side {A B C T x y u v : ℝ} (hB : 0 < B) (hA : B ≤ A)
+    (hx : |x| ≤ |C|) (hy : |y| ≤ |C|) (side : (0 ≤ u) ↔ (0 ≤ v))
+    (anchor : C^2+T^2=1) (p : x^2+u^2=1) (q : y^2+v^2=1)
+    (h : A*(x-C)^2+B*(u-T)^2=A*(y-C)^2+B*(v-T)^2) : x=y ∧ u=v := by
+  wlog positive : 0 ≤ C generalizing C x y
+  · obtain ⟨h₁,h₂⟩ := this (C := -C) (x := -x) (y := -y)
+      (by simpa) (by simpa) (by simpa) (by simpa) (by simpa)
+      (by convert h using 1 <;> ring) (by linarith)
+    exact ⟨by linarith, h₂⟩
+  rw [abs_of_nonneg positive] at hx hy
+  by_cases hu : 0 ≤ u
+  · exact same_upper hB hA hx hy hu (side.mp hu) anchor p q h
+  · have hv : ¬ 0 ≤ v := fun hv => hu (side.mpr hv)
+    obtain ⟨h₁,h₂⟩ := same_upper (T := -T) (u := -u) (v := -v) hB hA hx hy
+      (by linarith) (by linarith) (by simpa) (by simpa) (by simpa)
+      (by convert h using 1 <;> ring)
+    exact ⟨h₁, by linarith⟩
+
+/-- Finite subsets of any ellipse in principal-axis coordinates satisfy the
+pinned distance bound. The weights A and B are the squared semiaxis lengths.
+The distance hypothesis also accommodates translated or rotated ellipses. -/
+private theorem pinned_ellipse {n : ℕ} (hn : 0 < n) (p : Fin n → EuclideanSpace ℝ (Fin 2))
+    (hi : Function.Injective p) (X Y : Fin n → ℝ) {A B : ℝ} (hB : 0 < B) (hA : B ≤ A)
+    (unit : ∀ i, (X i)^2+(Y i)^2=1)
+    (metric : ∀ i j, dist (p i) (p j)^2=A*(X j-X i)^2+B*(Y j-Y i)^2) :
+    ∃ v, n/2 ≤ {d : ℝ | ∃ j, j ≠ v ∧ d = dist (p v) (p j)}.ncard := by
+  classical
+  have : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
+  obtain ⟨v, _, maxX⟩ := Finset.univ.exists_max_image (fun i => |X i|) Finset.univ_nonempty
+  let others := Finset.univ.erase v
+  let f (i : Fin n) := dist (p v) (p i)
+  let lengths := others.image f
+  have all_lengths : (↑lengths : Set ℝ) = {d : ℝ | ∃ j, j ≠ v ∧ d = dist (p v) (p j)} := by
+    ext d
+    simp [lengths, others, f, eq_comm]
+  refine ⟨v, ?_⟩
+  rw [← all_lengths, Set.ncard_coe_finset]
+  have count : others.card = n-1 := by simp [others]
+  by_contra! h
+  obtain ⟨d, _, hd⟩ := Finset.exists_lt_card_fiber_of_mul_lt_card_of_maps_to
+    (fun i (hmem : i ∈ others) => Finset.mem_image_of_mem f hmem)
+    (show lengths.card * 2 < others.card by omega)
+  let fiber := others.filter (fun i => f i = d)
+  let color (i : Fin n) := decide (0 ≤ Y i)
+  have bound : fiber.card ≤ (Finset.univ : Finset Bool).card := by
+    apply Finset.card_le_card_of_injOn color (fun _ _ => Finset.mem_univ _)
+    intro i hi' j hj' hcol
+    have eqd := (Finset.mem_filter.mp (show i ∈ fiber from hi')).2.trans
+      (Finset.mem_filter.mp (show j ∈ fiber from hj')).2.symm
+    have heq : A*(X i-X v)^2+B*(Y i-Y v)^2 = A*(X j-X v)^2+B*(Y j-Y v)^2 := by
+      rw [← metric v i, ← metric v j]
+      exact congrArg (fun z : ℝ => z^2) eqd
+    obtain ⟨ex,ey⟩ := same_side hB hA (maxX i (Finset.mem_univ i)) (maxX j (Finset.mem_univ j))
+      (by simpa [color] using hcol) (unit v) (unit i) (unit j) heq
+    have zero := metric i j
+    rw [ex, ey] at zero
+    simp only [sub_self, zero_pow (by decide : 2 ≠ 0), mul_zero, add_zero] at zero
+    exact hi (dist_eq_zero.mp (by nlinarith only [zero]))
+  have hf : 2 < fiber.card := hd
+  exact hf.not_ge (by simpa using bound)
+
 /-- Resolve the circular-core configurations with paired equal distances. -/
 def H1 : Prop := ∀ m : ℕ, 2 ≤ m → ∀ p : Fin (2 * m) → ℝ²,
   Function.Injective p → IsCcwConvexPolygon p →
@@ -101,11 +217,14 @@ def H1 : Prop := ∀ m : ℕ, 2 ≤ m → ∀ p : Fin (2 * m) → ℝ²,
     (∀ j ∈ S, ∀ v, v ∉ S → ∃ t ∈ S, t ≠ j ∧ dist (p j) (p t) = dist (p j) (p v)) →
     ∃ v, m ≤ ({d : ℝ | ∃ j, j ≠ v ∧ d = dist (p v) (p j)}).ncard
 
-/-- Exclude a counterexample with no such core and a triple at every vertex. -/
+/-- Exclude a nonelliptic counterexample without such a core and with a triple at every vertex. -/
 def H2 : Prop := ∀ m : ℕ, 2 ≤ m → ∀ p : Fin (2 * m) → ℝ²,
   Function.Injective p → IsCcwConvexPolygon p →
   (¬ ∃ (S : Finset (Fin (2 * m))) (c : ℝ²) (r : ℝ),
     (S.card + 2 = 2 * m ∧ 0 < r ∧ ∀ j ∈ S, dist (p j) c = r)) →
+  ¬ (∃ (X Y : Fin (2*m) → ℝ) (A B : ℝ), 0 < B ∧ B ≤ A ∧
+    (∀ i, (X i)^2+(Y i)^2=1) ∧
+    ∀ i j, dist (p i) (p j)^2=A*(X j-X i)^2+B*(Y j-Y i)^2) →
   (∀ v, ∃ d : ℝ, 2 < ((Finset.univ.erase v).filter (fun j => dist (p v) (p j) = d)).card) →
     ∃ v, m ≤ ({d : ℝ | ∃ j, j ≠ v ∧ d = dist (p v) (p j)}).ncard
 
@@ -192,7 +311,14 @@ private lemma even_case (h₁ : H1) (h₂ : H2) {m : ℕ} (hm : 2 ≤ m)
     (S.card + 2 = 2 * m ∧ 0 < r ∧ ∀ j ∈ S, dist (p j) c = r)
   · obtain ⟨S,c,r,h⟩ := core
     exact h₁ m hm p hi hc S c r h (core_pairs hi h bad) (anchor_chords hi h bad)
-  · apply h₂ m hm p hi hc core
+  · have notEllipse : ¬ (∃ (X Y : Fin (2*m) → ℝ) (A B : ℝ), 0 < B ∧ B ≤ A ∧
+    (∀ i, (X i)^2+(Y i)^2=1) ∧
+    ∀ i j, dist (p i) (p j)^2=A*(X j-X i)^2+B*(Y j-Y i)^2) := by
+      rintro ⟨X,Y,A,B,hB,hA,unit,metric⟩
+      obtain ⟨v,hv⟩ := pinned_ellipse (by omega) p hi X Y hB hA unit metric
+      have hb := bad v
+      omega
+    apply h₂ m hm p hi hc core notEllipse
     intro v
     let T := Finset.univ.erase v
     let f := fun j => dist (p v) (p j)
