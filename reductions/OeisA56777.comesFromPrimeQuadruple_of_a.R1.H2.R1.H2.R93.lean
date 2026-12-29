@@ -1,12 +1,15 @@
 import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
-A056777: far-hyperbola sector reduces to a finite gap certificate.
+A056777: excludes the entire far-hyperbola sector.
 If d=p-r, k is the cofactor support count and dq>=2r(p-1),
 the exact cubic defect gives rd<12k(p-1). Together 80k<=r
-gives d<15k, and p divides d^3+d^2+6d-6. The fixed quartic
-dyadic carrier forces k<136 and d<2040. Thus the far branch
-is reducible to finitely many gap divisors. No finite
-enumeration is assumed by this proof; the full task remains open.
+gives d<15k; p divides d^3+d^2+6d-6. The fixed quartic
+dyadic carrier forces k<136 and d<2040. For every one of the
+339 positive gaps divisible by six, explicit factorization and
+kernel-checked binary Lucas/Pratt certificates exclude all
+possible prime divisors p>r>=4096 with r mod48=35 and the
+necessary dyadic condition. No oracle or native_decide.
+This excludes the unbounded far-q branch, not the full conjecture.
 Credit @eruannaarte #400643 for earlier shape and weaker gap.
 -/
 /-
@@ -5206,6 +5209,2483 @@ theorem far_gap_finite194 {r p q k B:ℕ}
   exact ⟨hK,hG2,by omega,hD⟩
 
 end Pair78
+open scoped BigOperators
+namespace OMA.Cert195
+private def primCarrier178 (r:ℕ):ℕ:=r^4+4*r^2+7*r+6
+private def gapCarrier194 (d:ℕ):ℕ:=d^3+d^2+6*d-6
+/-- Structurally recursive binary modular exponentiation. The
+64-bit exponent cap easily covers all finite factor certificates. -/
+private def modpowFuel194 (n a:ℕ) : ℕ→ℕ→ℕ
+  | 0, _ => 1%n
+  | fuel+1, e =>
+    if e=0 then 1%n else
+      let x:=modpowFuel194 n a fuel (e/2)
+      if e%2=0 then (x*x)%n else (a*x*x)%n
+
+private def modpow194 (n a e:ℕ):ℕ:=modpowFuel194 n a 64 e
+
+private theorem modpowFuel_cast194 (n a fuel e:ℕ) (he:e<2^fuel):
+    ((modpowFuel194 n a fuel e:ℕ):ZMod n)=(a:ZMod n)^e := by
+  induction fuel generalizing e with
+  | zero =>
+    have E:e=0:=by simpa using he
+    rw[E]
+    simp[modpowFuel194,ZMod.natCast_mod]
+  | succ fuel ih =>
+    rw[modpowFuel194]
+    by_cases h0:e=0
+    · simp[h0,ZMod.natCast_mod]
+    rw[if_neg h0]
+    have hlt:e/2<2^fuel := by rw[Nat.div_lt_iff_lt_mul (by decide:0<2)];simpa[pow_succ] using he
+    have H:=ih (e/2) hlt
+    split_ifs with h1
+    · rw[ZMod.natCast_mod,Nat.cast_mul,H,←pow_add]
+      congr 1
+      omega
+    · rw[ZMod.natCast_mod,Nat.cast_mul,Nat.cast_mul,H]
+      calc
+        _=(a:ZMod n)^(1+e/2+e/2):=by rw[pow_add,pow_add,pow_one]
+        _=_:=by congr 1;omega
+
+private theorem modpow_cast194 (n a e:ℕ)(he:e<2^64) :
+    ((modpow194 n a e:ℕ):ZMod n)=(a:ZMod n)^e :=
+  modpowFuel_cast194 n a 64 e he
+
+private theorem modpow_lt194 {n:ℕ}(hn:0<n)(a e:ℕ):modpow194 n a e<n := by
+  unfold modpow194
+  rw[modpowFuel194]
+  split_ifs <;> exact Nat.mod_lt _ hn
+
+private theorem prime_mem_list194 {p:ℕ} (L:List ℕ)
+    (hp:p.Prime)(hd:p∣L.prod)(hP:∀ t∈L,t.Prime):p∈L := by
+  induction L with
+  | nil=>exfalso;exact hp.not_dvd_one (by simpa only[List.prod_nil] using hd)
+  | cons t L ih=>
+    rw[List.prod_cons] at hd
+    rcases hp.dvd_mul.mp hd with h|h
+    · have E: p=t := (Nat.prime_dvd_prime_iff_eq hp (hP t List.mem_cons_self)).mp h
+      rw[E]
+      exact List.mem_cons_self
+    · apply List.mem_cons_of_mem
+      apply ih h
+      intro v hv
+      exact hP v (List.mem_cons_of_mem _ hv)
+
+private theorem pratt194 (n a:ℕ)(L:List ℕ)(hn:1<n)(hn64:n<2^64)
+    (hF:L.prod=n-1)(hP:∀ t∈L,t.Prime)
+    (ha:modpow194 n a (n-1)=1)
+    (hb:∀ q∈L,modpow194 n a ((n-1)/q)≠1): n.Prime := by
+  have he:n-1<2^64:=by omega
+  apply lucas_primality n (a:ZMod n)
+  · rw[←modpow_cast194 n a _ he,ha,Nat.cast_one]
+  · intro q hq hqd H
+    have hqL: q∈L:=prime_mem_list194 L hq (hF.symm ▸ hqd) hP
+    have he2:(n-1)/q<2^64:=(Nat.div_le_self _ _).trans_lt he
+    have H1:((modpow194 n a ((n-1)/q):ℕ):ZMod n)=((1:ℕ):ZMod n):=by rw[modpow_cast194 n a _ he2];simpa using H
+    have H2:=(ZMod.natCast_eq_natCast_iff' _ _ _).mp H1
+    rw[Nat.mod_eq_of_lt (modpow_lt194 (by omega) a _),Nat.mod_eq_of_lt hn] at H2
+    exact hb q hqL H2
+
+
+private def allP195 (P:ℕ→Prop) : List ℕ→Prop
+  | [] => True
+  | t::ts => P t ∧ allP195 P ts
+
+private theorem allMem195 {P:ℕ→Prop}{L:List ℕ}(h:allP195 P L) :
+    ∀ t∈L,P t := by
+  induction L with
+  | nil => simp
+  | cons t L ih =>
+    obtain ⟨H,T⟩ := h
+    intro x hx
+    rcases List.mem_cons.mp hx with hx|hx
+    · rw[hx]
+      exact H
+    · exact ih T x hx
+
+private theorem cert195 (n a:ℕ)(L:List ℕ)
+    (hc:1<n ∧ n<2^64 ∧ L.prod=n-1 ∧ modpow194 n a (n-1)=1 ∧
+      (∀ q∈L,modpow194 n a ((n-1)/q)≠1))
+    (hP:allP195 Nat.Prime L):n.Prime :=
+  pratt194 n a L hc.1 hc.2.1 hc.2.2.1 (allMem195 hP) hc.2.2.2.1 hc.2.2.2.2
+
+private theorem c4111 : Nat.Prime 4111 := cert195 4111 12 [2, 3, 5, 137] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4133 : Nat.Prime 4133 := cert195 4133 2 [2, 2, 1033] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4201 : Nat.Prime 4201 := cert195 4201 11 [2, 2, 2, 3, 5, 5, 7] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4243 : Nat.Prime 4243 := cert195 4243 2 [2, 3, 7, 101] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4337 : Nat.Prime 4337 := cert195 4337 3 [2, 2, 2, 2, 271] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4349 : Nat.Prime 4349 := cert195 4349 2 [2, 2, 1087] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4373 : Nat.Prime 4373 := cert195 4373 2 [2, 2, 1093] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4447 : Nat.Prime 4447 := cert195 4447 3 [2, 3, 3, 13, 19] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4483 : Nat.Prime 4483 := cert195 4483 2 [2, 3, 3, 3, 83] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4519 : Nat.Prime 4519 := cert195 4519 3 [2, 3, 3, 251] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4561 : Nat.Prime 4561 := cert195 4561 11 [2, 2, 2, 2, 3, 5, 19] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4649 : Nat.Prime 4649 := cert195 4649 3 [2, 2, 2, 7, 83] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4679 : Nat.Prime 4679 := cert195 4679 11 [2, 2339] (by decide +kernel) ⟨by norm_num,by norm_num,True.intro⟩
+private theorem c4759 : Nat.Prime 4759 := cert195 4759 3 [2, 3, 13, 61] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4789 : Nat.Prime 4789 := cert195 4789 2 [2, 2, 3, 3, 7, 19] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4801 : Nat.Prime 4801 := cert195 4801 7 [2, 2, 2, 2, 2, 2, 3, 5, 5] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4909 : Nat.Prime 4909 := cert195 4909 6 [2, 2, 3, 409] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4919 : Nat.Prime 4919 := cert195 4919 13 [2, 2459] (by decide +kernel) ⟨by norm_num,by norm_num,True.intro⟩
+private theorem c4973 : Nat.Prime 4973 := cert195 4973 2 [2, 2, 11, 113] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c5011 : Nat.Prime 5011 := cert195 5011 2 [2, 3, 5, 167] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c5077 : Nat.Prime 5077 := cert195 5077 2 [2, 2, 3, 3, 3, 47] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c5099 : Nat.Prime 5099 := cert195 5099 2 [2, 2549] (by decide +kernel) ⟨by norm_num,by norm_num,True.intro⟩
+private theorem c5189 : Nat.Prime 5189 := cert195 5189 2 [2, 2, 1297] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c5237 : Nat.Prime 5237 := cert195 5237 3 [2, 2, 7, 11, 17] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c5399 : Nat.Prime 5399 := cert195 5399 7 [2, 2699] (by decide +kernel) ⟨by norm_num,by norm_num,True.intro⟩
+private theorem c5407 : Nat.Prime 5407 := cert195 5407 3 [2, 3, 17, 53] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c5437 : Nat.Prime 5437 := cert195 5437 5 [2, 2, 3, 3, 151] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c5779 : Nat.Prime 5779 := cert195 5779 2 [2, 3, 3, 3, 107] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c5813 : Nat.Prime 5813 := cert195 5813 2 [2, 2, 1453] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6037 : Nat.Prime 6037 := cert195 6037 5 [2, 2, 3, 503] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6113 : Nat.Prime 6113 := cert195 6113 3 [2, 2, 2, 2, 2, 191] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6217 : Nat.Prime 6217 := cert195 6217 5 [2, 2, 2, 3, 7, 37] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6491 : Nat.Prime 6491 := cert195 6491 2 [2, 5, 11, 59] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6661 : Nat.Prime 6661 := cert195 6661 6 [2, 2, 3, 3, 5, 37] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6691 : Nat.Prime 6691 := cert195 6691 2 [2, 3, 5, 223] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6827 : Nat.Prime 6827 := cert195 6827 2 [2, 3413] (by decide +kernel) ⟨by norm_num,by norm_num,True.intro⟩
+private theorem c6829 : Nat.Prime 6829 := cert195 6829 2 [2, 2, 3, 569] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6833 : Nat.Prime 6833 := cert195 6833 3 [2, 2, 2, 2, 7, 61] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6841 : Nat.Prime 6841 := cert195 6841 22 [2, 2, 2, 3, 3, 5, 19] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6907 : Nat.Prime 6907 := cert195 6907 2 [2, 3, 1151] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6959 : Nat.Prime 6959 := cert195 6959 7 [2, 7, 7, 71] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6991 : Nat.Prime 6991 := cert195 6991 6 [2, 3, 5, 233] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c7019 : Nat.Prime 7019 := cert195 7019 2 [2, 11, 11, 29] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c7069 : Nat.Prime 7069 := cert195 7069 2 [2, 2, 3, 19, 31] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c7459 : Nat.Prime 7459 := cert195 7459 2 [2, 3, 11, 113] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c7573 : Nat.Prime 7573 := cert195 7573 2 [2, 2, 3, 631] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c7703 : Nat.Prime 7703 := cert195 7703 5 [2, 3851] (by decide +kernel) ⟨by norm_num,by norm_num,True.intro⟩
+private theorem c7867 : Nat.Prime 7867 := cert195 7867 3 [2, 3, 3, 19, 23] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c8147 : Nat.Prime 8147 := cert195 8147 2 [2, 4073] (by decide +kernel) ⟨by norm_num,by norm_num,True.intro⟩
+private theorem c8243 : Nat.Prime 8243 := cert195 8243 2 [2, 13, 317] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c8461 : Nat.Prime 8461 := cert195 8461 6 [2, 2, 3, 3, 5, 47] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c8527 : Nat.Prime 8527 := cert195 8527 5 [2, 3, 7, 7, 29] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c8629 : Nat.Prime 8629 := cert195 8629 6 [2, 2, 3, 719] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c8747 : Nat.Prime 8747 := cert195 8747 2 [2, 4373] (by decide +kernel) ⟨by norm_num,c4373,True.intro⟩
+private theorem c9041 : Nat.Prime 9041 := cert195 9041 3 [2, 2, 2, 2, 5, 113] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c9157 : Nat.Prime 9157 := cert195 9157 6 [2, 2, 3, 7, 109] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c9277 : Nat.Prime 9277 := cert195 9277 5 [2, 2, 3, 773] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c9343 : Nat.Prime 9343 := cert195 9343 5 [2, 3, 3, 3, 173] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c9497 : Nat.Prime 9497 := cert195 9497 3 [2, 2, 2, 1187] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c9679 : Nat.Prime 9679 := cert195 9679 3 [2, 3, 1613] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c10159 : Nat.Prime 10159 := cert195 10159 3 [2, 3, 1693] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c10273 : Nat.Prime 10273 := cert195 10273 10 [2, 2, 2, 2, 2, 3, 107] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c10657 : Nat.Prime 10657 := cert195 10657 7 [2, 2, 2, 2, 2, 3, 3, 37] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c10771 : Nat.Prime 10771 := cert195 10771 3 [2, 3, 5, 359] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c10837 : Nat.Prime 10837 := cert195 10837 2 [2, 2, 3, 3, 7, 43] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c10853 : Nat.Prime 10853 := cert195 10853 2 [2, 2, 2713] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c10939 : Nat.Prime 10939 := cert195 10939 3 [2, 3, 1823] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c10987 : Nat.Prime 10987 := cert195 10987 2 [2, 3, 1831] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c11071 : Nat.Prime 11071 := cert195 11071 3 [2, 3, 3, 3, 5, 41] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c11131 : Nat.Prime 11131 := cert195 11131 2 [2, 3, 5, 7, 53] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c11731 : Nat.Prime 11731 := cert195 11731 3 [2, 3, 5, 17, 23] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c12109 : Nat.Prime 12109 := cert195 12109 6 [2, 2, 3, 1009] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c12227 : Nat.Prime 12227 := cert195 12227 2 [2, 6113] (by decide +kernel) ⟨by norm_num,c6113,True.intro⟩
+private theorem c12301 : Nat.Prime 12301 := cert195 12301 2 [2, 2, 3, 5, 5, 41] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c12487 : Nat.Prime 12487 := cert195 12487 3 [2, 3, 2081] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c12641 : Nat.Prime 12641 := cert195 12641 3 [2, 2, 2, 2, 2, 5, 79] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c13037 : Nat.Prime 13037 := cert195 13037 2 [2, 2, 3259] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c13339 : Nat.Prime 13339 := cert195 13339 2 [2, 3, 3, 3, 13, 19] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c13477 : Nat.Prime 13477 := cert195 13477 2 [2, 2, 3, 1123] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c13613 : Nat.Prime 13613 := cert195 13613 2 [2, 2, 41, 83] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c13883 : Nat.Prime 13883 := cert195 13883 2 [2, 11, 631] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c13903 : Nat.Prime 13903 := cert195 13903 3 [2, 3, 7, 331] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c14461 : Nat.Prime 14461 := cert195 14461 2 [2, 2, 3, 5, 241] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c15101 : Nat.Prime 15101 := cert195 15101 2 [2, 2, 5, 5, 151] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c15391 : Nat.Prime 15391 := cert195 15391 12 [2, 3, 3, 3, 3, 5, 19] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c16091 : Nat.Prime 16091 := cert195 16091 6 [2, 5, 1609] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c16231 : Nat.Prime 16231 := cert195 16231 3 [2, 3, 5, 541] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c16249 : Nat.Prime 16249 := cert195 16249 17 [2, 2, 2, 3, 677] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c16369 : Nat.Prime 16369 := cert195 16369 7 [2, 2, 2, 2, 3, 11, 31] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c16477 : Nat.Prime 16477 := cert195 16477 2 [2, 2, 3, 1373] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c16487 : Nat.Prime 16487 := cert195 16487 5 [2, 8243] (by decide +kernel) ⟨by norm_num,c8243,True.intro⟩
+private theorem c16931 : Nat.Prime 16931 := cert195 16931 2 [2, 5, 1693] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c17159 : Nat.Prime 17159 := cert195 17159 7 [2, 23, 373] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c17519 : Nat.Prime 17519 := cert195 17519 13 [2, 19, 461] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c17827 : Nat.Prime 17827 := cert195 17827 2 [2, 3, 2971] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c18013 : Nat.Prime 18013 := cert195 18013 2 [2, 2, 3, 19, 79] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c18149 : Nat.Prime 18149 := cert195 18149 2 [2, 2, 13, 349] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c18401 : Nat.Prime 18401 := cert195 18401 3 [2, 2, 2, 2, 2, 5, 5, 23] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c19157 : Nat.Prime 19157 := cert195 19157 2 [2, 2, 4789] (by decide +kernel) ⟨by norm_num,by norm_num,c4789,True.intro⟩
+private theorem c19273 : Nat.Prime 19273 := cert195 19273 5 [2, 2, 2, 3, 11, 73] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c19531 : Nat.Prime 19531 := cert195 19531 13 [2, 3, 3, 5, 7, 31] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c19819 : Nat.Prime 19819 := cert195 19819 3 [2, 3, 3, 3, 367] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c20051 : Nat.Prime 20051 := cert195 20051 2 [2, 5, 5, 401] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c20161 : Nat.Prime 20161 := cert195 20161 13 [2, 2, 2, 2, 2, 2, 3, 3, 5, 7] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c21067 : Nat.Prime 21067 := cert195 21067 2 [2, 3, 3511] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c21487 : Nat.Prime 21487 := cert195 21487 3 [2, 3, 3581] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c22567 : Nat.Prime 22567 := cert195 22567 3 [2, 3, 3761] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c22639 : Nat.Prime 22639 := cert195 22639 6 [2, 3, 7, 7, 7, 11] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c23041 : Nat.Prime 23041 := cert195 23041 11 [2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 5] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c23557 : Nat.Prime 23557 := cert195 23557 5 [2, 2, 3, 13, 151] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c23917 : Nat.Prime 23917 := cert195 23917 2 [2, 2, 3, 1993] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c25841 : Nat.Prime 25841 := cert195 25841 3 [2, 2, 2, 2, 5, 17, 19] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c26113 : Nat.Prime 26113 := cert195 26113 7 [2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 17] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c26267 : Nat.Prime 26267 := cert195 26267 2 [2, 23, 571] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c26783 : Nat.Prime 26783 := cert195 26783 5 [2, 7, 1913] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c26951 : Nat.Prime 26951 := cert195 26951 7 [2, 5, 5, 7, 7, 11] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c27277 : Nat.Prime 27277 := cert195 27277 6 [2, 2, 3, 2273] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c27581 : Nat.Prime 27581 := cert195 27581 2 [2, 2, 5, 7, 197] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c28027 : Nat.Prime 28027 := cert195 28027 2 [2, 3, 3, 3, 3, 173] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c29207 : Nat.Prime 29207 := cert195 29207 5 [2, 17, 859] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c29401 : Nat.Prime 29401 := cert195 29401 13 [2, 2, 2, 3, 5, 5, 7, 7] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c30911 : Nat.Prime 30911 := cert195 30911 17 [2, 5, 11, 281] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c31543 : Nat.Prime 31543 := cert195 31543 3 [2, 3, 7, 751] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c32423 : Nat.Prime 32423 := cert195 32423 5 [2, 13, 29, 43] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c32971 : Nat.Prime 32971 := cert195 32971 11 [2, 3, 5, 7, 157] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c32983 : Nat.Prime 32983 := cert195 32983 3 [2, 3, 23, 239] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c33083 : Nat.Prime 33083 := cert195 33083 2 [2, 7, 17, 139] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c34319 : Nat.Prime 34319 := cert195 34319 19 [2, 17159] (by decide +kernel) ⟨by norm_num,c17159,True.intro⟩
+private theorem c34499 : Nat.Prime 34499 := cert195 34499 2 [2, 47, 367] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c35677 : Nat.Prime 35677 := cert195 35677 2 [2, 2, 3, 3, 991] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c36637 : Nat.Prime 36637 := cert195 36637 5 [2, 2, 3, 43, 71] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c38861 : Nat.Prime 38861 := cert195 38861 14 [2, 2, 5, 29, 67] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c38993 : Nat.Prime 38993 := cert195 38993 3 [2, 2, 2, 2, 2437] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c39659 : Nat.Prime 39659 := cert195 39659 2 [2, 79, 251] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c39863 : Nat.Prime 39863 := cert195 39863 5 [2, 19, 1049] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c40543 : Nat.Prime 40543 := cert195 40543 3 [2, 3, 29, 233] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c41233 : Nat.Prime 41233 := cert195 41233 5 [2, 2, 2, 2, 3, 859] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c41669 : Nat.Prime 41669 := cert195 41669 2 [2, 2, 11, 947] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c42017 : Nat.Prime 42017 := cert195 42017 3 [2, 2, 2, 2, 2, 13, 101] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c43487 : Nat.Prime 43487 := cert195 43487 5 [2, 17, 1279] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c45077 : Nat.Prime 45077 := cert195 45077 2 [2, 2, 59, 191] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c45589 : Nat.Prime 45589 := cert195 45589 2 [2, 2, 3, 29, 131] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c47149 : Nat.Prime 47149 := cert195 47149 2 [2, 2, 3, 3929] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c47221 : Nat.Prime 47221 := cert195 47221 6 [2, 2, 3, 5, 787] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c47389 : Nat.Prime 47389 := cert195 47389 2 [2, 2, 3, 11, 359] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c48179 : Nat.Prime 48179 := cert195 48179 6 [2, 13, 17, 109] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c49603 : Nat.Prime 49603 := cert195 49603 3 [2, 3, 7, 1181] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c50021 : Nat.Prime 50021 := cert195 50021 2 [2, 2, 5, 41, 61] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c50111 : Nat.Prime 50111 := cert195 50111 17 [2, 5, 5011] (by decide +kernel) ⟨by norm_num,by norm_num,c5011,True.intro⟩
+private theorem c50767 : Nat.Prime 50767 := cert195 50767 5 [2, 3, 8461] (by decide +kernel) ⟨by norm_num,by norm_num,c8461,True.intro⟩
+private theorem c51683 : Nat.Prime 51683 := cert195 51683 2 [2, 25841] (by decide +kernel) ⟨by norm_num,c25841,True.intro⟩
+private theorem c51907 : Nat.Prime 51907 := cert195 51907 11 [2, 3, 41, 211] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c53623 : Nat.Prime 53623 := cert195 53623 3 [2, 3, 3, 3, 3, 331] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c53831 : Nat.Prime 53831 := cert195 53831 7 [2, 5, 7, 769] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c55469 : Nat.Prime 55469 := cert195 55469 2 [2, 2, 7, 7, 283] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c55663 : Nat.Prime 55663 := cert195 55663 3 [2, 3, 9277] (by decide +kernel) ⟨by norm_num,by norm_num,c9277,True.intro⟩
+private theorem c56843 : Nat.Prime 56843 := cert195 56843 2 [2, 97, 293] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c60127 : Nat.Prime 60127 := cert195 60127 3 [2, 3, 11, 911] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c61261 : Nat.Prime 61261 := cert195 61261 2 [2, 2, 3, 5, 1021] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c61469 : Nat.Prime 61469 := cert195 61469 2 [2, 2, 11, 11, 127] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c63331 : Nat.Prime 63331 := cert195 63331 2 [2, 3, 5, 2111] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c64817 : Nat.Prime 64817 := cert195 64817 3 [2, 2, 2, 2, 4051] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c65119 : Nat.Prime 65119 := cert195 65119 3 [2, 3, 10853] (by decide +kernel) ⟨by norm_num,by norm_num,c10853,True.intro⟩
+private theorem c67129 : Nat.Prime 67129 := cert195 67129 7 [2, 2, 2, 3, 2797] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c68749 : Nat.Prime 68749 := cert195 68749 6 [2, 2, 3, 17, 337] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c70709 : Nat.Prime 70709 := cert195 70709 2 [2, 2, 11, 1607] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c72031 : Nat.Prime 72031 := cert195 72031 3 [2, 3, 5, 7, 7, 7, 7] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c77951 : Nat.Prime 77951 := cert195 77951 11 [2, 5, 5, 1559] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c82393 : Nat.Prime 82393 := cert195 82393 5 [2, 2, 2, 3, 3433] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c82483 : Nat.Prime 82483 := cert195 82483 2 [2, 3, 59, 233] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c83221 : Nat.Prime 83221 := cert195 83221 7 [2, 2, 3, 5, 19, 73] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c84509 : Nat.Prime 84509 := cert195 84509 2 [2, 2, 37, 571] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c84787 : Nat.Prime 84787 := cert195 84787 2 [2, 3, 13, 1087] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c85009 : Nat.Prime 85009 := cert195 85009 13 [2, 2, 2, 2, 3, 7, 11, 23] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c87121 : Nat.Prime 87121 := cert195 87121 7 [2, 2, 2, 2, 3, 3, 5, 11, 11] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c88237 : Nat.Prime 88237 := cert195 88237 2 [2, 2, 3, 3, 3, 19, 43] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c88661 : Nat.Prime 88661 := cert195 88661 2 [2, 2, 5, 11, 13, 31] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c89153 : Nat.Prime 89153 := cert195 89153 3 [2, 2, 2, 2, 2, 2, 7, 199] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c92251 : Nat.Prime 92251 := cert195 92251 2 [2, 3, 3, 5, 5, 5, 41] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c94153 : Nat.Prime 94153 := cert195 94153 5 [2, 2, 2, 3, 3923] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c95339 : Nat.Prime 95339 := cert195 95339 2 [2, 73, 653] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c97157 : Nat.Prime 97157 := cert195 97157 2 [2, 2, 107, 227] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c98443 : Nat.Prime 98443 := cert195 98443 2 [2, 3, 3, 3, 1823] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c99041 : Nat.Prime 99041 := cert195 99041 6 [2, 2, 2, 2, 2, 5, 619] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c99719 : Nat.Prime 99719 := cert195 99719 7 [2, 73, 683] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c100043 : Nat.Prime 100043 := cert195 100043 2 [2, 50021] (by decide +kernel) ⟨by norm_num,c50021,True.intro⟩
+private theorem c101603 : Nat.Prime 101603 := cert195 101603 2 [2, 37, 1373] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c103549 : Nat.Prime 103549 := cert195 103549 2 [2, 2, 3, 8629] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c8629,True.intro⟩
+private theorem c106963 : Nat.Prime 106963 := cert195 106963 3 [2, 3, 17827] (by decide +kernel) ⟨by norm_num,by norm_num,c17827,True.intro⟩
+private theorem c109391 : Nat.Prime 109391 := cert195 109391 7 [2, 5, 10939] (by decide +kernel) ⟨by norm_num,by norm_num,c10939,True.intro⟩
+private theorem c109751 : Nat.Prime 109751 := cert195 109751 11 [2, 5, 5, 5, 439] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c122321 : Nat.Prime 122321 := cert195 122321 6 [2, 2, 2, 2, 5, 11, 139] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c122939 : Nat.Prime 122939 := cert195 122939 2 [2, 61469] (by decide +kernel) ⟨by norm_num,c61469,True.intro⟩
+private theorem c124769 : Nat.Prime 124769 := cert195 124769 3 [2, 2, 2, 2, 2, 7, 557] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c125591 : Nat.Prime 125591 := cert195 125591 11 [2, 5, 19, 661] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c132961 : Nat.Prime 132961 := cert195 132961 7 [2, 2, 2, 2, 2, 3, 5, 277] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c133831 : Nat.Prime 133831 := cert195 133831 3 [2, 3, 3, 5, 1487] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c134359 : Nat.Prime 134359 := cert195 134359 3 [2, 3, 7, 7, 457] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c139609 : Nat.Prime 139609 := cert195 139609 17 [2, 2, 2, 3, 3, 7, 277] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c140053 : Nat.Prime 140053 := cert195 140053 5 [2, 2, 3, 11, 1061] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c140071 : Nat.Prime 140071 := cert195 140071 30 [2, 3, 5, 7, 23, 29] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c140317 : Nat.Prime 140317 := cert195 140317 2 [2, 2, 3, 11, 1063] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c148021 : Nat.Prime 148021 := cert195 148021 6 [2, 2, 3, 5, 2467] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c149087 : Nat.Prime 149087 := cert195 149087 5 [2, 7, 23, 463] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c154061 : Nat.Prime 154061 := cert195 154061 3 [2, 2, 5, 7703] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c7703,True.intro⟩
+private theorem c161971 : Nat.Prime 161971 := cert195 161971 10 [2, 3, 5, 5399] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c5399,True.intro⟩
+private theorem c162287 : Nat.Prime 162287 := cert195 162287 5 [2, 53, 1531] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c163337 : Nat.Prime 163337 := cert195 163337 3 [2, 2, 2, 17, 1201] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c168491 : Nat.Prime 168491 := cert195 168491 2 [2, 5, 7, 29, 83] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c176161 : Nat.Prime 176161 := cert195 176161 7 [2, 2, 2, 2, 2, 3, 5, 367] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c177011 : Nat.Prime 177011 := cert195 177011 2 [2, 5, 31, 571] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c177323 : Nat.Prime 177323 := cert195 177323 2 [2, 88661] (by decide +kernel) ⟨by norm_num,c88661,True.intro⟩
+private theorem c177907 : Nat.Prime 177907 := cert195 177907 2 [2, 3, 149, 199] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c178301 : Nat.Prime 178301 := cert195 178301 2 [2, 2, 5, 5, 1783] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c178531 : Nat.Prime 178531 := cert195 178531 10 [2, 3, 5, 11, 541] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c180379 : Nat.Prime 180379 := cert195 180379 2 [2, 3, 3, 11, 911] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c182431 : Nat.Prime 182431 := cert195 182431 3 [2, 3, 3, 5, 2027] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c186701 : Nat.Prime 186701 := cert195 186701 2 [2, 2, 5, 5, 1867] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c193181 : Nat.Prime 193181 := cert195 193181 2 [2, 2, 5, 13, 743] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c194653 : Nat.Prime 194653 := cert195 194653 2 [2, 2, 3, 3, 5407] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c5407,True.intro⟩
+private theorem c196087 : Nat.Prime 196087 := cert195 196087 5 [2, 3, 11, 2971] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c203207 : Nat.Prime 203207 := cert195 203207 5 [2, 101603] (by decide +kernel) ⟨by norm_num,c101603,True.intro⟩
+private theorem c219503 : Nat.Prime 219503 := cert195 219503 5 [2, 109751] (by decide +kernel) ⟨by norm_num,c109751,True.intro⟩
+private theorem c228737 : Nat.Prime 228737 := cert195 228737 3 [2, 2, 2, 2, 2, 2, 2, 1787] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c230819 : Nat.Prime 230819 := cert195 230819 2 [2, 7, 16487] (by decide +kernel) ⟨by norm_num,by norm_num,c16487,True.intro⟩
+private theorem c231631 : Nat.Prime 231631 := cert195 231631 6 [2, 3, 5, 7, 1103] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c240043 : Nat.Prime 240043 := cert195 240043 3 [2, 3, 11, 3637] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c249539 : Nat.Prime 249539 := cert195 249539 2 [2, 124769] (by decide +kernel) ⟨by norm_num,c124769,True.intro⟩
+private theorem c252731 : Nat.Prime 252731 := cert195 252731 10 [2, 5, 127, 199] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c265841 : Nat.Prime 265841 := cert195 265841 3 [2, 2, 2, 2, 5, 3323] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c280837 : Nat.Prime 280837 := cert195 280837 2 [2, 2, 3, 3, 29, 269] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c288551 : Nat.Prime 288551 := cert195 288551 14 [2, 5, 5, 29, 199] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c304457 : Nat.Prime 304457 := cert195 304457 3 [2, 2, 2, 19, 2003] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c308929 : Nat.Prime 308929 := cert195 308929 7 [2, 2, 2, 2, 2, 2, 3, 1609] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c317959 : Nat.Prime 317959 := cert195 317959 3 [2, 3, 197, 269] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c318473 : Nat.Prime 318473 := cert195 318473 10 [2, 2, 2, 7, 11, 11, 47] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c331213 : Nat.Prime 331213 := cert195 331213 2 [2, 2, 3, 7, 3943] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c352301 : Nat.Prime 352301 := cert195 352301 2 [2, 2, 5, 5, 13, 271] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c352949 : Nat.Prime 352949 := cert195 352949 2 [2, 2, 88237] (by decide +kernel) ⟨by norm_num,by norm_num,c88237,True.intro⟩
+private theorem c362027 : Nat.Prime 362027 := cert195 362027 2 [2, 7, 19, 1361] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c367207 : Nat.Prime 367207 := cert195 367207 3 [2, 3, 7, 7, 1249] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c377873 : Nat.Prime 377873 := cert195 377873 3 [2, 2, 2, 2, 11, 19, 113] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c386363 : Nat.Prime 386363 := cert195 386363 2 [2, 193181] (by decide +kernel) ⟨by norm_num,c193181,True.intro⟩
+private theorem c428147 : Nat.Prime 428147 := cert195 428147 2 [2, 19, 19, 593] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c435577 : Nat.Prime 435577 := cert195 435577 5 [2, 2, 2, 3, 18149] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c18149,True.intro⟩
+private theorem c438047 : Nat.Prime 438047 := cert195 438047 7 [2, 7, 67, 467] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c439007 : Nat.Prime 439007 := cert195 439007 5 [2, 219503] (by decide +kernel) ⟨by norm_num,c219503,True.intro⟩
+private theorem c443423 : Nat.Prime 443423 := cert195 443423 5 [2, 7, 19, 1667] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c453527 : Nat.Prime 453527 := cert195 453527 5 [2, 17, 13339] (by decide +kernel) ⟨by norm_num,by norm_num,c13339,True.intro⟩
+private theorem c470417 : Nat.Prime 470417 := cert195 470417 3 [2, 2, 2, 2, 29401] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c29401,True.intro⟩
+private theorem c478271 : Nat.Prime 478271 := cert195 478271 17 [2, 5, 13, 13, 283] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c488207 : Nat.Prime 488207 := cert195 488207 5 [2, 17, 83, 173] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c498691 : Nat.Prime 498691 := cert195 498691 3 [2, 3, 3, 3, 5, 1847] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c546859 : Nat.Prime 546859 := cert195 546859 3 [2, 3, 3, 3, 13, 19, 41] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c560093 : Nat.Prime 560093 := cert195 560093 2 [2, 2, 13, 10771] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c10771,True.intro⟩
+private theorem c583171 : Nat.Prime 583171 := cert195 583171 3 [2, 3, 5, 7, 2777] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c599843 : Nat.Prime 599843 := cert195 599843 2 [2, 107, 2803] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c601333 : Nat.Prime 601333 := cert195 601333 2 [2, 2, 3, 50111] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c50111,True.intro⟩
+private theorem c602951 : Nat.Prime 602951 := cert195 602951 13 [2, 5, 5, 31, 389] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c613609 : Nat.Prime 613609 := cert195 613609 7 [2, 2, 2, 3, 37, 691] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c636947 : Nat.Prime 636947 := cert195 636947 2 [2, 318473] (by decide +kernel) ⟨by norm_num,c318473,True.intro⟩
+private theorem c655219 : Nat.Prime 655219 := cert195 655219 2 [2, 3, 3, 89, 409] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c656737 : Nat.Prime 656737 := cert195 656737 5 [2, 2, 2, 2, 2, 3, 6841] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c6841,True.intro⟩
+private theorem c673921 : Nat.Prime 673921 := cert195 673921 7 [2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 5, 13] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c704603 : Nat.Prime 704603 := cert195 704603 2 [2, 352301] (by decide +kernel) ⟨by norm_num,c352301,True.intro⟩
+private theorem c711629 : Nat.Prime 711629 := cert195 711629 2 [2, 2, 177907] (by decide +kernel) ⟨by norm_num,by norm_num,c177907,True.intro⟩
+private theorem c714751 : Nat.Prime 714751 := cert195 714751 6 [2, 3, 5, 5, 5, 953] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c739331 : Nat.Prime 739331 := cert195 739331 2 [2, 5, 17, 4349] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c4349,True.intro⟩
+private theorem c775343 : Nat.Prime 775343 := cert195 775343 5 [2, 139, 2789] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c782113 : Nat.Prime 782113 := cert195 782113 10 [2, 2, 2, 2, 2, 3, 8147] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c8147,True.intro⟩
+private theorem c826561 : Nat.Prime 826561 := cert195 826561 22 [2, 2, 2, 2, 2, 2, 3, 3, 5, 7, 41] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c832211 : Nat.Prime 832211 := cert195 832211 2 [2, 5, 83221] (by decide +kernel) ⟨by norm_num,by norm_num,c83221,True.intro⟩
+private theorem c849427 : Nat.Prime 849427 := cert195 849427 3 [2, 3, 67, 2113] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c901097 : Nat.Prime 901097 := cert195 901097 5 [2, 2, 2, 7, 16091] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c16091,True.intro⟩
+private theorem c925349 : Nat.Prime 925349 := cert195 925349 2 [2, 2, 73, 3169] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c952129 : Nat.Prime 952129 := cert195 952129 7 [2, 2, 2, 2, 2, 2, 3, 3, 3, 19, 29] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c961847 : Nat.Prime 961847 := cert195 961847 5 [2, 593, 811] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c962033 : Nat.Prime 962033 := cert195 962033 3 [2, 2, 2, 2, 60127] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c60127,True.intro⟩
+private theorem c980549 : Nat.Prime 980549 := cert195 980549 2 [2, 2, 29, 79, 107] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c991619 : Nat.Prime 991619 := cert195 991619 2 [2, 101, 4909] (by decide +kernel) ⟨by norm_num,by norm_num,c4909,True.intro⟩
+private theorem c1051009 : Nat.Prime 1051009 := cert195 1051009 13 [2, 2, 2, 2, 2, 2, 2, 3, 7, 17, 23] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1058657 : Nat.Prime 1058657 := cert195 1058657 3 [2, 2, 2, 2, 2, 33083] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c33083,True.intro⟩
+private theorem c1069807 : Nat.Prime 1069807 := cert195 1069807 3 [2, 3, 178301] (by decide +kernel) ⟨by norm_num,by norm_num,c178301,True.intro⟩
+private theorem c1114273 : Nat.Prime 1114273 := cert195 1114273 5 [2, 2, 2, 2, 2, 3, 3, 53, 73] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1120187 : Nat.Prime 1120187 := cert195 1120187 2 [2, 560093] (by decide +kernel) ⟨by norm_num,c560093,True.intro⟩
+private theorem c1155001 : Nat.Prime 1155001 := cert195 1155001 23 [2, 2, 2, 3, 5, 5, 5, 5, 7, 11] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1209757 : Nat.Prime 1209757 := cert195 1209757 5 [2, 2, 3, 73, 1381] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1276147 : Nat.Prime 1276147 := cert195 1276147 2 [2, 3, 3, 31, 2287] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1300463 : Nat.Prime 1300463 := cert195 1300463 5 [2, 691, 941] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1305533 : Nat.Prime 1305533 := cert195 1305533 2 [2, 2, 17, 73, 263] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1368989 : Nat.Prime 1368989 := cert195 1368989 2 [2, 2, 19, 18013] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c18013,True.intro⟩
+private theorem c1398721 : Nat.Prime 1398721 := cert195 1398721 34 [2, 2, 2, 2, 2, 2, 3, 5, 31, 47] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1409207 : Nat.Prime 1409207 := cert195 1409207 5 [2, 704603] (by decide +kernel) ⟨by norm_num,c704603,True.intro⟩
+private theorem c1414181 : Nat.Prime 1414181 := cert195 1414181 2 [2, 2, 5, 70709] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c70709,True.intro⟩
+private theorem c1450469 : Nat.Prime 1450469 := cert195 1450469 2 [2, 2, 113, 3209] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1475701 : Nat.Prime 1475701 := cert195 1475701 2 [2, 2, 3, 5, 5, 4919] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c4919,True.intro⟩
+private theorem c1568179 : Nat.Prime 1568179 := cert195 1568179 3 [2, 3, 3, 87121] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c87121,True.intro⟩
+private theorem c1732277 : Nat.Prime 1732277 := cert195 1732277 2 [2, 2, 7, 13, 4759] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c4759,True.intro⟩
+private theorem c1755713 : Nat.Prime 1755713 := cert195 1755713 5 [2, 2, 2, 2, 2, 2, 7, 3919] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1764839 : Nat.Prime 1764839 := cert195 1764839 13 [2, 17, 51907] (by decide +kernel) ⟨by norm_num,by norm_num,c51907,True.intro⟩
+private theorem c1851403 : Nat.Prime 1851403 := cert195 1851403 7 [2, 3, 7, 17, 2593] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1943653 : Nat.Prime 1943653 := cert195 1943653 2 [2, 2, 3, 161971] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c161971,True.intro⟩
+private theorem c2144843 : Nat.Prime 2144843 := cert195 2144843 2 [2, 7, 23, 6661] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c6661,True.intro⟩
+private theorem c2195749 : Nat.Prime 2195749 := cert195 2195749 6 [2, 2, 3, 3, 3, 3, 3, 3, 3, 251] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c2257649 : Nat.Prime 2257649 := cert195 2257649 3 [2, 2, 2, 2, 149, 947] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c2273743 : Nat.Prime 2273743 := cert195 2273743 6 [2, 3, 3, 59, 2141] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c2385919 : Nat.Prime 2385919 := cert195 2385919 6 [2, 3, 3, 83, 1597] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c2482523 : Nat.Prime 2482523 := cert195 2482523 2 [2, 7, 177323] (by decide +kernel) ⟨by norm_num,by norm_num,c177323,True.intro⟩
+private theorem c2491487 : Nat.Prime 2491487 := cert195 2491487 5 [2, 17, 127, 577] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c2618747 : Nat.Prime 2618747 := cert195 2618747 2 [2, 13, 47, 2143] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c2638697 : Nat.Prime 2638697 := cert195 2638697 3 [2, 2, 2, 193, 1709] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c2646733 : Nat.Prime 2646733 := cert195 2646733 2 [2, 2, 3, 11, 20051] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c20051,True.intro⟩
+private theorem c2691551 : Nat.Prime 2691551 := cert195 2691551 7 [2, 5, 5, 53831] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c53831,True.intro⟩
+private theorem c2828363 : Nat.Prime 2828363 := cert195 2828363 2 [2, 1414181] (by decide +kernel) ⟨by norm_num,c1414181,True.intro⟩
+private theorem c2851561 : Nat.Prime 2851561 := cert195 2851561 7 [2, 2, 2, 3, 3, 5, 89, 89] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c2887459 : Nat.Prime 2887459 := cert195 2887459 2 [2, 3, 7, 68749] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c68749,True.intro⟩
+private theorem c2961773 : Nat.Prime 2961773 := cert195 2961773 2 [2, 2, 11, 83, 811] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c3067891 : Nat.Prime 3067891 := cert195 3067891 2 [2, 3, 5, 7, 7, 2087] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c3078503 : Nat.Prime 3078503 := cert195 3078503 7 [2, 7, 59, 3727] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c3112609 : Nat.Prime 3112609 := cert195 3112609 14 [2, 2, 2, 2, 2, 3, 32423] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c32423,True.intro⟩
+private theorem c3190093 : Nat.Prime 3190093 := cert195 3190093 6 [2, 2, 3, 265841] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c265841,True.intro⟩
+private theorem c3191099 : Nat.Prime 3191099 := cert195 3191099 2 [2, 479, 3331] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c3343391 : Nat.Prime 3343391 := cert195 3343391 7 [2, 5, 17, 71, 277] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c3764107 : Nat.Prime 3764107 := cert195 3764107 2 [2, 3, 3, 17, 12301] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c12301,True.intro⟩
+private theorem c3815303 : Nat.Prime 3815303 := cert195 3815303 5 [2, 211, 9041] (by decide +kernel) ⟨by norm_num,by norm_num,c9041,True.intro⟩
+private theorem c3904057 : Nat.Prime 3904057 := cert195 3904057 5 [2, 2, 2, 3, 3, 13, 43, 97] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4250063 : Nat.Prime 4250063 := cert195 4250063 5 [2, 163, 13037] (by decide +kernel) ⟨by norm_num,by norm_num,c13037,True.intro⟩
+private theorem c4258909 : Nat.Prime 4258909 := cert195 4258909 2 [2, 2, 3, 3, 17, 6959] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c6959,True.intro⟩
+private theorem c4279229 : Nat.Prime 4279229 := cert195 4279229 2 [2, 2, 1069807] (by decide +kernel) ⟨by norm_num,by norm_num,c1069807,True.intro⟩
+private theorem c4341487 : Nat.Prime 4341487 := cert195 4341487 5 [2, 3, 197, 3673] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c4454083 : Nat.Prime 4454083 := cert195 4454083 2 [2, 3, 3, 3, 82483] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c82483,True.intro⟩
+private theorem c4512941 : Nat.Prime 4512941 := cert195 4512941 2 [2, 2, 5, 47, 4801] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c4801,True.intro⟩
+private theorem c4515299 : Nat.Prime 4515299 := cert195 4515299 2 [2, 2257649] (by decide +kernel) ⟨by norm_num,c2257649,True.intro⟩
+private theorem c4679161 : Nat.Prime 4679161 := cert195 4679161 26 [2, 2, 2, 3, 5, 38993] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c38993,True.intro⟩
+private theorem c4772459 : Nat.Prime 4772459 := cert195 4772459 2 [2, 19, 125591] (by decide +kernel) ⟨by norm_num,by norm_num,c125591,True.intro⟩
+private theorem c4965047 : Nat.Prime 4965047 := cert195 4965047 5 [2, 2482523] (by decide +kernel) ⟨by norm_num,c2482523,True.intro⟩
+private theorem c5472799 : Nat.Prime 5472799 := cert195 5472799 3 [2, 3, 19, 61, 787] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c5656727 : Nat.Prime 5656727 := cert195 5656727 5 [2, 2828363] (by decide +kernel) ⟨by norm_num,c2828363,True.intro⟩
+private theorem c5673851 : Nat.Prime 5673851 := cert195 5673851 6 [2, 5, 5, 7, 13, 29, 43] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6007979 : Nat.Prime 6007979 := cert195 6007979 2 [2, 149, 20161] (by decide +kernel) ⟨by norm_num,by norm_num,c20161,True.intro⟩
+private theorem c6066659 : Nat.Prime 6066659 := cert195 6066659 2 [2, 13, 353, 661] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6166907 : Nat.Prime 6166907 := cert195 6166907 2 [2, 19, 162287] (by decide +kernel) ⟨by norm_num,by norm_num,c162287,True.intro⟩
+private theorem c6382199 : Nat.Prime 6382199 := cert195 6382199 13 [2, 3191099] (by decide +kernel) ⟨by norm_num,c3191099,True.intro⟩
+private theorem c6488609 : Nat.Prime 6488609 := cert195 6488609 3 [2, 2, 2, 2, 2, 7, 83, 349] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6592603 : Nat.Prime 6592603 := cert195 6592603 2 [2, 3, 733, 1499] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c6686783 : Nat.Prime 6686783 := cert195 6686783 5 [2, 3343391] (by decide +kernel) ⟨by norm_num,c3343391,True.intro⟩
+private theorem c7113461 : Nat.Prime 7113461 := cert195 7113461 2 [2, 2, 5, 179, 1987] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c7150417 : Nat.Prime 7150417 := cert195 7150417 5 [2, 2, 2, 2, 3, 7, 13, 1637] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c7894387 : Nat.Prime 7894387 := cert195 7894387 2 [2, 3, 3, 19, 41, 563] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c8194007 : Nat.Prime 8194007 := cert195 8194007 5 [2, 659, 6217] (by decide +kernel) ⟨by norm_num,by norm_num,c6217,True.intro⟩
+private theorem c8613809 : Nat.Prime 8613809 := cert195 8613809 3 [2, 2, 2, 2, 7, 7, 10987] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c10987,True.intro⟩
+private theorem c8799913 : Nat.Prime 8799913 := cert195 8799913 7 [2, 2, 2, 3, 3, 11, 41, 271] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c9025883 : Nat.Prime 9025883 := cert195 9025883 2 [2, 4512941] (by decide +kernel) ⟨by norm_num,c4512941,True.intro⟩
+private theorem c9183143 : Nat.Prime 9183143 := cert195 9183143 5 [2, 47, 211, 463] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c9351509 : Nat.Prime 9351509 := cert195 9351509 2 [2, 2, 1453, 1609] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c9544919 : Nat.Prime 9544919 := cert195 9544919 13 [2, 4772459] (by decide +kernel) ⟨by norm_num,c4772459,True.intro⟩
+private theorem c10510091 : Nat.Prime 10510091 := cert195 10510091 2 [2, 5, 1051009] (by decide +kernel) ⟨by norm_num,by norm_num,c1051009,True.intro⟩
+private theorem c10854803 : Nat.Prime 10854803 := cert195 10854803 2 [2, 7, 775343] (by decide +kernel) ⟨by norm_num,by norm_num,c775343,True.intro⟩
+private theorem c11234077 : Nat.Prime 11234077 := cert195 11234077 2 [2, 2, 3, 7, 17, 7867] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c7867,True.intro⟩
+private theorem c11347703 : Nat.Prime 11347703 := cert195 11347703 5 [2, 5673851] (by decide +kernel) ⟨by norm_num,c5673851,True.intro⟩
+private theorem c11562917 : Nat.Prime 11562917 := cert195 11562917 2 [2, 2, 61, 47389] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c47389,True.intro⟩
+private theorem c11855303 : Nat.Prime 11855303 := cert195 11855303 5 [2, 227, 26113] (by decide +kernel) ⟨by norm_num,by norm_num,c26113,True.intro⟩
+private theorem c12469423 : Nat.Prime 12469423 := cert195 12469423 3 [2, 3, 7, 7, 7, 73, 83] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c12624641 : Nat.Prime 12624641 := cert195 12624641 3 [2, 2, 2, 2, 2, 2, 2, 2, 5, 7, 1409] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c13142299 : Nat.Prime 13142299 := cert195 13142299 2 [2, 3, 13, 168491] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c168491,True.intro⟩
+private theorem c13468463 : Nat.Prime 13468463 := cert195 13468463 5 [2, 7, 962033] (by decide +kernel) ⟨by norm_num,by norm_num,c962033,True.intro⟩
+private theorem c14724067 : Nat.Prime 14724067 := cert195 14724067 2 [2, 3, 7, 47, 7459] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c7459,True.intro⟩
+private theorem c15056429 : Nat.Prime 15056429 := cert195 15056429 2 [2, 2, 3764107] (by decide +kernel) ⟨by norm_num,by norm_num,c3764107,True.intro⟩
+private theorem c15370571 : Nat.Prime 15370571 := cert195 15370571 2 [2, 5, 337, 4561] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c4561,True.intro⟩
+private theorem c16720199 : Nat.Prime 16720199 := cert195 16720199 11 [2, 11, 353, 2153] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c17787323 : Nat.Prime 17787323 := cert195 17787323 2 [2, 7, 149, 8527] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c8527,True.intro⟩
+private theorem c17933099 : Nat.Prime 17933099 := cert195 17933099 2 [2, 307, 29207] (by decide +kernel) ⟨by norm_num,by norm_num,c29207,True.intro⟩
+private theorem c19171727 : Nat.Prime 19171727 := cert195 19171727 7 [2, 7, 29, 47221] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c47221,True.intro⟩
+private theorem c19890083 : Nat.Prime 19890083 := cert195 19890083 2 [2, 71, 140071] (by decide +kernel) ⟨by norm_num,by norm_num,c140071,True.intro⟩
+private theorem c22152359 : Nat.Prime 22152359 := cert195 22152359 11 [2, 23, 337, 1429] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c23070041 : Nat.Prime 23070041 := cert195 23070041 6 [2, 2, 2, 5, 7, 82393] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c82393,True.intro⟩
+private theorem c23184911 : Nat.Prime 23184911 := cert195 23184911 7 [2, 5, 7, 331213] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c331213,True.intro⟩
+private theorem c24579983 : Nat.Prime 24579983 := cert195 24579983 7 [2, 7, 1755713] (by decide +kernel) ⟨by norm_num,by norm_num,c1755713,True.intro⟩
+private theorem c25740581 : Nat.Prime 25740581 := cert195 25740581 2 [2, 2, 5, 89, 14461] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c14461,True.intro⟩
+private theorem c27211621 : Nat.Prime 27211621 := cert195 27211621 2 [2, 2, 3, 5, 453527] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c453527,True.intro⟩
+private theorem c27540157 : Nat.Prime 27540157 := cert195 27540157 2 [2, 2, 3, 7, 7, 7, 6691] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c6691,True.intro⟩
+private theorem c28084103 : Nat.Prime 28084103 := cert195 28084103 5 [2, 17, 229, 3607] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c29031749 : Nat.Prime 29031749 := cert195 29031749 2 [2, 2, 31, 257, 911] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c33279971 : Nat.Prime 33279971 := cert195 33279971 6 [2, 5, 73, 45589] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c45589,True.intro⟩
+private theorem c33395447 : Nat.Prime 33395447 := cert195 33395447 5 [2, 7, 17, 140317] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c140317,True.intro⟩
+private theorem c34365731 : Nat.Prime 34365731 := cert195 34365731 2 [2, 5, 7, 53, 59, 157] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c36919661 : Nat.Prime 36919661 := cert195 36919661 2 [2, 2, 5, 19, 97157] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c97157,True.intro⟩
+private theorem c38266523 : Nat.Prime 38266523 := cert195 38266523 5 [2, 7, 233, 11731] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c11731,True.intro⟩
+private theorem c39274031 : Nat.Prime 39274031 := cert195 39274031 11 [2, 5, 449, 8747] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c8747,True.intro⟩
+private theorem c39402443 : Nat.Prime 39402443 := cert195 39402443 2 [2, 59, 131, 2549] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c41758421 : Nat.Prime 41758421 := cert195 41758421 3 [2, 2, 5, 11, 67, 2833] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c44170883 : Nat.Prime 44170883 := cert195 44170883 2 [2, 7, 47, 67129] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c67129,True.intro⟩
+private theorem c44433673 : Nat.Prime 44433673 := cert195 44433673 5 [2, 2, 2, 3, 1851403] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c1851403,True.intro⟩
+private theorem c45748229 : Nat.Prime 45748229 := cert195 45748229 2 [2, 2, 2243, 5099] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c5099,True.intro⟩
+private theorem c46692983 : Nat.Prime 46692983 := cert195 46692983 5 [2, 7, 7, 17, 28027] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c28027,True.intro⟩
+private theorem c49309307 : Nat.Prime 49309307 := cert195 49309307 2 [2, 41, 601333] (by decide +kernel) ⟨by norm_num,by norm_num,c601333,True.intro⟩
+private theorem c50644787 : Nat.Prime 50644787 := cert195 50644787 2 [2, 37, 37, 53, 349] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c52021583 : Nat.Prime 52021583 := cert195 52021583 5 [2, 19, 1368989] (by decide +kernel) ⟨by norm_num,by norm_num,c1368989,True.intro⟩
+private theorem c52213411 : Nat.Prime 52213411 := cert195 52213411 2 [2, 3, 3, 3, 3, 3, 5, 21487] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c21487,True.intro⟩
+private theorem c53414243 : Nat.Prime 53414243 := cert195 53414243 2 [2, 7, 3815303] (by decide +kernel) ⟨by norm_num,by norm_num,c3815303,True.intro⟩
+private theorem c54802817 : Nat.Prime 54802817 := cert195 54802817 3 [2, 2, 2, 2, 2, 2, 2, 428147] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c428147,True.intro⟩
+private theorem c55260841 : Nat.Prime 55260841 := cert195 55260841 7 [2, 2, 2, 3, 5, 139, 3313] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c57558469 : Nat.Prime 57558469 := cert195 57558469 2 [2, 2, 3, 11, 269, 1621] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c61480379 : Nat.Prime 61480379 := cert195 61480379 2 [2, 31, 991619] (by decide +kernel) ⟨by norm_num,by norm_num,c991619,True.intro⟩
+private theorem c68087423 : Nat.Prime 68087423 := cert195 68087423 5 [2, 13, 2618747] (by decide +kernel) ⟨by norm_num,by norm_num,c2618747,True.intro⟩
+private theorem c68731463 : Nat.Prime 68731463 := cert195 68731463 5 [2, 34365731] (by decide +kernel) ⟨by norm_num,c34365731,True.intro⟩
+private theorem c70412231 : Nat.Prime 70412231 := cert195 70412231 7 [2, 5, 7, 859, 1171] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c72430541 : Nat.Prime 72430541 := cert195 72430541 10 [2, 2, 5, 7, 13, 17, 2341] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c73839323 : Nat.Prime 73839323 := cert195 73839323 2 [2, 36919661] (by decide +kernel) ⟨by norm_num,c36919661,True.intro⟩
+private theorem c78496889 : Nat.Prime 78496889 := cert195 78496889 3 [2, 2, 2, 17, 163, 3541] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c79194179 : Nat.Prime 79194179 := cert195 79194179 2 [2, 7, 5656727] (by decide +kernel) ⟨by norm_num,by norm_num,c5656727,True.intro⟩
+private theorem c83516843 : Nat.Prime 83516843 := cert195 83516843 2 [2, 41758421] (by decide +kernel) ⟨by norm_num,c41758421,True.intro⟩
+private theorem c84801863 : Nat.Prime 84801863 := cert195 84801863 5 [2, 97, 271, 1613] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c90789563 : Nat.Prime 90789563 := cert195 90789563 2 [2, 19, 941, 2539] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c92682143 : Nat.Prime 92682143 := cert195 92682143 5 [2, 7, 97, 139, 491] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c96561149 : Nat.Prime 96561149 := cert195 96561149 2 [2, 2, 127, 131, 1451] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c98225423 : Nat.Prime 98225423 := cert195 98225423 5 [2, 17, 31, 41, 2273] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c98902439 : Nat.Prime 98902439 := cert195 98902439 11 [2, 23, 523, 4111] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c4111,True.intro⟩
+private theorem c100168529 : Nat.Prime 100168529 := cert195 100168529 3 [2, 2, 2, 2, 149, 42017] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c42017,True.intro⟩
+private theorem c113444977 : Nat.Prime 113444977 := cert195 113444977 5 [2, 2, 2, 2, 3, 523, 4519] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,c4519,True.intro⟩
+private theorem c133582409 : Nat.Prime 133582409 := cert195 133582409 3 [2, 2, 2, 73, 228737] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c228737,True.intro⟩
+private theorem c142145963 : Nat.Prime 142145963 := cert195 142145963 2 [2, 7, 7, 1450469] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c1450469,True.intro⟩
+private theorem c144861083 : Nat.Prime 144861083 := cert195 144861083 2 [2, 72430541] (by decide +kernel) ⟨by norm_num,c72430541,True.intro⟩
+private theorem c147610559 : Nat.Prime 147610559 := cert195 147610559 13 [2, 17, 4341487] (by decide +kernel) ⟨by norm_num,by norm_num,c4341487,True.intro⟩
+private theorem c156067283 : Nat.Prime 156067283 := cert195 156067283 2 [2, 7, 23, 251, 1931] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c161880839 : Nat.Prime 161880839 := cert195 161880839 7 [2, 7, 11562917] (by decide +kernel) ⟨by norm_num,by norm_num,c11562917,True.intro⟩
+private theorem c189831563 : Nat.Prime 189831563 := cert195 189831563 2 [2, 6827, 13903] (by decide +kernel) ⟨by norm_num,c6827,c13903,True.intro⟩
+private theorem c193122299 : Nat.Prime 193122299 := cert195 193122299 2 [2, 96561149] (by decide +kernel) ⟨by norm_num,c96561149,True.intro⟩
+private theorem c196450847 : Nat.Prime 196450847 := cert195 196450847 5 [2, 98225423] (by decide +kernel) ⟨by norm_num,c98225423,True.intro⟩
+private theorem c200455349 : Nat.Prime 200455349 := cert195 200455349 2 [2, 2, 593, 84509] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c84509,True.intro⟩
+private theorem c206665523 : Nat.Prime 206665523 := cert195 206665523 5 [2, 7, 71, 257, 809] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c210147479 : Nat.Prime 210147479 := cert195 210147479 11 [2, 859, 122321] (by decide +kernel) ⟨by norm_num,by norm_num,c122321,True.intro⟩
+private theorem c231863507 : Nat.Prime 231863507 := cert195 231863507 2 [2, 7, 23, 103, 6991] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,c6991,True.intro⟩
+private theorem c251063387 : Nat.Prime 251063387 := cert195 251063387 2 [2, 7, 17933099] (by decide +kernel) ⟨by norm_num,by norm_num,c17933099,True.intro⟩
+private theorem c259030703 : Nat.Prime 259030703 := cert195 259030703 5 [2, 7, 41, 593, 761] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c267164819 : Nat.Prime 267164819 := cert195 267164819 2 [2, 133582409] (by decide +kernel) ⟨by norm_num,c133582409,True.intro⟩
+private theorem c292585247 : Nat.Prime 292585247 := cert195 292585247 5 [2, 47, 3112609] (by decide +kernel) ⟨by norm_num,by norm_num,c3112609,True.intro⟩
+private theorem c328919183 : Nat.Prime 328919183 := cert195 328919183 5 [2, 23, 7150417] (by decide +kernel) ⟨by norm_num,by norm_num,c7150417,True.intro⟩
+private theorem c353088443 : Nat.Prime 353088443 := cert195 353088443 2 [2, 7, 3691, 6833] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c6833,True.intro⟩
+private theorem c358060139 : Nat.Prime 358060139 := cert195 358060139 2 [2, 359, 498691] (by decide +kernel) ⟨by norm_num,by norm_num,c498691,True.intro⟩
+private theorem c373254803 : Nat.Prime 373254803 := cert195 373254803 2 [2, 349, 661, 809] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c378413603 : Nat.Prime 378413603 := cert195 378413603 2 [2, 7, 293, 92251] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c92251,True.intro⟩
+private theorem c404921663 : Nat.Prime 404921663 := cert195 404921663 5 [2, 71, 2851561] (by decide +kernel) ⟨by norm_num,by norm_num,c2851561,True.intro⟩
+private theorem c416928779 : Nat.Prime 416928779 := cert195 416928779 2 [2, 7, 61, 488207] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c488207,True.intro⟩
+private theorem c467536259 : Nat.Prime 467536259 := cert195 467536259 2 [2, 7, 33395447] (by decide +kernel) ⟨by norm_num,by norm_num,c33395447,True.intro⟩
+private theorem c479572343 : Nat.Prime 479572343 := cert195 479572343 5 [2, 653, 367207] (by decide +kernel) ⟨by norm_num,by norm_num,c367207,True.intro⟩
+private theorem c481425281 : Nat.Prime 481425281 := cert195 481425281 6 [2, 2, 2, 2, 2, 2, 2, 5, 7, 41, 2621] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c516916403 : Nat.Prime 516916403 := cert195 516916403 2 [2, 431, 521, 1151] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c536294267 : Nat.Prime 536294267 := cert195 536294267 2 [2, 19, 23, 613609] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c613609,True.intro⟩
+private theorem c583379543 : Nat.Prime 583379543 := cert195 583379543 5 [2, 241, 859, 1409] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c640475207 : Nat.Prime 640475207 := cert195 640475207 5 [2, 7, 45748229] (by decide +kernel) ⟨by norm_num,by norm_num,c45748229,True.intro⟩
+private theorem c671010341 : Nat.Prime 671010341 := cert195 671010341 3 [2, 2, 5, 7, 11, 11, 11, 13, 277] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c709027019 : Nat.Prime 709027019 := cert195 709027019 2 [2, 7, 50644787] (by decide +kernel) ⟨by norm_num,by norm_num,c50644787,True.intro⟩
+private theorem c724896863 : Nat.Prime 724896863 := cert195 724896863 5 [2, 73, 4965047] (by decide +kernel) ⟨by norm_num,by norm_num,c4965047,True.intro⟩
+private theorem c732919823 : Nat.Prime 732919823 := cert195 732919823 5 [2, 3539, 103549] (by decide +kernel) ⟨by norm_num,by norm_num,c103549,True.intro⟩
+private theorem c765603623 : Nat.Prime 765603623 := cert195 765603623 5 [2, 7, 23, 809, 2939] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c833857559 : Nat.Prime 833857559 := cert195 833857559 13 [2, 416928779] (by decide +kernel) ⟨by norm_num,c416928779,True.intro⟩
+private theorem c860462783 : Nat.Prime 860462783 := cert195 860462783 5 [2, 149, 2887459] (by decide +kernel) ⟨by norm_num,by norm_num,c2887459,True.intro⟩
+private theorem c869455343 : Nat.Prime 869455343 := cert195 869455343 5 [2, 7, 103, 602951] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c602951,True.intro⟩
+private theorem c953223923 : Nat.Prime 953223923 := cert195 953223923 2 [2, 7, 68087423] (by decide +kernel) ⟨by norm_num,by norm_num,c68087423,True.intro⟩
+private theorem c962850563 : Nat.Prime 962850563 := cert195 962850563 2 [2, 481425281] (by decide +kernel) ⟨by norm_num,c481425281,True.intro⟩
+private theorem c1104504383 : Nat.Prime 1104504383 := cert195 1104504383 5 [2, 17, 29, 1120187] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c1120187,True.intro⟩
+private theorem c1136562887 : Nat.Prime 1136562887 := cert195 1136562887 5 [2, 41, 1279, 10837] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c10837,True.intro⟩
+private theorem c1147385303 : Nat.Prime 1147385303 := cert195 1147385303 5 [2, 7, 463, 177011] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c177011,True.intro⟩
+private theorem c1169235803 : Nat.Prime 1169235803 := cert195 1169235803 5 [2, 7, 83516843] (by decide +kernel) ⟨by norm_num,by norm_num,c83516843,True.intro⟩
+private theorem c1191361967 : Nat.Prime 1191361967 := cert195 1191361967 5 [2, 71, 229, 36637] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c36637,True.intro⟩
+private theorem c1202528963 : Nat.Prime 1202528963 := cert195 1202528963 5 [2, 19, 887, 35677] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c35677,True.intro⟩
+private theorem c1225071863 : Nat.Prime 1225071863 := cert195 1225071863 5 [2, 7, 23, 1069, 3559] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private theorem c1306188227 : Nat.Prime 1306188227 := cert195 1306188227 2 [2, 7, 97, 961847] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,c961847,True.intro⟩
+private theorem c1342020683 : Nat.Prime 1342020683 := cert195 1342020683 2 [2, 671010341] (by decide +kernel) ⟨by norm_num,c671010341,True.intro⟩
+private theorem c1354108859 : Nat.Prime 1354108859 := cert195 1354108859 2 [2, 233, 811, 3583] (by decide +kernel) ⟨by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+private def factors194 : Array (List ℕ) := #[
+  [2, 3, 47],
+  [2, 3, 17, 19],
+  [2, 3, 7, 149],
+  [2, 3, 2423],
+  [2, 3, 4679],
+  [2, 3, 23, 349],
+  [2, 3, 11, 1153],
+  [2, 3, 13, 1451],
+  [2, 3, 26783],
+  [2, 3, 7, 5237],
+  [2, 3, 53, 919],
+  [2, 3, 233, 271],
+  [2, 3, 181, 443],
+  [2, 3, 100043],
+  [2, 3, 122939],
+  [2, 3, 149087],
+  [2, 3, 7, 7, 7, 521],
+  [2, 3, 11, 19273],
+  [2, 3, 17, 107, 137],
+  [2, 3, 353, 823],
+  [2, 3, 13, 19, 1361],
+  [2, 3, 386363],
+  [2, 3, 173, 2551],
+  [2, 3, 7, 101, 709],
+  [2, 3, 29, 19531],
+  [2, 3, 636947],
+  [2, 3, 311, 2293],
+  [2, 3, 59, 13477],
+  [2, 3, 11, 23, 3491],
+  [2, 3, 101, 9679],
+  [2, 3, 7, 154061],
+  [2, 3, 43, 27581],
+  [2, 3, 1300463],
+  [2, 3, 13, 109391],
+  [2, 3, 829, 1871],
+  [2, 3, 17, 37, 2683],
+  [2, 3, 317, 5779],
+  [2, 3, 7, 467, 607],
+  [2, 3, 2144843],
+  [2, 3, 11, 19, 11071],
+  [2, 3, 2491487],
+  [2, 3, 1567, 1709],
+  [2, 3, 641, 4483],
+  [2, 3, 3078503],
+  [2, 3, 7, 470417],
+  [2, 3, 73, 48179],
+  [2, 3, 13, 288551],
+  [2, 3, 47, 85009],
+  [2, 3, 4250063],
+  [2, 3, 4515299],
+  [2, 3, 11, 435577],
+  [2, 3, 7, 23, 31543],
+  [2, 3, 17, 359, 881],
+  [2, 3, 29, 196087],
+  [2, 3, 6007979],
+  [2, 3, 281, 22567],
+  [2, 3, 6686783],
+  [2, 3, 127, 55469],
+  [2, 3, 7, 19, 197, 283],
+  [2, 3, 13, 599843],
+  [2, 3, 8194007],
+  [2, 3, 11, 782113],
+  [2, 3, 9025883],
+  [2, 3, 53, 178531],
+  [2, 3, 71, 139609],
+  [2, 3, 7, 7, 421, 503],
+  [2, 3, 10854803],
+  [2, 3, 11347703],
+  [2, 3, 11855303],
+  [2, 3, 17, 103, 7069],
+  [2, 3, 3557, 3631],
+  [2, 3, 13468463],
+  [2, 3, 7, 11, 13, 37, 379],
+  [2, 3, 83, 176161],
+  [2, 3, 23, 43, 15391],
+  [2, 3, 107, 148021],
+  [2, 3, 1303, 12641],
+  [2, 3, 19, 901097],
+  [2, 3, 17787323],
+  [2, 3, 7, 2638697],
+  [2, 3, 19171727],
+  [2, 3, 19890083],
+  [2, 3, 29, 811, 877],
+  [2, 3, 11, 1943653],
+  [2, 3, 22152359],
+  [2, 3, 13, 1764839],
+  [2, 3, 7, 17, 17, 59, 199],
+  [2, 3, 24579983],
+  [2, 3, 353, 72031],
+  [2, 3, 631, 41669],
+  [2, 3, 2909, 9343],
+  [2, 3, 28084103],
+  [2, 3, 2131, 13613],
+  [2, 3, 7, 4279229],
+  [2, 3, 11, 11, 47, 5437],
+  [2, 3, 251, 317, 401],
+  [2, 3, 19, 1732277],
+  [2, 3, 23, 1475701],
+  [2, 3, 13, 2691551],
+  [2, 3, 383, 94153],
+  [2, 3, 7, 107, 49603],
+  [2, 3, 38266523],
+  [2, 3, 39402443],
+  [2, 3, 17, 2385919],
+  [2, 3, 641, 65119],
+  [2, 3, 11, 3904057],
+  [2, 3, 44170883],
+  [2, 3, 7, 6488609],
+  [2, 3, 46692983],
+  [2, 3, 37, 691, 1877],
+  [2, 3, 49309307],
+  [2, 3, 13, 29, 134359],
+  [2, 3, 52021583],
+  [2, 3, 53414243],
+  [2, 3, 7, 7, 439, 2549],
+  [2, 3, 19, 2961773],
+  [2, 3, 11, 53, 99041],
+  [2, 3, 43, 277, 4973],
+  [2, 3, 73, 832211],
+  [2, 3, 2957, 21067],
+  [2, 3, 17, 23, 163337],
+  [2, 3, 7, 9351509],
+  [2, 3, 4133, 16231],
+  [2, 3, 68731463],
+  [2, 3, 13, 101, 53623],
+  [2, 3, 107, 673921],
+  [2, 3, 73839323],
+  [2, 3, 11, 1759, 3907],
+  [2, 3, 7, 631, 17519],
+  [2, 3, 79194179],
+  [2, 3, 101, 317, 2531],
+  [2, 3, 229, 362027],
+  [2, 3, 84801863],
+  [2, 3, 881, 98443],
+  [2, 3, 19, 151, 30911],
+  [2, 3, 7, 71, 182431],
+  [2, 3, 92682143],
+  [2, 3, 13, 13, 17, 32971],
+  [2, 3, 11, 8799913],
+  [2, 3, 98902439],
+  [2, 3, 29, 313, 11131],
+  [2, 3, 47, 2195749],
+  [2, 3, 7, 15056429],
+  [2, 3, 23, 4679161],
+  [2, 3, 1933, 56843],
+  [2, 3, 59, 157, 12109],
+  [2, 3, 37, 37, 241, 347],
+  [2, 3, 239, 433, 1129],
+  [2, 3, 197, 607, 997],
+  [2, 3, 7, 11, 883, 1789],
+  [2, 3, 13, 9544919],
+  [2, 3, 149, 849427],
+  [2, 3, 197, 655219],
+  [2, 3, 19, 499, 13883],
+  [2, 3, 17, 7894387],
+  [2, 3, 137, 307, 3253],
+  [2, 3, 7, 83, 240043],
+  [2, 3, 142145963],
+  [2, 3, 144861083],
+  [2, 3, 147610559],
+  [2, 3, 11, 43, 317959],
+  [2, 3, 349, 439007],
+  [2, 3, 156067283],
+  [2, 3, 7, 7, 13, 249539],
+  [2, 3, 161880839],
+  [2, 3, 251, 656737],
+  [2, 3, 23, 431, 16931],
+  [2, 3, 293, 583171],
+  [2, 3, 1951, 89153],
+  [2, 3, 29, 53, 229, 503],
+  [2, 3, 7, 25740581],
+  [2, 3, 11, 17, 980549],
+  [2, 3, 19, 103, 95339],
+  [2, 3, 189831563],
+  [2, 3, 193122299],
+  [2, 3, 196450847],
+  [2, 3, 13, 15370571],
+  [2, 3, 7, 29031749],
+  [2, 3, 206665523],
+  [2, 3, 210147479],
+  [2, 3, 1607, 132961],
+  [2, 3, 1069, 203207],
+  [2, 3, 11, 107, 373, 503],
+  [2, 3, 37, 6066659],
+  [2, 3, 7, 127, 353, 727],
+  [2, 3, 231863507],
+  [2, 3, 839, 280837],
+  [2, 3, 6037, 39659],
+  [2, 3, 17, 47, 304457],
+  [2, 3, 13, 23, 826561],
+  [2, 3, 251063387],
+  [2, 3, 7, 19, 73, 26267],
+  [2, 3, 259030703],
+  [2, 3, 11, 181, 229, 577],
+  [2, 3, 267164819],
+  [2, 3, 173, 1568179],
+  [2, 3, 211, 1305533],
+  [2, 3, 251, 1114273],
+  [2, 3, 7, 29, 1398721],
+  [2, 3, 4447, 64817],
+  [2, 3, 292585247],
+  [2, 3, 6829, 43487],
+  [2, 3, 13, 23184911],
+  [2, 3, 43, 7113461],
+  [2, 3, 11, 59, 478271],
+  [2, 3, 7, 17, 2646733],
+  [2, 3, 71, 277, 16249],
+  [2, 3, 107, 1031, 2939],
+  [2, 3, 328919183],
+  [2, 3, 883, 377873],
+  [2, 3, 19, 2579, 6907],
+  [2, 3, 269, 1276147],
+  [2, 3, 7, 7, 23, 308929],
+  [2, 3, 353088443],
+  [2, 3, 358060139],
+  [2, 3, 11, 11, 13, 230819],
+  [2, 3, 5813, 63331],
+  [2, 3, 373254803],
+  [2, 3, 378413603],
+  [2, 3, 7, 54802817],
+  [2, 3, 37, 10510091],
+  [2, 3, 4649, 84787],
+  [2, 3, 17, 53, 443423],
+  [2, 3, 404921663],
+  [2, 3, 431, 952129],
+  [2, 3, 101, 811, 5077],
+  [2, 3, 7, 11, 5472799],
+  [2, 3, 29, 14724067],
+  [2, 3, 13, 33279971],
+  [2, 3, 19, 23070041],
+  [2, 3, 16477, 26951],
+  [2, 3, 101, 4454083],
+  [2, 3, 107, 4258909],
+  [2, 3, 7, 6491, 10159],
+  [2, 3, 467536259],
+  [2, 3, 23, 47, 438047],
+  [2, 3, 479572343],
+  [2, 3, 11, 4649, 9497],
+  [2, 3, 349, 1409207],
+  [2, 3, 17, 83, 352949],
+  [2, 3, 7, 311, 231631],
+  [2, 3, 13, 39274031],
+  [2, 3, 516916403],
+  [2, 3, 2803, 186701],
+  [2, 3, 233, 2273743],
+  [2, 3, 536294267],
+  [2, 3, 43, 12624641],
+  [2, 3, 7, 78496889],
+  [2, 3, 11, 19, 19, 140053],
+  [2, 3, 12487, 45077],
+  [2, 3, 797, 714751],
+  [2, 3, 12227, 47149],
+  [2, 3, 583379543],
+  [2, 3, 7573, 77951],
+  [2, 3, 7, 13, 401, 16369],
+  [2, 3, 197, 3067891],
+  [2, 3, 17, 29, 587, 2113],
+  [2, 3, 37, 16720199],
+  [2, 3, 23, 27211621],
+  [2, 3, 11, 57558469],
+  [2, 3, 640475207],
+  [2, 3, 7, 7, 2593, 5099],
+  [2, 3, 619, 1058657],
+  [2, 3, 59, 11234077],
+  [2, 3, 73, 9183143],
+  [2, 3, 587, 1155001],
+  [2, 3, 2713, 252731],
+  [2, 3, 13, 19, 541, 5189],
+  [2, 3, 7, 100168529],
+  [2, 3, 709027019],
+  [2, 3, 11, 487, 133831],
+  [2, 3, 724896863],
+  [2, 3, 732919823],
+  [2, 3, 17, 4243, 10273],
+  [2, 3, 277, 809, 3343],
+  [2, 3, 7, 53, 103, 19819],
+  [2, 3, 765603623],
+  [2, 3, 71, 569, 19157],
+  [2, 3, 4337, 180379],
+  [2, 3, 23041, 34319],
+  [2, 3, 13, 61480379],
+  [2, 3, 11, 23, 1583, 2017],
+  [2, 3, 7, 47, 271, 9157],
+  [2, 3, 23917, 34499],
+  [2, 3, 833857559],
+  [2, 3, 29, 151, 199, 967],
+  [2, 3, 19, 419, 106963],
+  [2, 3, 860462783],
+  [2, 3, 869455343],
+  [2, 3, 7, 43, 107, 27277],
+  [2, 3, 17, 52213411],
+  [2, 3, 1213, 739331],
+  [2, 3, 11, 137, 727, 827],
+  [2, 3, 13, 70412231],
+  [2, 3, 37, 449, 55663],
+  [2, 3, 18401, 50767],
+  [2, 3, 7, 3469, 38861],
+  [2, 3, 953223923],
+  [2, 3, 962850563],
+  [2, 3, 1051, 925349],
+  [2, 3, 149, 6592603],
+  [2, 3, 311, 3190093],
+  [2, 3, 157, 6382199],
+  [2, 3, 7, 11, 13142299],
+  [2, 3, 23, 44433673],
+  [2, 3, 19, 1051, 51683],
+  [2, 3, 13, 13, 6166907],
+  [2, 3, 17, 1553, 39863],
+  [2, 3, 10657, 99719],
+  [2, 3, 887, 1209757],
+  [2, 3, 7, 7, 701, 31543],
+  [2, 3, 127, 8613809],
+  [2, 3, 1104504383],
+  [2, 3, 1567, 711629],
+  [2, 3, 11, 29, 107, 32983],
+  [2, 3, 1136562887],
+  [2, 3, 1147385303],
+  [2, 3, 7, 4013, 41233],
+  [2, 3, 1169235803],
+  [2, 3, 13, 90789563],
+  [2, 3, 1191361967],
+  [2, 3, 1202528963],
+  [2, 3, 59, 59, 83, 4201],
+  [2, 3, 1225071863],
+  [2, 3, 7, 17, 19, 546859],
+  [2, 3, 11, 113444977],
+  [2, 3, 101, 12469423],
+  [2, 3, 23, 55260841],
+  [2, 3, 53, 1069, 22639],
+  [2, 3, 47, 27540157],
+  [2, 3, 1306188227],
+  [2, 3, 7, 37, 337, 15101],
+  [2, 3, 13, 43, 101, 23557],
+  [2, 3, 1342020683],
+  [2, 3, 1354108859],
+  [2, 3, 7019, 194653],
+  [2, 3, 11, 11, 281, 40543],
+  [2, 3, 73, 311, 61261],
+  [2, 3, 7, 200455349]
+]
+
+private def safeFactor194 (d t:ℕ):Prop :=
+  0 < t ∧ (t ≤ 4096 ∨
+    (t.Prime ∧ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬2^(d/15+1)∣primCarrier178 (t-d))))
+
+private def certifiedRow194 (i:ℕ):Prop :=
+  let d:=6*(i+1)
+  let L:=factors194[i]!
+  L.prod=gapCarrier194 d ∧ ∀ t∈L,safeFactor194 d t
+
+
+private def safeNum195 (d t:ℕ):Prop :=
+  0<t ∧ (t≤4096 ∨ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬2^(d/15+1)∣primCarrier178 (t-d)))
+
+private instance safeNumDec195 (d t:ℕ):Decidable (safeNum195 d t) := by
+  unfold safeNum195
+  infer_instance
+
+private theorem makeRow195 (i:ℕ)(L:List ℕ)(hL:factors194[i]! = L)
+    (hc:L.prod=gapCarrier194 (6*(i+1)) ∧ ∀ t∈L,safeNum195 (6*(i+1)) t)
+    (hp:allP195 (fun t=>t≤4096 ∨ t.Prime) L):certifiedRow194 i := by
+  unfold certifiedRow194
+  rw[hL]
+  refine ⟨hc.1,?_⟩
+  intro t ht
+  have hn:=hc.2 t ht
+  refine ⟨hn.1,?_⟩
+  rcases hn.2 with hh|hh
+  · exact Or.inl hh
+  · rcases allMem195 hp t ht with h|h
+    · exact Or.inl h
+    · exact Or.inr ⟨h,hh⟩
+
+set_option maxRecDepth 15000 in
+private theorem row194_0 : certifiedRow194 0 := makeRow195 0 [2, 3, 47] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_1 : certifiedRow194 1 := makeRow195 1 [2, 3, 17, 19] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_2 : certifiedRow194 2 := makeRow195 2 [2, 3, 7, 149] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_3 : certifiedRow194 3 := makeRow195 3 [2, 3, 2423] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_4 : certifiedRow194 4 := makeRow195 4 [2, 3, 4679] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c4679,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_5 : certifiedRow194 5 := makeRow195 5 [2, 3, 23, 349] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_6 : certifiedRow194 6 := makeRow195 6 [2, 3, 11, 1153] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_7 : certifiedRow194 7 := makeRow195 7 [2, 3, 13, 1451] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_8 : certifiedRow194 8 := makeRow195 8 [2, 3, 26783] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c26783,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_9 : certifiedRow194 9 := makeRow195 9 [2, 3, 7, 5237] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c5237,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_10 : certifiedRow194 10 := makeRow195 10 [2, 3, 53, 919] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_11 : certifiedRow194 11 := makeRow195 11 [2, 3, 233, 271] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_12 : certifiedRow194 12 := makeRow195 12 [2, 3, 181, 443] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_13 : certifiedRow194 13 := makeRow195 13 [2, 3, 100043] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c100043,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_14 : certifiedRow194 14 := makeRow195 14 [2, 3, 122939] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c122939,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_15 : certifiedRow194 15 := makeRow195 15 [2, 3, 149087] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c149087,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_16 : certifiedRow194 16 := makeRow195 16 [2, 3, 7, 7, 7, 521] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_17 : certifiedRow194 17 := makeRow195 17 [2, 3, 11, 19273] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c19273,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_18 : certifiedRow194 18 := makeRow195 18 [2, 3, 17, 107, 137] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_19 : certifiedRow194 19 := makeRow195 19 [2, 3, 353, 823] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_20 : certifiedRow194 20 := makeRow195 20 [2, 3, 13, 19, 1361] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_21 : certifiedRow194 21 := makeRow195 21 [2, 3, 386363] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c386363,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_22 : certifiedRow194 22 := makeRow195 22 [2, 3, 173, 2551] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_23 : certifiedRow194 23 := makeRow195 23 [2, 3, 7, 101, 709] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_24 : certifiedRow194 24 := makeRow195 24 [2, 3, 29, 19531] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c19531,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_25 : certifiedRow194 25 := makeRow195 25 [2, 3, 636947] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c636947,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_26 : certifiedRow194 26 := makeRow195 26 [2, 3, 311, 2293] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_27 : certifiedRow194 27 := makeRow195 27 [2, 3, 59, 13477] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c13477,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_28 : certifiedRow194 28 := makeRow195 28 [2, 3, 11, 23, 3491] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_29 : certifiedRow194 29 := makeRow195 29 [2, 3, 101, 9679] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c9679,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_30 : certifiedRow194 30 := makeRow195 30 [2, 3, 7, 154061] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c154061,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_31 : certifiedRow194 31 := makeRow195 31 [2, 3, 43, 27581] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c27581,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_32 : certifiedRow194 32 := makeRow195 32 [2, 3, 1300463] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1300463,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_33 : certifiedRow194 33 := makeRow195 33 [2, 3, 13, 109391] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c109391,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_34 : certifiedRow194 34 := makeRow195 34 [2, 3, 829, 1871] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_35 : certifiedRow194 35 := makeRow195 35 [2, 3, 17, 37, 2683] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_36 : certifiedRow194 36 := makeRow195 36 [2, 3, 317, 5779] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c5779,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_37 : certifiedRow194 37 := makeRow195 37 [2, 3, 7, 467, 607] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_38 : certifiedRow194 38 := makeRow195 38 [2, 3, 2144843] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c2144843,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_39 : certifiedRow194 39 := makeRow195 39 [2, 3, 11, 19, 11071] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c11071,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_40 : certifiedRow194 40 := makeRow195 40 [2, 3, 2491487] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c2491487,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_41 : certifiedRow194 41 := makeRow195 41 [2, 3, 1567, 1709] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_42 : certifiedRow194 42 := makeRow195 42 [2, 3, 641, 4483] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c4483,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_43 : certifiedRow194 43 := makeRow195 43 [2, 3, 3078503] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c3078503,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_44 : certifiedRow194 44 := makeRow195 44 [2, 3, 7, 470417] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c470417,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_45 : certifiedRow194 45 := makeRow195 45 [2, 3, 73, 48179] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c48179,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_46 : certifiedRow194 46 := makeRow195 46 [2, 3, 13, 288551] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c288551,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_47 : certifiedRow194 47 := makeRow195 47 [2, 3, 47, 85009] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c85009,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_48 : certifiedRow194 48 := makeRow195 48 [2, 3, 4250063] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c4250063,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_49 : certifiedRow194 49 := makeRow195 49 [2, 3, 4515299] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c4515299,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_50 : certifiedRow194 50 := makeRow195 50 [2, 3, 11, 435577] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c435577,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_51 : certifiedRow194 51 := makeRow195 51 [2, 3, 7, 23, 31543] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c31543,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_52 : certifiedRow194 52 := makeRow195 52 [2, 3, 17, 359, 881] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_53 : certifiedRow194 53 := makeRow195 53 [2, 3, 29, 196087] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c196087,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_54 : certifiedRow194 54 := makeRow195 54 [2, 3, 6007979] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c6007979,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_55 : certifiedRow194 55 := makeRow195 55 [2, 3, 281, 22567] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c22567,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_56 : certifiedRow194 56 := makeRow195 56 [2, 3, 6686783] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c6686783,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_57 : certifiedRow194 57 := makeRow195 57 [2, 3, 127, 55469] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c55469,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_58 : certifiedRow194 58 := makeRow195 58 [2, 3, 7, 19, 197, 283] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_59 : certifiedRow194 59 := makeRow195 59 [2, 3, 13, 599843] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c599843,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_60 : certifiedRow194 60 := makeRow195 60 [2, 3, 8194007] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c8194007,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_61 : certifiedRow194 61 := makeRow195 61 [2, 3, 11, 782113] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c782113,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_62 : certifiedRow194 62 := makeRow195 62 [2, 3, 9025883] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c9025883,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_63 : certifiedRow194 63 := makeRow195 63 [2, 3, 53, 178531] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c178531,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_64 : certifiedRow194 64 := makeRow195 64 [2, 3, 71, 139609] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c139609,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_65 : certifiedRow194 65 := makeRow195 65 [2, 3, 7, 7, 421, 503] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_66 : certifiedRow194 66 := makeRow195 66 [2, 3, 10854803] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c10854803,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_67 : certifiedRow194 67 := makeRow195 67 [2, 3, 11347703] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c11347703,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_68 : certifiedRow194 68 := makeRow195 68 [2, 3, 11855303] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c11855303,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_69 : certifiedRow194 69 := makeRow195 69 [2, 3, 17, 103, 7069] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c7069,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_70 : certifiedRow194 70 := makeRow195 70 [2, 3, 3557, 3631] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_71 : certifiedRow194 71 := makeRow195 71 [2, 3, 13468463] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c13468463,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_72 : certifiedRow194 72 := makeRow195 72 [2, 3, 7, 11, 13, 37, 379] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_73 : certifiedRow194 73 := makeRow195 73 [2, 3, 83, 176161] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c176161,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_74 : certifiedRow194 74 := makeRow195 74 [2, 3, 23, 43, 15391] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c15391,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_75 : certifiedRow194 75 := makeRow195 75 [2, 3, 107, 148021] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c148021,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_76 : certifiedRow194 76 := makeRow195 76 [2, 3, 1303, 12641] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c12641,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_77 : certifiedRow194 77 := makeRow195 77 [2, 3, 19, 901097] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c901097,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_78 : certifiedRow194 78 := makeRow195 78 [2, 3, 17787323] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c17787323,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_79 : certifiedRow194 79 := makeRow195 79 [2, 3, 7, 2638697] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c2638697,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_80 : certifiedRow194 80 := makeRow195 80 [2, 3, 19171727] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c19171727,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_81 : certifiedRow194 81 := makeRow195 81 [2, 3, 19890083] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c19890083,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_82 : certifiedRow194 82 := makeRow195 82 [2, 3, 29, 811, 877] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_83 : certifiedRow194 83 := makeRow195 83 [2, 3, 11, 1943653] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1943653,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_84 : certifiedRow194 84 := makeRow195 84 [2, 3, 22152359] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c22152359,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_85 : certifiedRow194 85 := makeRow195 85 [2, 3, 13, 1764839] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1764839,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_86 : certifiedRow194 86 := makeRow195 86 [2, 3, 7, 17, 17, 59, 199] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_87 : certifiedRow194 87 := makeRow195 87 [2, 3, 24579983] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c24579983,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_88 : certifiedRow194 88 := makeRow195 88 [2, 3, 353, 72031] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c72031,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_89 : certifiedRow194 89 := makeRow195 89 [2, 3, 631, 41669] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c41669,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_90 : certifiedRow194 90 := makeRow195 90 [2, 3, 2909, 9343] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c9343,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_91 : certifiedRow194 91 := makeRow195 91 [2, 3, 28084103] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c28084103,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_92 : certifiedRow194 92 := makeRow195 92 [2, 3, 2131, 13613] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c13613,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_93 : certifiedRow194 93 := makeRow195 93 [2, 3, 7, 4279229] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c4279229,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_94 : certifiedRow194 94 := makeRow195 94 [2, 3, 11, 11, 47, 5437] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c5437,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_95 : certifiedRow194 95 := makeRow195 95 [2, 3, 251, 317, 401] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_96 : certifiedRow194 96 := makeRow195 96 [2, 3, 19, 1732277] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1732277,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_97 : certifiedRow194 97 := makeRow195 97 [2, 3, 23, 1475701] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1475701,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_98 : certifiedRow194 98 := makeRow195 98 [2, 3, 13, 2691551] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c2691551,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_99 : certifiedRow194 99 := makeRow195 99 [2, 3, 383, 94153] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c94153,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_100 : certifiedRow194 100 := makeRow195 100 [2, 3, 7, 107, 49603] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c49603,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_101 : certifiedRow194 101 := makeRow195 101 [2, 3, 38266523] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c38266523,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_102 : certifiedRow194 102 := makeRow195 102 [2, 3, 39402443] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c39402443,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_103 : certifiedRow194 103 := makeRow195 103 [2, 3, 17, 2385919] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c2385919,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_104 : certifiedRow194 104 := makeRow195 104 [2, 3, 641, 65119] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c65119,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_105 : certifiedRow194 105 := makeRow195 105 [2, 3, 11, 3904057] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c3904057,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_106 : certifiedRow194 106 := makeRow195 106 [2, 3, 44170883] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c44170883,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_107 : certifiedRow194 107 := makeRow195 107 [2, 3, 7, 6488609] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c6488609,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_108 : certifiedRow194 108 := makeRow195 108 [2, 3, 46692983] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c46692983,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_109 : certifiedRow194 109 := makeRow195 109 [2, 3, 37, 691, 1877] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_110 : certifiedRow194 110 := makeRow195 110 [2, 3, 49309307] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c49309307,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_111 : certifiedRow194 111 := makeRow195 111 [2, 3, 13, 29, 134359] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c134359,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_112 : certifiedRow194 112 := makeRow195 112 [2, 3, 52021583] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c52021583,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_113 : certifiedRow194 113 := makeRow195 113 [2, 3, 53414243] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c53414243,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_114 : certifiedRow194 114 := makeRow195 114 [2, 3, 7, 7, 439, 2549] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_115 : certifiedRow194 115 := makeRow195 115 [2, 3, 19, 2961773] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c2961773,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_116 : certifiedRow194 116 := makeRow195 116 [2, 3, 11, 53, 99041] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c99041,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_117 : certifiedRow194 117 := makeRow195 117 [2, 3, 43, 277, 4973] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c4973,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_118 : certifiedRow194 118 := makeRow195 118 [2, 3, 73, 832211] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c832211,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_119 : certifiedRow194 119 := makeRow195 119 [2, 3, 2957, 21067] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c21067,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_120 : certifiedRow194 120 := makeRow195 120 [2, 3, 17, 23, 163337] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c163337,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_121 : certifiedRow194 121 := makeRow195 121 [2, 3, 7, 9351509] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c9351509,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_122 : certifiedRow194 122 := makeRow195 122 [2, 3, 4133, 16231] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c4133,Or.inr c16231,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_123 : certifiedRow194 123 := makeRow195 123 [2, 3, 68731463] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c68731463,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_124 : certifiedRow194 124 := makeRow195 124 [2, 3, 13, 101, 53623] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c53623,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_125 : certifiedRow194 125 := makeRow195 125 [2, 3, 107, 673921] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c673921,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_126 : certifiedRow194 126 := makeRow195 126 [2, 3, 73839323] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c73839323,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_127 : certifiedRow194 127 := makeRow195 127 [2, 3, 11, 1759, 3907] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_128 : certifiedRow194 128 := makeRow195 128 [2, 3, 7, 631, 17519] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c17519,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_129 : certifiedRow194 129 := makeRow195 129 [2, 3, 79194179] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c79194179,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_130 : certifiedRow194 130 := makeRow195 130 [2, 3, 101, 317, 2531] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_131 : certifiedRow194 131 := makeRow195 131 [2, 3, 229, 362027] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c362027,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_132 : certifiedRow194 132 := makeRow195 132 [2, 3, 84801863] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c84801863,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_133 : certifiedRow194 133 := makeRow195 133 [2, 3, 881, 98443] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c98443,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_134 : certifiedRow194 134 := makeRow195 134 [2, 3, 19, 151, 30911] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c30911,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_135 : certifiedRow194 135 := makeRow195 135 [2, 3, 7, 71, 182431] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c182431,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_136 : certifiedRow194 136 := makeRow195 136 [2, 3, 92682143] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c92682143,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_137 : certifiedRow194 137 := makeRow195 137 [2, 3, 13, 13, 17, 32971] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c32971,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_138 : certifiedRow194 138 := makeRow195 138 [2, 3, 11, 8799913] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c8799913,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_139 : certifiedRow194 139 := makeRow195 139 [2, 3, 98902439] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c98902439,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_140 : certifiedRow194 140 := makeRow195 140 [2, 3, 29, 313, 11131] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c11131,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_141 : certifiedRow194 141 := makeRow195 141 [2, 3, 47, 2195749] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c2195749,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_142 : certifiedRow194 142 := makeRow195 142 [2, 3, 7, 15056429] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c15056429,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_143 : certifiedRow194 143 := makeRow195 143 [2, 3, 23, 4679161] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c4679161,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_144 : certifiedRow194 144 := makeRow195 144 [2, 3, 1933, 56843] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c56843,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_145 : certifiedRow194 145 := makeRow195 145 [2, 3, 59, 157, 12109] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c12109,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_146 : certifiedRow194 146 := makeRow195 146 [2, 3, 37, 37, 241, 347] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_147 : certifiedRow194 147 := makeRow195 147 [2, 3, 239, 433, 1129] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_148 : certifiedRow194 148 := makeRow195 148 [2, 3, 197, 607, 997] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_149 : certifiedRow194 149 := makeRow195 149 [2, 3, 7, 11, 883, 1789] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_150 : certifiedRow194 150 := makeRow195 150 [2, 3, 13, 9544919] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c9544919,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_151 : certifiedRow194 151 := makeRow195 151 [2, 3, 149, 849427] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c849427,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_152 : certifiedRow194 152 := makeRow195 152 [2, 3, 197, 655219] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c655219,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_153 : certifiedRow194 153 := makeRow195 153 [2, 3, 19, 499, 13883] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c13883,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_154 : certifiedRow194 154 := makeRow195 154 [2, 3, 17, 7894387] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c7894387,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_155 : certifiedRow194 155 := makeRow195 155 [2, 3, 137, 307, 3253] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_156 : certifiedRow194 156 := makeRow195 156 [2, 3, 7, 83, 240043] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c240043,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_157 : certifiedRow194 157 := makeRow195 157 [2, 3, 142145963] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c142145963,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_158 : certifiedRow194 158 := makeRow195 158 [2, 3, 144861083] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c144861083,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_159 : certifiedRow194 159 := makeRow195 159 [2, 3, 147610559] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c147610559,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_160 : certifiedRow194 160 := makeRow195 160 [2, 3, 11, 43, 317959] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c317959,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_161 : certifiedRow194 161 := makeRow195 161 [2, 3, 349, 439007] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c439007,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_162 : certifiedRow194 162 := makeRow195 162 [2, 3, 156067283] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c156067283,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_163 : certifiedRow194 163 := makeRow195 163 [2, 3, 7, 7, 13, 249539] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c249539,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_164 : certifiedRow194 164 := makeRow195 164 [2, 3, 161880839] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c161880839,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_165 : certifiedRow194 165 := makeRow195 165 [2, 3, 251, 656737] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c656737,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_166 : certifiedRow194 166 := makeRow195 166 [2, 3, 23, 431, 16931] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c16931,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_167 : certifiedRow194 167 := makeRow195 167 [2, 3, 293, 583171] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c583171,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_168 : certifiedRow194 168 := makeRow195 168 [2, 3, 1951, 89153] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c89153,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_169 : certifiedRow194 169 := makeRow195 169 [2, 3, 29, 53, 229, 503] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_170 : certifiedRow194 170 := makeRow195 170 [2, 3, 7, 25740581] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c25740581,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_171 : certifiedRow194 171 := makeRow195 171 [2, 3, 11, 17, 980549] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c980549,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_172 : certifiedRow194 172 := makeRow195 172 [2, 3, 19, 103, 95339] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c95339,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_173 : certifiedRow194 173 := makeRow195 173 [2, 3, 189831563] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c189831563,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_174 : certifiedRow194 174 := makeRow195 174 [2, 3, 193122299] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c193122299,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_175 : certifiedRow194 175 := makeRow195 175 [2, 3, 196450847] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c196450847,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_176 : certifiedRow194 176 := makeRow195 176 [2, 3, 13, 15370571] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c15370571,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_177 : certifiedRow194 177 := makeRow195 177 [2, 3, 7, 29031749] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c29031749,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_178 : certifiedRow194 178 := makeRow195 178 [2, 3, 206665523] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c206665523,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_179 : certifiedRow194 179 := makeRow195 179 [2, 3, 210147479] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c210147479,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_180 : certifiedRow194 180 := makeRow195 180 [2, 3, 1607, 132961] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c132961,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_181 : certifiedRow194 181 := makeRow195 181 [2, 3, 1069, 203207] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c203207,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_182 : certifiedRow194 182 := makeRow195 182 [2, 3, 11, 107, 373, 503] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_183 : certifiedRow194 183 := makeRow195 183 [2, 3, 37, 6066659] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c6066659,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_184 : certifiedRow194 184 := makeRow195 184 [2, 3, 7, 127, 353, 727] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_185 : certifiedRow194 185 := makeRow195 185 [2, 3, 231863507] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c231863507,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_186 : certifiedRow194 186 := makeRow195 186 [2, 3, 839, 280837] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c280837,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_187 : certifiedRow194 187 := makeRow195 187 [2, 3, 6037, 39659] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c6037,Or.inr c39659,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_188 : certifiedRow194 188 := makeRow195 188 [2, 3, 17, 47, 304457] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c304457,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_189 : certifiedRow194 189 := makeRow195 189 [2, 3, 13, 23, 826561] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c826561,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_190 : certifiedRow194 190 := makeRow195 190 [2, 3, 251063387] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c251063387,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_191 : certifiedRow194 191 := makeRow195 191 [2, 3, 7, 19, 73, 26267] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c26267,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_192 : certifiedRow194 192 := makeRow195 192 [2, 3, 259030703] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c259030703,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_193 : certifiedRow194 193 := makeRow195 193 [2, 3, 11, 181, 229, 577] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_194 : certifiedRow194 194 := makeRow195 194 [2, 3, 267164819] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c267164819,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_195 : certifiedRow194 195 := makeRow195 195 [2, 3, 173, 1568179] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1568179,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_196 : certifiedRow194 196 := makeRow195 196 [2, 3, 211, 1305533] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1305533,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_197 : certifiedRow194 197 := makeRow195 197 [2, 3, 251, 1114273] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1114273,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_198 : certifiedRow194 198 := makeRow195 198 [2, 3, 7, 29, 1398721] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1398721,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_199 : certifiedRow194 199 := makeRow195 199 [2, 3, 4447, 64817] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c4447,Or.inr c64817,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_200 : certifiedRow194 200 := makeRow195 200 [2, 3, 292585247] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c292585247,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_201 : certifiedRow194 201 := makeRow195 201 [2, 3, 6829, 43487] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c6829,Or.inr c43487,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_202 : certifiedRow194 202 := makeRow195 202 [2, 3, 13, 23184911] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c23184911,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_203 : certifiedRow194 203 := makeRow195 203 [2, 3, 43, 7113461] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c7113461,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_204 : certifiedRow194 204 := makeRow195 204 [2, 3, 11, 59, 478271] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c478271,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_205 : certifiedRow194 205 := makeRow195 205 [2, 3, 7, 17, 2646733] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c2646733,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_206 : certifiedRow194 206 := makeRow195 206 [2, 3, 71, 277, 16249] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c16249,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_207 : certifiedRow194 207 := makeRow195 207 [2, 3, 107, 1031, 2939] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_208 : certifiedRow194 208 := makeRow195 208 [2, 3, 328919183] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c328919183,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_209 : certifiedRow194 209 := makeRow195 209 [2, 3, 883, 377873] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c377873,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_210 : certifiedRow194 210 := makeRow195 210 [2, 3, 19, 2579, 6907] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c6907,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_211 : certifiedRow194 211 := makeRow195 211 [2, 3, 269, 1276147] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1276147,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_212 : certifiedRow194 212 := makeRow195 212 [2, 3, 7, 7, 23, 308929] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c308929,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_213 : certifiedRow194 213 := makeRow195 213 [2, 3, 353088443] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c353088443,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_214 : certifiedRow194 214 := makeRow195 214 [2, 3, 358060139] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c358060139,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_215 : certifiedRow194 215 := makeRow195 215 [2, 3, 11, 11, 13, 230819] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c230819,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_216 : certifiedRow194 216 := makeRow195 216 [2, 3, 5813, 63331] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c5813,Or.inr c63331,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_217 : certifiedRow194 217 := makeRow195 217 [2, 3, 373254803] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c373254803,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_218 : certifiedRow194 218 := makeRow195 218 [2, 3, 378413603] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c378413603,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_219 : certifiedRow194 219 := makeRow195 219 [2, 3, 7, 54802817] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c54802817,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_220 : certifiedRow194 220 := makeRow195 220 [2, 3, 37, 10510091] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c10510091,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_221 : certifiedRow194 221 := makeRow195 221 [2, 3, 4649, 84787] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c4649,Or.inr c84787,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_222 : certifiedRow194 222 := makeRow195 222 [2, 3, 17, 53, 443423] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c443423,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_223 : certifiedRow194 223 := makeRow195 223 [2, 3, 404921663] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c404921663,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_224 : certifiedRow194 224 := makeRow195 224 [2, 3, 431, 952129] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c952129,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_225 : certifiedRow194 225 := makeRow195 225 [2, 3, 101, 811, 5077] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c5077,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_226 : certifiedRow194 226 := makeRow195 226 [2, 3, 7, 11, 5472799] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c5472799,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_227 : certifiedRow194 227 := makeRow195 227 [2, 3, 29, 14724067] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c14724067,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_228 : certifiedRow194 228 := makeRow195 228 [2, 3, 13, 33279971] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c33279971,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_229 : certifiedRow194 229 := makeRow195 229 [2, 3, 19, 23070041] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c23070041,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_230 : certifiedRow194 230 := makeRow195 230 [2, 3, 16477, 26951] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c16477,Or.inr c26951,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_231 : certifiedRow194 231 := makeRow195 231 [2, 3, 101, 4454083] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c4454083,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_232 : certifiedRow194 232 := makeRow195 232 [2, 3, 107, 4258909] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c4258909,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_233 : certifiedRow194 233 := makeRow195 233 [2, 3, 7, 6491, 10159] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c6491,Or.inr c10159,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_234 : certifiedRow194 234 := makeRow195 234 [2, 3, 467536259] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c467536259,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_235 : certifiedRow194 235 := makeRow195 235 [2, 3, 23, 47, 438047] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c438047,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_236 : certifiedRow194 236 := makeRow195 236 [2, 3, 479572343] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c479572343,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_237 : certifiedRow194 237 := makeRow195 237 [2, 3, 11, 4649, 9497] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c4649,Or.inr c9497,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_238 : certifiedRow194 238 := makeRow195 238 [2, 3, 349, 1409207] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1409207,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_239 : certifiedRow194 239 := makeRow195 239 [2, 3, 17, 83, 352949] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c352949,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_240 : certifiedRow194 240 := makeRow195 240 [2, 3, 7, 311, 231631] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c231631,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_241 : certifiedRow194 241 := makeRow195 241 [2, 3, 13, 39274031] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c39274031,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_242 : certifiedRow194 242 := makeRow195 242 [2, 3, 516916403] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c516916403,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_243 : certifiedRow194 243 := makeRow195 243 [2, 3, 2803, 186701] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c186701,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_244 : certifiedRow194 244 := makeRow195 244 [2, 3, 233, 2273743] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c2273743,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_245 : certifiedRow194 245 := makeRow195 245 [2, 3, 536294267] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c536294267,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_246 : certifiedRow194 246 := makeRow195 246 [2, 3, 43, 12624641] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c12624641,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_247 : certifiedRow194 247 := makeRow195 247 [2, 3, 7, 78496889] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c78496889,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_248 : certifiedRow194 248 := makeRow195 248 [2, 3, 11, 19, 19, 140053] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c140053,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_249 : certifiedRow194 249 := makeRow195 249 [2, 3, 12487, 45077] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c12487,Or.inr c45077,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_250 : certifiedRow194 250 := makeRow195 250 [2, 3, 797, 714751] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c714751,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_251 : certifiedRow194 251 := makeRow195 251 [2, 3, 12227, 47149] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c12227,Or.inr c47149,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_252 : certifiedRow194 252 := makeRow195 252 [2, 3, 583379543] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c583379543,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_253 : certifiedRow194 253 := makeRow195 253 [2, 3, 7573, 77951] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c7573,Or.inr c77951,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_254 : certifiedRow194 254 := makeRow195 254 [2, 3, 7, 13, 401, 16369] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c16369,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_255 : certifiedRow194 255 := makeRow195 255 [2, 3, 197, 3067891] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c3067891,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_256 : certifiedRow194 256 := makeRow195 256 [2, 3, 17, 29, 587, 2113] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_257 : certifiedRow194 257 := makeRow195 257 [2, 3, 37, 16720199] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c16720199,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_258 : certifiedRow194 258 := makeRow195 258 [2, 3, 23, 27211621] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c27211621,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_259 : certifiedRow194 259 := makeRow195 259 [2, 3, 11, 57558469] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c57558469,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_260 : certifiedRow194 260 := makeRow195 260 [2, 3, 640475207] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c640475207,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_261 : certifiedRow194 261 := makeRow195 261 [2, 3, 7, 7, 2593, 5099] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c5099,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_262 : certifiedRow194 262 := makeRow195 262 [2, 3, 619, 1058657] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1058657,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_263 : certifiedRow194 263 := makeRow195 263 [2, 3, 59, 11234077] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c11234077,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_264 : certifiedRow194 264 := makeRow195 264 [2, 3, 73, 9183143] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c9183143,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_265 : certifiedRow194 265 := makeRow195 265 [2, 3, 587, 1155001] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1155001,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_266 : certifiedRow194 266 := makeRow195 266 [2, 3, 2713, 252731] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c252731,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_267 : certifiedRow194 267 := makeRow195 267 [2, 3, 13, 19, 541, 5189] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c5189,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_268 : certifiedRow194 268 := makeRow195 268 [2, 3, 7, 100168529] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c100168529,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_269 : certifiedRow194 269 := makeRow195 269 [2, 3, 709027019] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c709027019,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_270 : certifiedRow194 270 := makeRow195 270 [2, 3, 11, 487, 133831] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c133831,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_271 : certifiedRow194 271 := makeRow195 271 [2, 3, 724896863] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c724896863,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_272 : certifiedRow194 272 := makeRow195 272 [2, 3, 732919823] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c732919823,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_273 : certifiedRow194 273 := makeRow195 273 [2, 3, 17, 4243, 10273] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c4243,Or.inr c10273,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_274 : certifiedRow194 274 := makeRow195 274 [2, 3, 277, 809, 3343] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_275 : certifiedRow194 275 := makeRow195 275 [2, 3, 7, 53, 103, 19819] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c19819,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_276 : certifiedRow194 276 := makeRow195 276 [2, 3, 765603623] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c765603623,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_277 : certifiedRow194 277 := makeRow195 277 [2, 3, 71, 569, 19157] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c19157,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_278 : certifiedRow194 278 := makeRow195 278 [2, 3, 4337, 180379] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c4337,Or.inr c180379,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_279 : certifiedRow194 279 := makeRow195 279 [2, 3, 23041, 34319] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c23041,Or.inr c34319,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_280 : certifiedRow194 280 := makeRow195 280 [2, 3, 13, 61480379] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c61480379,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_281 : certifiedRow194 281 := makeRow195 281 [2, 3, 11, 23, 1583, 2017] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_282 : certifiedRow194 282 := makeRow195 282 [2, 3, 7, 47, 271, 9157] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c9157,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_283 : certifiedRow194 283 := makeRow195 283 [2, 3, 23917, 34499] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c23917,Or.inr c34499,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_284 : certifiedRow194 284 := makeRow195 284 [2, 3, 833857559] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c833857559,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_285 : certifiedRow194 285 := makeRow195 285 [2, 3, 29, 151, 199, 967] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_286 : certifiedRow194 286 := makeRow195 286 [2, 3, 19, 419, 106963] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c106963,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_287 : certifiedRow194 287 := makeRow195 287 [2, 3, 860462783] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c860462783,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_288 : certifiedRow194 288 := makeRow195 288 [2, 3, 869455343] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c869455343,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_289 : certifiedRow194 289 := makeRow195 289 [2, 3, 7, 43, 107, 27277] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c27277,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_290 : certifiedRow194 290 := makeRow195 290 [2, 3, 17, 52213411] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c52213411,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_291 : certifiedRow194 291 := makeRow195 291 [2, 3, 1213, 739331] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c739331,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_292 : certifiedRow194 292 := makeRow195 292 [2, 3, 11, 137, 727, 827] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_293 : certifiedRow194 293 := makeRow195 293 [2, 3, 13, 70412231] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c70412231,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_294 : certifiedRow194 294 := makeRow195 294 [2, 3, 37, 449, 55663] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c55663,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_295 : certifiedRow194 295 := makeRow195 295 [2, 3, 18401, 50767] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c18401,Or.inr c50767,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_296 : certifiedRow194 296 := makeRow195 296 [2, 3, 7, 3469, 38861] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c38861,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_297 : certifiedRow194 297 := makeRow195 297 [2, 3, 953223923] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c953223923,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_298 : certifiedRow194 298 := makeRow195 298 [2, 3, 962850563] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c962850563,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_299 : certifiedRow194 299 := makeRow195 299 [2, 3, 1051, 925349] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c925349,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_300 : certifiedRow194 300 := makeRow195 300 [2, 3, 149, 6592603] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c6592603,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_301 : certifiedRow194 301 := makeRow195 301 [2, 3, 311, 3190093] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c3190093,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_302 : certifiedRow194 302 := makeRow195 302 [2, 3, 157, 6382199] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c6382199,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_303 : certifiedRow194 303 := makeRow195 303 [2, 3, 7, 11, 13142299] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c13142299,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_304 : certifiedRow194 304 := makeRow195 304 [2, 3, 23, 44433673] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c44433673,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_305 : certifiedRow194 305 := makeRow195 305 [2, 3, 19, 1051, 51683] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c51683,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_306 : certifiedRow194 306 := makeRow195 306 [2, 3, 13, 13, 6166907] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c6166907,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_307 : certifiedRow194 307 := makeRow195 307 [2, 3, 17, 1553, 39863] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c39863,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_308 : certifiedRow194 308 := makeRow195 308 [2, 3, 10657, 99719] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c10657,Or.inr c99719,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_309 : certifiedRow194 309 := makeRow195 309 [2, 3, 887, 1209757] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c1209757,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_310 : certifiedRow194 310 := makeRow195 310 [2, 3, 7, 7, 701, 31543] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c31543,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_311 : certifiedRow194 311 := makeRow195 311 [2, 3, 127, 8613809] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c8613809,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_312 : certifiedRow194 312 := makeRow195 312 [2, 3, 1104504383] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1104504383,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_313 : certifiedRow194 313 := makeRow195 313 [2, 3, 1567, 711629] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c711629,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_314 : certifiedRow194 314 := makeRow195 314 [2, 3, 11, 29, 107, 32983] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c32983,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_315 : certifiedRow194 315 := makeRow195 315 [2, 3, 1136562887] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1136562887,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_316 : certifiedRow194 316 := makeRow195 316 [2, 3, 1147385303] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1147385303,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_317 : certifiedRow194 317 := makeRow195 317 [2, 3, 7, 4013, 41233] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c41233,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_318 : certifiedRow194 318 := makeRow195 318 [2, 3, 1169235803] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1169235803,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_319 : certifiedRow194 319 := makeRow195 319 [2, 3, 13, 90789563] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c90789563,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_320 : certifiedRow194 320 := makeRow195 320 [2, 3, 1191361967] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1191361967,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_321 : certifiedRow194 321 := makeRow195 321 [2, 3, 1202528963] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1202528963,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_322 : certifiedRow194 322 := makeRow195 322 [2, 3, 59, 59, 83, 4201] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c4201,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_323 : certifiedRow194 323 := makeRow195 323 [2, 3, 1225071863] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1225071863,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_324 : certifiedRow194 324 := makeRow195 324 [2, 3, 7, 17, 19, 546859] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c546859,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_325 : certifiedRow194 325 := makeRow195 325 [2, 3, 11, 113444977] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c113444977,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_326 : certifiedRow194 326 := makeRow195 326 [2, 3, 101, 12469423] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c12469423,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_327 : certifiedRow194 327 := makeRow195 327 [2, 3, 23, 55260841] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c55260841,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_328 : certifiedRow194 328 := makeRow195 328 [2, 3, 53, 1069, 22639] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c22639,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_329 : certifiedRow194 329 := makeRow195 329 [2, 3, 47, 27540157] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c27540157,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_330 : certifiedRow194 330 := makeRow195 330 [2, 3, 1306188227] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1306188227,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_331 : certifiedRow194 331 := makeRow195 331 [2, 3, 7, 37, 337, 15101] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c15101,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_332 : certifiedRow194 332 := makeRow195 332 [2, 3, 13, 43, 101, 23557] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c23557,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_333 : certifiedRow194 333 := makeRow195 333 [2, 3, 1342020683] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1342020683,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_334 : certifiedRow194 334 := makeRow195 334 [2, 3, 1354108859] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c1354108859,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_335 : certifiedRow194 335 := makeRow195 335 [2, 3, 7019, 194653] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inr c7019,Or.inr c194653,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_336 : certifiedRow194 336 := makeRow195 336 [2, 3, 11, 11, 281, 40543] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c40543,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_337 : certifiedRow194 337 := makeRow195 337 [2, 3, 73, 311, 61261] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c61261,True.intro⟩
+set_option maxRecDepth 15000 in
+private theorem row194_338 : certifiedRow194 338 := makeRow195 338 [2, 3, 7, 200455349] (by rfl) (by decide +kernel) ⟨Or.inl (by decide),Or.inl (by decide),Or.inl (by decide),Or.inr c200455349,True.intro⟩
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_0 : ∀ i:Fin 6, certifiedRow194 (i.val+0) := by
+  intro i
+  fin_cases i
+  · exact row194_0
+  · exact row194_1
+  · exact row194_2
+  · exact row194_3
+  · exact row194_4
+  · exact row194_5
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_6 : ∀ i:Fin 6, certifiedRow194 (i.val+6) := by
+  intro i
+  fin_cases i
+  · exact row194_6
+  · exact row194_7
+  · exact row194_8
+  · exact row194_9
+  · exact row194_10
+  · exact row194_11
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_12 : ∀ i:Fin 6, certifiedRow194 (i.val+12) := by
+  intro i
+  fin_cases i
+  · exact row194_12
+  · exact row194_13
+  · exact row194_14
+  · exact row194_15
+  · exact row194_16
+  · exact row194_17
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_18 : ∀ i:Fin 6, certifiedRow194 (i.val+18) := by
+  intro i
+  fin_cases i
+  · exact row194_18
+  · exact row194_19
+  · exact row194_20
+  · exact row194_21
+  · exact row194_22
+  · exact row194_23
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_24 : ∀ i:Fin 6, certifiedRow194 (i.val+24) := by
+  intro i
+  fin_cases i
+  · exact row194_24
+  · exact row194_25
+  · exact row194_26
+  · exact row194_27
+  · exact row194_28
+  · exact row194_29
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_30 : ∀ i:Fin 6, certifiedRow194 (i.val+30) := by
+  intro i
+  fin_cases i
+  · exact row194_30
+  · exact row194_31
+  · exact row194_32
+  · exact row194_33
+  · exact row194_34
+  · exact row194_35
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_36 : ∀ i:Fin 6, certifiedRow194 (i.val+36) := by
+  intro i
+  fin_cases i
+  · exact row194_36
+  · exact row194_37
+  · exact row194_38
+  · exact row194_39
+  · exact row194_40
+  · exact row194_41
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_42 : ∀ i:Fin 6, certifiedRow194 (i.val+42) := by
+  intro i
+  fin_cases i
+  · exact row194_42
+  · exact row194_43
+  · exact row194_44
+  · exact row194_45
+  · exact row194_46
+  · exact row194_47
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_48 : ∀ i:Fin 6, certifiedRow194 (i.val+48) := by
+  intro i
+  fin_cases i
+  · exact row194_48
+  · exact row194_49
+  · exact row194_50
+  · exact row194_51
+  · exact row194_52
+  · exact row194_53
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_54 : ∀ i:Fin 6, certifiedRow194 (i.val+54) := by
+  intro i
+  fin_cases i
+  · exact row194_54
+  · exact row194_55
+  · exact row194_56
+  · exact row194_57
+  · exact row194_58
+  · exact row194_59
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_60 : ∀ i:Fin 6, certifiedRow194 (i.val+60) := by
+  intro i
+  fin_cases i
+  · exact row194_60
+  · exact row194_61
+  · exact row194_62
+  · exact row194_63
+  · exact row194_64
+  · exact row194_65
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_66 : ∀ i:Fin 6, certifiedRow194 (i.val+66) := by
+  intro i
+  fin_cases i
+  · exact row194_66
+  · exact row194_67
+  · exact row194_68
+  · exact row194_69
+  · exact row194_70
+  · exact row194_71
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_72 : ∀ i:Fin 6, certifiedRow194 (i.val+72) := by
+  intro i
+  fin_cases i
+  · exact row194_72
+  · exact row194_73
+  · exact row194_74
+  · exact row194_75
+  · exact row194_76
+  · exact row194_77
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_78 : ∀ i:Fin 6, certifiedRow194 (i.val+78) := by
+  intro i
+  fin_cases i
+  · exact row194_78
+  · exact row194_79
+  · exact row194_80
+  · exact row194_81
+  · exact row194_82
+  · exact row194_83
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_84 : ∀ i:Fin 6, certifiedRow194 (i.val+84) := by
+  intro i
+  fin_cases i
+  · exact row194_84
+  · exact row194_85
+  · exact row194_86
+  · exact row194_87
+  · exact row194_88
+  · exact row194_89
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_90 : ∀ i:Fin 6, certifiedRow194 (i.val+90) := by
+  intro i
+  fin_cases i
+  · exact row194_90
+  · exact row194_91
+  · exact row194_92
+  · exact row194_93
+  · exact row194_94
+  · exact row194_95
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_96 : ∀ i:Fin 6, certifiedRow194 (i.val+96) := by
+  intro i
+  fin_cases i
+  · exact row194_96
+  · exact row194_97
+  · exact row194_98
+  · exact row194_99
+  · exact row194_100
+  · exact row194_101
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_102 : ∀ i:Fin 6, certifiedRow194 (i.val+102) := by
+  intro i
+  fin_cases i
+  · exact row194_102
+  · exact row194_103
+  · exact row194_104
+  · exact row194_105
+  · exact row194_106
+  · exact row194_107
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_108 : ∀ i:Fin 6, certifiedRow194 (i.val+108) := by
+  intro i
+  fin_cases i
+  · exact row194_108
+  · exact row194_109
+  · exact row194_110
+  · exact row194_111
+  · exact row194_112
+  · exact row194_113
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_114 : ∀ i:Fin 6, certifiedRow194 (i.val+114) := by
+  intro i
+  fin_cases i
+  · exact row194_114
+  · exact row194_115
+  · exact row194_116
+  · exact row194_117
+  · exact row194_118
+  · exact row194_119
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_120 : ∀ i:Fin 6, certifiedRow194 (i.val+120) := by
+  intro i
+  fin_cases i
+  · exact row194_120
+  · exact row194_121
+  · exact row194_122
+  · exact row194_123
+  · exact row194_124
+  · exact row194_125
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_126 : ∀ i:Fin 6, certifiedRow194 (i.val+126) := by
+  intro i
+  fin_cases i
+  · exact row194_126
+  · exact row194_127
+  · exact row194_128
+  · exact row194_129
+  · exact row194_130
+  · exact row194_131
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_132 : ∀ i:Fin 6, certifiedRow194 (i.val+132) := by
+  intro i
+  fin_cases i
+  · exact row194_132
+  · exact row194_133
+  · exact row194_134
+  · exact row194_135
+  · exact row194_136
+  · exact row194_137
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_138 : ∀ i:Fin 6, certifiedRow194 (i.val+138) := by
+  intro i
+  fin_cases i
+  · exact row194_138
+  · exact row194_139
+  · exact row194_140
+  · exact row194_141
+  · exact row194_142
+  · exact row194_143
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_144 : ∀ i:Fin 6, certifiedRow194 (i.val+144) := by
+  intro i
+  fin_cases i
+  · exact row194_144
+  · exact row194_145
+  · exact row194_146
+  · exact row194_147
+  · exact row194_148
+  · exact row194_149
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_150 : ∀ i:Fin 6, certifiedRow194 (i.val+150) := by
+  intro i
+  fin_cases i
+  · exact row194_150
+  · exact row194_151
+  · exact row194_152
+  · exact row194_153
+  · exact row194_154
+  · exact row194_155
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_156 : ∀ i:Fin 6, certifiedRow194 (i.val+156) := by
+  intro i
+  fin_cases i
+  · exact row194_156
+  · exact row194_157
+  · exact row194_158
+  · exact row194_159
+  · exact row194_160
+  · exact row194_161
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_162 : ∀ i:Fin 6, certifiedRow194 (i.val+162) := by
+  intro i
+  fin_cases i
+  · exact row194_162
+  · exact row194_163
+  · exact row194_164
+  · exact row194_165
+  · exact row194_166
+  · exact row194_167
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_168 : ∀ i:Fin 6, certifiedRow194 (i.val+168) := by
+  intro i
+  fin_cases i
+  · exact row194_168
+  · exact row194_169
+  · exact row194_170
+  · exact row194_171
+  · exact row194_172
+  · exact row194_173
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_174 : ∀ i:Fin 6, certifiedRow194 (i.val+174) := by
+  intro i
+  fin_cases i
+  · exact row194_174
+  · exact row194_175
+  · exact row194_176
+  · exact row194_177
+  · exact row194_178
+  · exact row194_179
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_180 : ∀ i:Fin 6, certifiedRow194 (i.val+180) := by
+  intro i
+  fin_cases i
+  · exact row194_180
+  · exact row194_181
+  · exact row194_182
+  · exact row194_183
+  · exact row194_184
+  · exact row194_185
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_186 : ∀ i:Fin 6, certifiedRow194 (i.val+186) := by
+  intro i
+  fin_cases i
+  · exact row194_186
+  · exact row194_187
+  · exact row194_188
+  · exact row194_189
+  · exact row194_190
+  · exact row194_191
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_192 : ∀ i:Fin 6, certifiedRow194 (i.val+192) := by
+  intro i
+  fin_cases i
+  · exact row194_192
+  · exact row194_193
+  · exact row194_194
+  · exact row194_195
+  · exact row194_196
+  · exact row194_197
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_198 : ∀ i:Fin 6, certifiedRow194 (i.val+198) := by
+  intro i
+  fin_cases i
+  · exact row194_198
+  · exact row194_199
+  · exact row194_200
+  · exact row194_201
+  · exact row194_202
+  · exact row194_203
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_204 : ∀ i:Fin 6, certifiedRow194 (i.val+204) := by
+  intro i
+  fin_cases i
+  · exact row194_204
+  · exact row194_205
+  · exact row194_206
+  · exact row194_207
+  · exact row194_208
+  · exact row194_209
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_210 : ∀ i:Fin 6, certifiedRow194 (i.val+210) := by
+  intro i
+  fin_cases i
+  · exact row194_210
+  · exact row194_211
+  · exact row194_212
+  · exact row194_213
+  · exact row194_214
+  · exact row194_215
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_216 : ∀ i:Fin 6, certifiedRow194 (i.val+216) := by
+  intro i
+  fin_cases i
+  · exact row194_216
+  · exact row194_217
+  · exact row194_218
+  · exact row194_219
+  · exact row194_220
+  · exact row194_221
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_222 : ∀ i:Fin 6, certifiedRow194 (i.val+222) := by
+  intro i
+  fin_cases i
+  · exact row194_222
+  · exact row194_223
+  · exact row194_224
+  · exact row194_225
+  · exact row194_226
+  · exact row194_227
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_228 : ∀ i:Fin 6, certifiedRow194 (i.val+228) := by
+  intro i
+  fin_cases i
+  · exact row194_228
+  · exact row194_229
+  · exact row194_230
+  · exact row194_231
+  · exact row194_232
+  · exact row194_233
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_234 : ∀ i:Fin 6, certifiedRow194 (i.val+234) := by
+  intro i
+  fin_cases i
+  · exact row194_234
+  · exact row194_235
+  · exact row194_236
+  · exact row194_237
+  · exact row194_238
+  · exact row194_239
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_240 : ∀ i:Fin 6, certifiedRow194 (i.val+240) := by
+  intro i
+  fin_cases i
+  · exact row194_240
+  · exact row194_241
+  · exact row194_242
+  · exact row194_243
+  · exact row194_244
+  · exact row194_245
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_246 : ∀ i:Fin 6, certifiedRow194 (i.val+246) := by
+  intro i
+  fin_cases i
+  · exact row194_246
+  · exact row194_247
+  · exact row194_248
+  · exact row194_249
+  · exact row194_250
+  · exact row194_251
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_252 : ∀ i:Fin 6, certifiedRow194 (i.val+252) := by
+  intro i
+  fin_cases i
+  · exact row194_252
+  · exact row194_253
+  · exact row194_254
+  · exact row194_255
+  · exact row194_256
+  · exact row194_257
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_258 : ∀ i:Fin 6, certifiedRow194 (i.val+258) := by
+  intro i
+  fin_cases i
+  · exact row194_258
+  · exact row194_259
+  · exact row194_260
+  · exact row194_261
+  · exact row194_262
+  · exact row194_263
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_264 : ∀ i:Fin 6, certifiedRow194 (i.val+264) := by
+  intro i
+  fin_cases i
+  · exact row194_264
+  · exact row194_265
+  · exact row194_266
+  · exact row194_267
+  · exact row194_268
+  · exact row194_269
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_270 : ∀ i:Fin 6, certifiedRow194 (i.val+270) := by
+  intro i
+  fin_cases i
+  · exact row194_270
+  · exact row194_271
+  · exact row194_272
+  · exact row194_273
+  · exact row194_274
+  · exact row194_275
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_276 : ∀ i:Fin 6, certifiedRow194 (i.val+276) := by
+  intro i
+  fin_cases i
+  · exact row194_276
+  · exact row194_277
+  · exact row194_278
+  · exact row194_279
+  · exact row194_280
+  · exact row194_281
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_282 : ∀ i:Fin 6, certifiedRow194 (i.val+282) := by
+  intro i
+  fin_cases i
+  · exact row194_282
+  · exact row194_283
+  · exact row194_284
+  · exact row194_285
+  · exact row194_286
+  · exact row194_287
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_288 : ∀ i:Fin 6, certifiedRow194 (i.val+288) := by
+  intro i
+  fin_cases i
+  · exact row194_288
+  · exact row194_289
+  · exact row194_290
+  · exact row194_291
+  · exact row194_292
+  · exact row194_293
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_294 : ∀ i:Fin 6, certifiedRow194 (i.val+294) := by
+  intro i
+  fin_cases i
+  · exact row194_294
+  · exact row194_295
+  · exact row194_296
+  · exact row194_297
+  · exact row194_298
+  · exact row194_299
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_300 : ∀ i:Fin 6, certifiedRow194 (i.val+300) := by
+  intro i
+  fin_cases i
+  · exact row194_300
+  · exact row194_301
+  · exact row194_302
+  · exact row194_303
+  · exact row194_304
+  · exact row194_305
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_306 : ∀ i:Fin 6, certifiedRow194 (i.val+306) := by
+  intro i
+  fin_cases i
+  · exact row194_306
+  · exact row194_307
+  · exact row194_308
+  · exact row194_309
+  · exact row194_310
+  · exact row194_311
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_312 : ∀ i:Fin 6, certifiedRow194 (i.val+312) := by
+  intro i
+  fin_cases i
+  · exact row194_312
+  · exact row194_313
+  · exact row194_314
+  · exact row194_315
+  · exact row194_316
+  · exact row194_317
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_318 : ∀ i:Fin 6, certifiedRow194 (i.val+318) := by
+  intro i
+  fin_cases i
+  · exact row194_318
+  · exact row194_319
+  · exact row194_320
+  · exact row194_321
+  · exact row194_322
+  · exact row194_323
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_324 : ∀ i:Fin 6, certifiedRow194 (i.val+324) := by
+  intro i
+  fin_cases i
+  · exact row194_324
+  · exact row194_325
+  · exact row194_326
+  · exact row194_327
+  · exact row194_328
+  · exact row194_329
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_330 : ∀ i:Fin 6, certifiedRow194 (i.val+330) := by
+  intro i
+  fin_cases i
+  · exact row194_330
+  · exact row194_331
+  · exact row194_332
+  · exact row194_333
+  · exact row194_334
+  · exact row194_335
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRow194_336 : ∀ i:Fin 3, certifiedRow194 (i.val+336) := by
+  intro i
+  fin_cases i
+  · exact row194_336
+  · exact row194_337
+  · exact row194_338
+set_option maxRecDepth 15000 in
+set_option maxHeartbeats 3000000 in
+private theorem checkedRows194 (i:ℕ)(hi:i<339): certifiedRow194 i := by
+  by_cases H0 : i < 6
+  · have H:=checkedRow194_0 ⟨i-0,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-0)+0=i by omega)) H
+  by_cases H6 : i < 12
+  · have H:=checkedRow194_6 ⟨i-6,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-6)+6=i by omega)) H
+  by_cases H12 : i < 18
+  · have H:=checkedRow194_12 ⟨i-12,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-12)+12=i by omega)) H
+  by_cases H18 : i < 24
+  · have H:=checkedRow194_18 ⟨i-18,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-18)+18=i by omega)) H
+  by_cases H24 : i < 30
+  · have H:=checkedRow194_24 ⟨i-24,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-24)+24=i by omega)) H
+  by_cases H30 : i < 36
+  · have H:=checkedRow194_30 ⟨i-30,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-30)+30=i by omega)) H
+  by_cases H36 : i < 42
+  · have H:=checkedRow194_36 ⟨i-36,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-36)+36=i by omega)) H
+  by_cases H42 : i < 48
+  · have H:=checkedRow194_42 ⟨i-42,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-42)+42=i by omega)) H
+  by_cases H48 : i < 54
+  · have H:=checkedRow194_48 ⟨i-48,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-48)+48=i by omega)) H
+  by_cases H54 : i < 60
+  · have H:=checkedRow194_54 ⟨i-54,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-54)+54=i by omega)) H
+  by_cases H60 : i < 66
+  · have H:=checkedRow194_60 ⟨i-60,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-60)+60=i by omega)) H
+  by_cases H66 : i < 72
+  · have H:=checkedRow194_66 ⟨i-66,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-66)+66=i by omega)) H
+  by_cases H72 : i < 78
+  · have H:=checkedRow194_72 ⟨i-72,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-72)+72=i by omega)) H
+  by_cases H78 : i < 84
+  · have H:=checkedRow194_78 ⟨i-78,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-78)+78=i by omega)) H
+  by_cases H84 : i < 90
+  · have H:=checkedRow194_84 ⟨i-84,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-84)+84=i by omega)) H
+  by_cases H90 : i < 96
+  · have H:=checkedRow194_90 ⟨i-90,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-90)+90=i by omega)) H
+  by_cases H96 : i < 102
+  · have H:=checkedRow194_96 ⟨i-96,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-96)+96=i by omega)) H
+  by_cases H102 : i < 108
+  · have H:=checkedRow194_102 ⟨i-102,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-102)+102=i by omega)) H
+  by_cases H108 : i < 114
+  · have H:=checkedRow194_108 ⟨i-108,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-108)+108=i by omega)) H
+  by_cases H114 : i < 120
+  · have H:=checkedRow194_114 ⟨i-114,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-114)+114=i by omega)) H
+  by_cases H120 : i < 126
+  · have H:=checkedRow194_120 ⟨i-120,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-120)+120=i by omega)) H
+  by_cases H126 : i < 132
+  · have H:=checkedRow194_126 ⟨i-126,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-126)+126=i by omega)) H
+  by_cases H132 : i < 138
+  · have H:=checkedRow194_132 ⟨i-132,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-132)+132=i by omega)) H
+  by_cases H138 : i < 144
+  · have H:=checkedRow194_138 ⟨i-138,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-138)+138=i by omega)) H
+  by_cases H144 : i < 150
+  · have H:=checkedRow194_144 ⟨i-144,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-144)+144=i by omega)) H
+  by_cases H150 : i < 156
+  · have H:=checkedRow194_150 ⟨i-150,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-150)+150=i by omega)) H
+  by_cases H156 : i < 162
+  · have H:=checkedRow194_156 ⟨i-156,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-156)+156=i by omega)) H
+  by_cases H162 : i < 168
+  · have H:=checkedRow194_162 ⟨i-162,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-162)+162=i by omega)) H
+  by_cases H168 : i < 174
+  · have H:=checkedRow194_168 ⟨i-168,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-168)+168=i by omega)) H
+  by_cases H174 : i < 180
+  · have H:=checkedRow194_174 ⟨i-174,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-174)+174=i by omega)) H
+  by_cases H180 : i < 186
+  · have H:=checkedRow194_180 ⟨i-180,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-180)+180=i by omega)) H
+  by_cases H186 : i < 192
+  · have H:=checkedRow194_186 ⟨i-186,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-186)+186=i by omega)) H
+  by_cases H192 : i < 198
+  · have H:=checkedRow194_192 ⟨i-192,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-192)+192=i by omega)) H
+  by_cases H198 : i < 204
+  · have H:=checkedRow194_198 ⟨i-198,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-198)+198=i by omega)) H
+  by_cases H204 : i < 210
+  · have H:=checkedRow194_204 ⟨i-204,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-204)+204=i by omega)) H
+  by_cases H210 : i < 216
+  · have H:=checkedRow194_210 ⟨i-210,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-210)+210=i by omega)) H
+  by_cases H216 : i < 222
+  · have H:=checkedRow194_216 ⟨i-216,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-216)+216=i by omega)) H
+  by_cases H222 : i < 228
+  · have H:=checkedRow194_222 ⟨i-222,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-222)+222=i by omega)) H
+  by_cases H228 : i < 234
+  · have H:=checkedRow194_228 ⟨i-228,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-228)+228=i by omega)) H
+  by_cases H234 : i < 240
+  · have H:=checkedRow194_234 ⟨i-234,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-234)+234=i by omega)) H
+  by_cases H240 : i < 246
+  · have H:=checkedRow194_240 ⟨i-240,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-240)+240=i by omega)) H
+  by_cases H246 : i < 252
+  · have H:=checkedRow194_246 ⟨i-246,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-246)+246=i by omega)) H
+  by_cases H252 : i < 258
+  · have H:=checkedRow194_252 ⟨i-252,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-252)+252=i by omega)) H
+  by_cases H258 : i < 264
+  · have H:=checkedRow194_258 ⟨i-258,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-258)+258=i by omega)) H
+  by_cases H264 : i < 270
+  · have H:=checkedRow194_264 ⟨i-264,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-264)+264=i by omega)) H
+  by_cases H270 : i < 276
+  · have H:=checkedRow194_270 ⟨i-270,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-270)+270=i by omega)) H
+  by_cases H276 : i < 282
+  · have H:=checkedRow194_276 ⟨i-276,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-276)+276=i by omega)) H
+  by_cases H282 : i < 288
+  · have H:=checkedRow194_282 ⟨i-282,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-282)+282=i by omega)) H
+  by_cases H288 : i < 294
+  · have H:=checkedRow194_288 ⟨i-288,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-288)+288=i by omega)) H
+  by_cases H294 : i < 300
+  · have H:=checkedRow194_294 ⟨i-294,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-294)+294=i by omega)) H
+  by_cases H300 : i < 306
+  · have H:=checkedRow194_300 ⟨i-300,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-300)+300=i by omega)) H
+  by_cases H306 : i < 312
+  · have H:=checkedRow194_306 ⟨i-306,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-306)+306=i by omega)) H
+  by_cases H312 : i < 318
+  · have H:=checkedRow194_312 ⟨i-312,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-312)+312=i by omega)) H
+  by_cases H318 : i < 324
+  · have H:=checkedRow194_318 ⟨i-318,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-318)+318=i by omega)) H
+  by_cases H324 : i < 330
+  · have H:=checkedRow194_324 ⟨i-324,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-324)+324=i by omega)) H
+  by_cases H330 : i < 336
+  · have H:=checkedRow194_330 ⟨i-330,by omega⟩
+    exact Eq.mp (congrArg certifiedRow194 (show (i-330)+330=i by omega)) H
+  have H:=checkedRow194_336 ⟨i-336,by omega⟩
+  exact Eq.mp (congrArg certifiedRow194 (show (i-336)+336=i by omega)) H
+
+
+private theorem factor_member194 {d p:ℕ} (L:List ℕ)
+    (hp:p.Prime)(hP:4096 < p)(hd:p∣L.prod)
+    (hSafe:∀ t∈L,safeFactor194 d t):
+    safeFactor194 d p := by
+  induction L with
+  | nil=>exfalso;exact hp.not_dvd_one (by simpa only[List.prod_nil] using hd)
+  | cons t L ih=>
+    rw[List.prod_cons] at hd
+    rcases hp.dvd_mul.mp hd with h|h
+    · have hT:=hSafe t List.mem_cons_self
+      obtain ⟨h0,hS⟩:=hT
+      rcases hS with hS|hS
+      · exact False.elim ((not_le_of_gt (show t<p by omega)) (Nat.le_of_dvd h0 h))
+      · have E: p=t := (Nat.prime_dvd_prime_iff_eq hp hS.1).mp h
+        rw[E]
+        exact ⟨h0,Or.inr hS⟩
+    · apply ih h
+      intro v hv
+      exact hSafe v (List.mem_cons_of_mem _ hv)
+
+/-- This small finite certificate rules out every far-gap candidate,
+even without assuming primality of the upper square base again. -/
+theorem finite_gap_excluded194 {r p k:ℕ}
+    (hR:4096 ≤ r)(hrp:r<p)(hp:p.Prime)
+    (hr48:r%48=35)(hd6:6∣p-r)(hGap:p-r<15*k)(hCap:p-r<2040)
+    (hDy:2^k∣primCarrier178 r)(hD:p∣gapCarrier194 (p-r)):
+    False := by
+  let d:=p-r
+  have hd0:0 < d:=by dsimp[d];omega
+  have hd6':6∣d:=hd6
+  obtain ⟨j,hj⟩:=hd6'
+  have hj0:1 ≤ j:=by omega
+  have hjHi:j-1<339:=by dsimp[d] at *;omega
+  have hdEq:6*((j-1)+1)=d:=by omega
+  have C:=checkedRows194 (j-1) hjHi
+  unfold certifiedRow194 at C
+  rw[hdEq] at C
+  let L:=factors194[j-1]!
+  have hL:L.prod=gapCarrier194 d:=C.1
+  have hD1:p∣L.prod:=by rw[hL];exact hD
+  have hS:=factor_member194 L hp (show 4096<p by omega) hD1 C.2
+  obtain ⟨_,hS⟩:=hS
+  have hPD:p-d=r:=by dsimp[d];omega
+  rcases hS with hS|⟨_,hS⟩
+  · omega
+  rw[hPD] at hS
+  rcases hS with hS|hS|hS
+  · omega
+  · exact hS hr48
+  have hK:d/15+1≤k:=by dsimp[d] at *;omega
+  exact hS ((pow_dvd_pow 2 hK).trans hDy)
+
+end OMA.Cert195
+
+
 namespace OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R93
 open scoped BigOperators ArithmeticFunction.sigma
 open ArithmeticFunction
@@ -5247,13 +7727,8 @@ def H2 : Prop :=
       Pair78.DepthRules185 r p q m ∧ Pair78.BalanceRules187 r p q m ∧ Pair78.SupportRules190 u r p q m ∧ Pair78.DefectRules192 u r m ∧ Pair78.TailRules193 r p q m ∧ Pair78.CubicDefectRules193 r p q m ∧
       (p-r)*q < 2*r*(p-1)) → False
 
-def H3 : Prop :=
-  ∀ r p k : ℕ, 4096 ≤ r → r < p → p.Prime → r%48=35 → 6∣(p-r) →
-    p-r<15*k → p-r<2040 → 2^k∣(r^4+4*r^2+7*r+6) →
-    p∣((p-r)^3+(p-r)^2+6*(p-r)-6) → False
-
-theorem main : H1 → H2 → H3 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
-  intro outside inside finite u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc
+theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
+  intro outside inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc
   by_cases h:DepthSector178 u r j d
   · have H:=h
     obtain ⟨hj1,hd1,hR,p,q,m,hp,hq,hrp,hpq,hm0,hcp,hcq,hU,he⟩:=H
@@ -5285,7 +7760,7 @@ theorem main : H1 → H2 → H3 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_
       have hrOdd:=Nat.odd_iff.mp (hr.odd_of_ne_two (by omega))
       have hpOdd:=Nat.odd_iff.mp (hp.odd_of_ne_two (by omega))
       have h6:6∣p-r:=by omega
-      exact finite r p m.primeFactors.card hR hrp hp hr48 h6 hGap hCap hDy hDvd
+      exact OMA.Cert195.finite_gap_excluded194 hR hrp hp hr48 h6 hGap hCap hDy hDvd
     · exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
         ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hR3,hP3,hQ3,hT,hEven,h4,hRules,hCubic,hPrim,hLinear,hNormal,hReflect,hMixed,hDepth,hBalance,hSupport,hDefect,hTail,hCubicDefect,by omega⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
