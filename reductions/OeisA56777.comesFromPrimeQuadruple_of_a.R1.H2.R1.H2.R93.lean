@@ -1,15 +1,17 @@
 import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
-A056777: excludes the entire far-hyperbola sector.
-If d=p-r, k is the cofactor support count and dq>=2r(p-1),
-the exact cubic defect gives rd<12k(p-1). Together 80k<=r
-gives d<15k; p divides d^3+d^2+6d-6. The fixed quartic
-dyadic carrier forces k<136 and d<2040. For every one of the
-339 positive gaps divisible by six, explicit factorization and
-kernel-checked binary Lucas/Pratt certificates exclude all
-possible prime divisors p>r>=4096 with r mod48=35 and the
-necessary dyadic condition. No oracle or native_decide.
-This excludes the unbounded far-q branch, not the full conjecture.
+A056777: uniform strong ordered-prime gap and thin hyperbola window.
+For d=p-r and k the squarefree cofactor support count, the odd
+root of r^4+4*r^2+7*r+6 modulo each 2^j is unique: the difference
+quotient at two odd inputs is odd. Using explicit roots at j=13,
+15, 34, 35, 44 gives r>=340k and confines d<60k to d<2040.
+For all 339 permitted positive gaps, exact factors and checked
+Lucas/Pratt certificates exclude the dyadic and residue conditions,
+with two otherwise surviving composite bases disposed of by 5 or 13.
+Thus d>=60k in the entire ordered two-square sector. Combined with
+the cubic-corrected Cauchy bound this yields 17A^2<(dq)^2 for
+A=pq-r(p+q-1), so r(p-1)<dq<4r(p-1)/3 and
+45kq<r(r-1)+60kr. No oracle or native_decide. Other sectors open.
 Credit @eruannaarte #400643 for earlier shape and weaker gap.
 -/
 /-
@@ -5208,6 +5210,146 @@ theorem far_gap_finite194 {r p q k B:ℕ}
   have hK:=far_count_cap194 hR hR1 hDy
   exact ⟨hK,hG2,by omega,hD⟩
 
+
+theorem gap_slope196 {r p q k:ℕ}
+    (hR:4096 ≤ r)(hrp:r < p)(hpq:p < q)
+    (hY:r^3*(p^3+q^3-1) ≤ p^3*q^3)
+    (hG:r^3*((p^3-1)*(q^3-1))*(p*q-r*(p+q-1))^2 <
+      k*(p^3*q^3-r^3*(p^3+q^3-1)+1)*(beta154 r p q)^2)
+    :r*(p*q-r*(p+q-1))^2 < 3*k*(p-r)*(p-1)*q^2 := by
+  let d:=p-r
+  let A:=p*q-r*(p+q-1)
+  let X:=(p^3-1)*(q^3-1)
+  let Y:=p^3+q^3-1
+  let P:=p^3*q^3
+  let β:=beta154 r p q
+  let D:=P-r^3*Y
+  have hr0:0 < r:=by omega
+  have hp0:0 < p:=by omega
+  have hq0:0 < q:=by omega
+  have hp1:1 ≤ p:=by omega
+  have hq1:1 ≤ q:=by omega
+  have hpq1:1 ≤ p+q:=by omega
+  have hP1:1 ≤ p^3:=by simpa using Nat.pow_le_pow_left hp1 3
+  have hQ1:1 ≤ q^3:=by simpa using Nat.pow_le_pow_left hq1 3
+  have hS1:1 ≤ p^3+q^3:=by omega
+  have hDiff:r^3 ≤ p^3:=Nat.pow_le_pow_left hrp.le 3
+  have hd:0 < d:=by dsimp[d];omega
+  have hEq:p=r+d:=by dsimp[d];omega
+  have hY1:1 ≤ p^3-1:=by
+    have H:1 < p^3:=by simpa using Nat.pow_lt_pow_left (show 1 < p by omega) (by decide:3≠0)
+    omega
+  have hR1:1 ≤ r^3:=by simpa using Nat.pow_le_pow_left (show 1 ≤ r by omega) 3
+  have hD1:r^3*Y+D=P:=Nat.add_sub_of_le hY
+  have hJ:(p^3-r^3)*q^3+r^3*Y=P+r^3*(p^3-1) := by
+    dsimp[Y,P]
+    zify[hDiff,hS1,hP1]
+    ring
+  have hJ1:=Nat.mul_le_mul hR1 hY1
+  have hD2:D+1 ≤ (p^3-r^3)*q^3:=by omega
+  have hPX:p^2*(p-1) ≤ p^3-1:=by zify[hp1,hP1];nlinarith
+  have hQX:q^2*(q-1) ≤ q^3-1:=by zify[hq1,hQ1];nlinarith
+  have hX:p^2*q^2*(p-1)*(q-1) ≤ X:=by
+    have H:=Nat.mul_le_mul hPX hQX
+    dsimp[X]
+    nlinarith only[H]
+  change r^3*X*A^2 < k*(D+1)*β^2 at hG
+  have h1:=Nat.mul_le_mul_right (r^3*A^2) hX
+  have h2:=Nat.mul_le_mul_right (k*β^2) hD2
+  have hB:r^3*p^2*q^2*(p-1)*(q-1)*A^2 < k*(p^3-r^3)*q^3*β^2:=by
+    nlinarith only[h1,h2,hG]
+  let C:=r^2*q^2*(p-1)*(q-1)
+  have hC:0 < C:=by
+    dsimp[C]
+    have hP:0 < p-1:=by omega
+    have hQ:0 < q-1:=by omega
+    positivity
+  have hB2:C*(r*p^2*A^2) < C*(k*(p^3-r^3)*q*(p-1)*(q-1)) := by
+    dsimp[C,β,beta154] at *
+    nlinarith only[hB]
+  have hB3:r*p^2*A^2 < k*(p^3-r^3)*q*(p-1)*(q-1):=by
+    by_contra! h
+    exact (not_le_of_gt hB2) (Nat.mul_le_mul_left C h)
+  have hDiffEq:p^3-r^3=d*(p^2+p*r+r^2) := by
+    dsimp[d]
+    zify[hDiff,hrp.le]
+    ring
+  have hr2:r^2 ≤ p^2:=Nat.pow_le_pow_left hrp.le 2
+  have hrp2:p*r ≤ p^2:=by simpa[pow_two] using Nat.mul_le_mul_left p hrp.le
+  have hCubic:p^3-r^3 ≤ 3*p^2*d := by
+    rw[hDiffEq]
+    have H:=Nat.mul_le_mul_left d (show p^2+p*r+r^2 ≤ 3*p^2 by omega)
+    nlinarith only[H]
+  have hQq:q*(q-1) ≤ q^2:=by simpa[pow_two] using Nat.mul_le_mul_left q (Nat.sub_le q 1)
+  have H1:=Nat.mul_le_mul hCubic hQq
+  have H2:=Nat.mul_le_mul_left (k*(p-1)) H1
+  have hB4:r*p^2*A^2 < p^2*(3*k*d*(p-1)*q^2) := by nlinarith only[hB3,H2]
+  have hB5:r*A^2 < 3*k*d*(p-1)*q^2 := by
+    by_contra! h
+    have I:=Nat.mul_le_mul_left (p^2) h
+    nlinarith only[hB4,I]
+  exact hB5
+
+/-- The gap bound and improved cofactor cardinality imply a strict
+four-thirds window around the linear hyperbola. -/
+theorem thin_window196 {r p q k:ℕ}(hr:0 < r)(hrp:r < p)(hpq:p < q)
+    (hK:4 ≤ k)(hD:60*k ≤ p-r)(hR:340*k ≤ r)
+    (hLow:r*(p+q-1) < p*q)
+    (hS:r*(p*q-r*(p+q-1))^2 < 3*k*(p-r)*(p-1)*q^2):
+    r*(p-1) < (p-r)*q ∧
+    17*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧
+    3*(p-r)*q < 4*r*(p-1) ∧
+    45*k*q < r*(r-1)+60*k*r := by
+  let d:=p-r
+  let A:=p*q-r*(p+q-1)
+  have he:p=r+d:=by dsimp[d];omega
+  have hd:0 < d:=by dsimp[d];omega
+  have hD1:60*k ≤ d:=hD
+  have hJ:=Nat.mul_le_mul_right r hD1
+  have hJ1:=Nat.mul_le_mul_left 17 hJ
+  have hT:=Nat.mul_le_mul_right d hR
+  have hT1:=Nat.mul_le_mul_left 3 hT
+  have hC:51*k*(p-1) ≤ r*d:=by
+    zify[show 1 ≤ p by omega] at hJ1 hT1 ⊢
+    rw[he]
+    push_cast
+    nlinarith only[hJ1,hT1,Nat.zero_le k]
+  have hC1:=Nat.mul_le_mul_right (d*q^2) hC
+  change r*A^2 < 3*k*d*(p-1)*q^2 at hS
+  have hS1:=Nat.mul_lt_mul_of_pos_left hS (by decide:0 < (17:ℕ))
+  have hV:r*(17*A^2) < r*((d*q)^2):=by nlinarith only[hC1,hS1]
+  have hV2:=Nat.lt_of_mul_lt_mul_left hV
+  have hEq:r*(p+q-1)+d*q=p*q+r*(p-1):=by
+    dsimp[d]
+    zify [show 1 ≤ p by omega,show 1 ≤ p+q by omega,hrp.le]
+    ring
+  have hEqA:r*(p+q-1)+A=p*q:=Nat.add_sub_of_le hLow.le
+  have hLow2:r*(p-1) < d*q:=by omega
+  have hA2:A+r*(p-1)=d*q:=by omega
+  have h4A:4*A < d*q := by
+    by_contra! h
+    have H:=Nat.pow_le_pow_left h 2
+    nlinarith only[H,hV2,Nat.zero_le (A^2)]
+  have h3:3*d*q < 4*r*(p-1):=by nlinarith only[h4A,hA2]
+  refine ⟨hLow2,hV2,h3,?_⟩
+  have hr1:1 ≤ r:=by omega
+  have hP:4*r*(p-1)=4*r*(r-1)+4*r*d:=by
+    zify[show 1 ≤ p by omega,hr1]
+    rw[he]
+    push_cast
+    ring
+  by_cases H:3*q ≤ 4*r
+  · have H1:=Nat.mul_le_mul_left (15*k) H
+    have H0:0 < r*(r-1):=Nat.mul_pos hr (by omega)
+    nlinarith only[H1,H0]
+  · have H1:4*r < 3*q:=by omega
+    have T:=Nat.mul_le_mul_right (3*q-4*r) hD1
+    have U:d*(3*q-4*r)+4*r*d=3*d*q:=by
+      zify[H1.le]
+      ring
+    zify[H1.le,hr1] at T U hP h3 ⊢
+    nlinarith only[T,U,hP,h3]
+
 end Pair78
 open scoped BigOperators
 namespace OMA.Cert195
@@ -6124,7 +6266,7 @@ private def factors194 : Array (List ℕ) := #[
 
 private def safeFactor194 (d t:ℕ):Prop :=
   0 < t ∧ (t ≤ 4096 ∨
-    (t.Prime ∧ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬2^(d/15+1)∣primCarrier178 (t-d))))
+    (t.Prime ∧ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬2^(max 4 (d/60+1))∣primCarrier178 (t-d) ∨ (5∣(t-d) ∧ 5 < t-d) ∨ (13∣(t-d) ∧ 13 < t-d))))
 
 private def certifiedRow194 (i:ℕ):Prop :=
   let d:=6*(i+1)
@@ -6133,7 +6275,7 @@ private def certifiedRow194 (i:ℕ):Prop :=
 
 
 private def safeNum195 (d t:ℕ):Prop :=
-  0<t ∧ (t≤4096 ∨ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬2^(d/15+1)∣primCarrier178 (t-d)))
+  0<t ∧ (t≤4096 ∨ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬2^(max 4 (d/60+1))∣primCarrier178 (t-d) ∨ (5∣(t-d) ∧ 5 < t-d) ∨ (13∣(t-d) ∧ 13 < t-d)))
 
 private instance safeNumDec195 (d t:ℕ):Decidable (safeNum195 d t) := by
   unfold safeNum195
@@ -7651,11 +7793,10 @@ private theorem factor_member194 {d p:ℕ} (L:List ℕ)
       intro v hv
       exact hSafe v (List.mem_cons_of_mem _ hv)
 
-/-- This small finite certificate rules out every far-gap candidate,
-even without assuming primality of the upper square base again. -/
-theorem finite_gap_excluded194 {r p k:ℕ}
-    (hR:4096 ≤ r)(hrp:r<p)(hp:p.Prime)
-    (hr48:r%48=35)(hd6:6∣p-r)(hGap:p-r<15*k)(hCap:p-r<2040)
+/-- Finite certificate excludes the entire small-gap sector, including the two composite-base exceptions. -/
+theorem finite_gap_excluded196 {r p k:ℕ}
+    (hR:4096 ≤ r)(hr: r.Prime)(hrp:r<p)(hp:p.Prime)(hk:4 ≤ k)
+    (hr48:r%48=35)(hd6:6∣p-r)(hGap:p-r<60*k)(hCap:p-r<2040)
     (hDy:2^k∣primCarrier178 r)(hD:p∣gapCarrier194 (p-r)):
     False := by
   let d:=p-r
@@ -7677,11 +7818,184 @@ theorem finite_gap_excluded194 {r p k:ℕ}
   rcases hS with hS|⟨_,hS⟩
   · omega
   rw[hPD] at hS
-  rcases hS with hS|hS|hS
+  rcases hS with hS|hS|hS|hS|hS
   · omega
   · exact hS hr48
-  have hK:d/15+1≤k:=by dsimp[d] at *;omega
-  exact hS ((pow_dvd_pow 2 hK).trans hDy)
+  · have hK:max 4 (d/60+1)≤k:=by dsimp[d] at *;omega
+    exact hS ((pow_dvd_pow 2 hK).trans hDy)
+  · exact (Nat.not_prime_of_dvd_of_lt hS.1 (by decide:2 ≤ 5) hS.2) hr
+  · exact (Nat.not_prime_of_dvd_of_lt hS.1 (by decide:2 ≤ 13) hS.2) hr
+
+
+/-- If two odd inputs have dyadically divisible quartic values, their
+difference is divisible by the same power of two: the difference
+quotient is odd. This is the unique odd Hensel branch without iteration. -/
+private theorem dyadic_root_lower196 {r z n:ℕ}
+    (hr:Odd r)(hz:Odd z)(hn:0 < n)(hzCap:z < 2^n)
+    (hR:2^n∣primCarrier178 r)(hZ:2^n∣primCarrier178 z):z ≤ r := by
+  by_contra! h
+  let C:=z^3+z^2*r+z*r^2+r^3+4*(z+r)+7
+  have E:primCarrier178 z=primCarrier178 r+(z-r)*C := by
+    unfold primCarrier178
+    dsimp[C]
+    zify[h.le]
+    ring
+  have D:2^n∣(z-r)*C := by
+    have H:=Nat.dvd_sub hZ hR
+    rw[E,Nat.add_sub_cancel_left] at H
+    exact H
+  have hr2:=Nat.odd_iff.mp hr
+  have hz2:=Nat.odd_iff.mp hz
+  have hC:Odd C := by
+    rw[Nat.odd_iff]
+    dsimp[C]
+    norm_num[Nat.add_mod,Nat.mul_mod,Nat.pow_mod,hr2,hz2]
+  have hCo:(2^n).Coprime C := (Nat.coprime_pow_left_iff hn 2 C).mpr (Nat.coprime_two_left.mpr hC)
+  have hD:2^n∣z-r:=hCo.dvd_of_dvd_mul_right D
+  have hlt:0 < z-r:=by omega
+  have H:=Nat.le_of_dvd hlt hD
+  omega
+
+private theorem growth_cubic196 (n:ℕ):
+    2*(62*(200+n))^12 < 2^(200+n) := by
+  induction n with
+  | zero=>norm_num
+  | succ n ih =>
+    have h:128*(200+n+1) ≤ 129*(200+n) := by omega
+    have hpow:=Nat.pow_le_pow_left h 12
+    norm_num [mul_pow] at hpow
+    have hG:(200+n+1)^12 ≤ 2*(200+n)^12 := by omega
+    have I:=Nat.mul_le_mul_left (2*(62:ℕ)^12) hG
+    have J:=Nat.mul_lt_mul_of_pos_left ih (by decide:0 < (2:ℕ))
+    have E:200+(n+1)=(200+n)+1 := by omega
+    rw[E,pow_succ]
+    change 2*(62*(200+n+1))^12 < 2^(200+n)*2
+    have I1:2*(62*(200+n+1))^12 ≤ 2*(2*(62*(200+n))^12) := by
+      simpa only[mul_pow,mul_assoc,mul_left_comm,mul_comm] using I
+    exact I1.trans_lt (by simpa only[mul_comm] using J)
+
+private theorem prim_bound196 {r:ℕ}(hr:4096 ≤ r):primCarrier178 r < 2*r^4 := by
+  have hR1:=Nat.mul_le_mul_right r hr
+  have hR2:=Nat.mul_le_mul_right (r^2) hr
+  have hR3:=Nat.mul_le_mul_right (r^3) hr
+  unfold primCarrier178
+  nlinarith only[hR1,hR2,hR3,hr]
+
+private theorem gap_cubic196 {r p:ℕ}(hrp:r < p)
+    (hD:p∣gapCarrier194 (p-r)):
+    r < (p-r+2)^3 := by
+  let d:=p-r
+  have hd:0 < d:=by dsimp[d];omega
+  have hPos:0 < gapCarrier194 d := by
+    unfold gapCarrier194
+    have H:1 ≤ d:=hd
+    have I:1 ≤ d^3:=by simpa using Nat.pow_le_pow_left H 3
+    have J:1 ≤ d^2:=by simpa using Nat.pow_le_pow_left H 2
+    omega
+  have hP:=Nat.le_of_dvd hPos hD
+  have hG:gapCarrier194 d < (d+2)^3 := by
+    unfold gapCarrier194
+    have H:6 ≤ d^3+d^2+6*d:=by nlinarith only[hd,Nat.zero_le (d^3),Nat.zero_le (d^2)]
+    zify[H]
+    nlinarith
+  exact (hrp.trans_le hP).trans hG
+
+private theorem small_gap_cap196 {r p k:ℕ}
+    (hr:4096 ≤ r)(hro:Odd r)(hrp:r < p)(hk:4 ≤ k)
+    (hD:p∣gapCarrier194 (p-r))(hDy:2^k∣primCarrier178 r)
+    (hGap:p-r < 60*k):k < 34 ∧ p-r < 2040 := by
+  have hR:=gap_cubic196 hrp hD
+  have hR2:r < (62*k)^3 := hR.trans_le (Nat.pow_le_pow_left (by omega) 3)
+  have hR4:=Nat.pow_lt_pow_left hR2 (by decide:4≠0)
+  rw[←pow_mul] at hR4
+  change r^4 < (62*k)^12 at hR4
+  have hP:=prim_bound196 hr
+  have hP0:0 < primCarrier178 r:=by unfold primCarrier178;omega
+  have hPow:=Nat.le_of_dvd hP0 hDy
+  have hK:k < 200 := by
+    by_contra! h
+    have H:=growth_cubic196 (k-200)
+    rw[show 200+(k-200)=k by omega] at H
+    nlinarith only[hR4,hP,hPow,H]
+  have hR200:r < (62*200)^3 := hR2.trans_le (Nat.pow_le_pow_left (Nat.mul_le_mul_left 62 hK.le) 3)
+  have h44:k < 44 := by
+    by_contra! h
+    have H:=dyadic_root_lower196 hro (by decide:Odd 9375873695315) (by decide:0 < 44)
+      (by decide:9375873695315 < 2^44) ((pow_dvd_pow 2 h).trans hDy)
+      (by decide:2^44∣primCarrier178 9375873695315)
+    norm_num at hR200
+    omega
+  have hR44:r < (60*44+2)^3 := hR.trans_le (Nat.pow_le_pow_left (by omega) 3)
+  have h35:k < 35 := by
+    by_contra! h
+    have H:=dyadic_root_lower196 hro (by decide:Odd 30024859219) (by decide:0 < 35)
+      (by decide:30024859219 < 2^35) ((pow_dvd_pow 2 h).trans hDy)
+      (by decide:2^35∣primCarrier178 30024859219)
+    norm_num at hR44
+    omega
+  have hR35:r < (60*35+2)^3 := hR.trans_le (Nat.pow_le_pow_left (by omega) 3)
+  have h34:k < 34 := by
+    by_contra! h
+    have H:=dyadic_root_lower196 hro (by decide:Odd 12844990035) (by decide:0 < 34)
+      (by decide:12844990035 < 2^34) ((pow_dvd_pow 2 h).trans hDy)
+      (by decide:2^34∣primCarrier178 12844990035)
+    norm_num at hR35
+    omega
+  exact ⟨h34,by omega⟩
+
+private theorem growth_quartic196 (n:ℕ):
+    2*(340*(64+n))^4 < 2^(64+n) := by
+  induction n with
+  | zero=>norm_num
+  | succ n ih =>
+    have h:32*(64+n+1) ≤ 33*(64+n) := by omega
+    have hpow:=Nat.pow_le_pow_left h 4
+    norm_num [mul_pow] at hpow
+    have hG:(64+n+1)^4 ≤ 2*(64+n)^4 := by omega
+    have I:=Nat.mul_le_mul_left (2*(340:ℕ)^4) hG
+    have J:=Nat.mul_lt_mul_of_pos_left ih (by decide:0 < (2:ℕ))
+    have E:64+(n+1)=(64+n)+1 := by omega
+    rw[E,pow_succ]
+    change 2*(340*(64+n+1))^4 < 2^(64+n)*2
+    have I1:2*(340*(64+n+1))^4 ≤ 2*(2*(340*(64+n))^4) := by
+      simpa only[mul_pow,mul_assoc,mul_left_comm,mul_comm] using I
+    exact I1.trans_lt (by simpa only[mul_comm] using J)
+
+theorem support_card_340196 {r k:ℕ}(hr:4096 ≤ r)(hro:Odd r)
+    (hDy:2^k∣primCarrier178 r):340*k ≤ r := by
+  by_contra! hlt
+  have hR4:=Nat.pow_lt_pow_left hlt (by decide:4≠0)
+  have hP:=prim_bound196 hr
+  have hP0:0 < primCarrier178 r:=by unfold primCarrier178;omega
+  have hPow:=Nat.le_of_dvd hP0 hDy
+  have hK:k < 64 := by
+    by_contra! h
+    have H:=growth_quartic196 (k-64)
+    rw[show 64+(k-64)=k by omega] at H
+    nlinarith only[hR4,hP,hPow,H]
+  have h15:k < 15 := by
+    by_contra! h
+    have H:=dyadic_root_lower196 hro (by decide:Odd 32339) (by decide:0 < 15)
+      (by decide:32339 < 2^15) ((pow_dvd_pow 2 h).trans hDy)
+      (by decide:2^15∣primCarrier178 32339)
+    omega
+  have h13:k < 13 := by
+    by_contra! h
+    have H:=dyadic_root_lower196 hro (by decide:Odd 7763) (by decide:0 < 13)
+      (by decide:7763 < 2^13) ((pow_dvd_pow 2 h).trans hDy)
+      (by decide:2^13∣primCarrier178 7763)
+    omega
+  omega
+
+/-- Uniform ordered prime gap; no large-q assumption is needed. -/
+theorem sixty_gap196 {r p k:ℕ}(hr:4096 ≤ r)(hR:r.Prime)(hp:p.Prime)
+    (hrp:r < p)(hk:4 ≤ k)(hr48:r%48=35)(hd6:6∣p-r)
+    (hD:p∣gapCarrier194 (p-r))(hDy:2^k∣primCarrier178 r):
+    60*k ≤ p-r := by
+  by_contra! h
+  have hro:=hR.odd_of_ne_two (by omega)
+  have hc:=small_gap_cap196 hr hro hrp hk hD hDy h
+  exact finite_gap_excluded196 hr hR hrp hp hk hr48 hd6 h hc.2 hDy hD
 
 end OMA.Cert195
 
@@ -7725,7 +8039,9 @@ def H2 : Prop :=
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
       Pair78.MixedRules184 r p q m ∧
       Pair78.DepthRules185 r p q m ∧ Pair78.BalanceRules187 r p q m ∧ Pair78.SupportRules190 u r p q m ∧ Pair78.DefectRules192 u r m ∧ Pair78.TailRules193 r p q m ∧ Pair78.CubicDefectRules193 r p q m ∧
-      (p-r)*q < 2*r*(p-1)) → False
+      340*m.primeFactors.card ≤ r ∧ 60*m.primeFactors.card ≤ p-r ∧
+      r*(p-1) < (p-r)*q ∧ 17*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧
+      3*(p-r)*q < 4*r*(p-1) ∧ 45*m.primeFactors.card*q < r*(r-1)+60*m.primeFactors.card*r) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
   intro outside inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc
@@ -7751,18 +8067,24 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
       exact hD
     have hTail:=Pair78.tail_rules193 hR hp hq hrp hpq hm0 hcp hcq hU he hBM hP hS hDy
     have hCubicDefect:=Pair78.cubic_defect_rules193 hR hp hq hrp hpq hm0 hcp hcq hU he h4 hDefect.1 hr4 hR3 hP3 hQ3 hBr hBM hP hS hDy
-    by_cases hFar : 2*r*(p-1) ≤ (p-r)*q
-    · obtain ⟨_,hGap,hCap,hDvd⟩:=Pair78.far_gap_finite194 hR hrp hpq h4 hCubicDefect.1 hCubicDefect.2.2.2.1 hTail.2.1 hDy hBM hFar
-      have hR16 : r%16=3 := by
-        obtain ⟨_,_,_,_,_,_,_,_,h16,_⟩ := hMixed
-        exact h16
-      have hr48:r%48=35:=by omega
-      have hrOdd:=Nat.odd_iff.mp (hr.odd_of_ne_two (by omega))
-      have hpOdd:=Nat.odd_iff.mp (hp.odd_of_ne_two (by omega))
-      have h6:6∣p-r:=by omega
-      exact OMA.Cert195.finite_gap_excluded194 hR hrp hp hr48 h6 hGap hCap hDy hDvd
-    · exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-        ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hR3,hP3,hQ3,hT,hEven,h4,hRules,hCubic,hPrim,hLinear,hNormal,hReflect,hMixed,hDepth,hBalance,hSupport,hDefect,hTail,hCubicDefect,by omega⟩
+    have hR16 : r%16=3 := by
+      obtain ⟨_,_,_,_,_,_,_,_,h16,_⟩ := hMixed
+      exact h16
+    have hr48:r%48=35:=by omega
+    have hrOdd:=hr.odd_of_ne_two (by omega)
+    have hpOdd:=hp.odd_of_ne_two (by omega)
+    have h6:6∣p-r:=by
+      have R:=Nat.odd_iff.mp hrOdd
+      have P:=Nat.odd_iff.mp hpOdd
+      omega
+    have hDvd:=Pair78.gap_carrier_dvd194 (show 1 ≤ r by omega) hrp hBM
+    have hCard340:=OMA.Cert195.support_card_340196 hR hrOdd hDy
+    have hGap60:=OMA.Cert195.sixty_gap196 hR hr hp hrp h4 hr48 h6 hDvd hDy
+    obtain ⟨_,_,_,_,hLow,_,_⟩ := Pair78.broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab' hphi hsig
+    have hSlope:=Pair78.gap_slope196 hR hrp hpq hCubicDefect.1 hCubicDefect.2.2.2.1
+    have hWin:=Pair78.thin_window196 (show 0 < r by omega) hrp hpq h4 hGap60 hCard340 hLow hSlope
+    exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hR3,hP3,hQ3,hT,hEven,h4,hRules,hCubic,hPrim,hLinear,hNormal,hReflect,hMixed,hDepth,hBalance,hSupport,hDefect,hTail,hCubicDefect,hCard340,hGap60,hWin⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R93
