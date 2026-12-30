@@ -9,8 +9,14 @@ small-start/strict-descent proof. The helpers below rederive these
 prerequisites. New: exact general even/odd factor-gap formulas,
 arbitrary triangular-gap threshold, any balanced factorization of
 either of the first two images, and top/next-multiple carry formulas.
-They certify a strict return in at most four steps. The remaining
-two hypotheses leave the unscreened expansion sector open.
+They certify a strict return in at most four steps. New general
+exact inverse factor criterion and monotonicity identify the least
+preimage of every positive x>=2. A least divergent start imposes a
+reverse barrier on every future image: all eligible divisors below
+the starting root, and larger deficits at that root, are forbidden.
+The orbit is injective and strictly above its start after time zero.
+Credit @TehCoesy #332829 for the periodic point helper. Two
+remaining hypotheses are open.
 -/
 namespace OMA.R_oeis_a219960_R1_H2_R3
 open OMA.S_oeis_a219960
@@ -526,21 +532,288 @@ private theorem small_gap_screen191 (m d : ℕ) (hm : 10 < m) (hd : d ≤ 2) :
   · exact Or.inr (Or.inl ⟨0,0,by decide,by decide,by omega⟩)
   · exact Or.inl ⟨1,by decide,by omega⟩
 
+
+/-- Exact inverse of the multiplication step. A positive image x = a * b
+with b in the ceiling-root shell has the unique preimage a²-b
+with ceiling root a. No primality or asymptotic assumptions. -/
+theorem inverse_product200 (a b : ℕ) (hb : 0 < b) (hcap : b ≤ 2 * a-2) :
+    g (a^2-b)=a * b := by
+  have ha:0 < a:=by omega
+  have E:a^2 = (a-1)^2+(2 * a-1):=by
+    zify [show 1 ≤ a by omega,show 1 ≤ 2 * a by omega]
+    ring
+  have hB:b ≤ a^2:=by omega
+  have hlo:(a-1)^2 < a^2-b:=by omega
+  have hhi:a^2-b ≤ a^2:=Nat.sub_le _ _
+  unfold g
+  rw[csqrt_eq_of_between hlo hhi ha,Nat.sub_sub_self hB]
+
+/-- Every positive image admits exactly the inverse factor form,
+including imbalanced factorizations: all possible preimages are covered. -/
+theorem inverse_iff200 (x y : ℕ) (hx : 0 < x) :
+    g y = x ↔ ∃ a b:ℕ,0 < b ∧ b ≤ 2 * a-2 ∧ x = a * b ∧ y = a^2-b := by
+  constructor
+  · intro h
+    let a:=csqrt y
+    let b:=a^2-y
+    have hy:0 < y:=by
+      by_contra! H
+      have hy0:y = 0:=by omega
+      rw[hy0,g_zero] at h
+      omega
+    obtain ⟨hhi,hlo⟩:=csqrt_bounds y
+    change y ≤ a^2 at hhi
+    have hLo:(a-1)^2 < y:=hlo hy
+    have ha:0 < a:=by
+      by_contra! H
+      have ha0:a = 0:=by omega
+      rw[ha0] at hhi
+      omega
+    have E:a^2 = (a-1)^2+(2 * a-1):=by
+      zify [show 1 ≤ a by omega,show 1 ≤ 2 * a by omega]
+      ring
+    change a * b = x at h
+    have hb:0 < b:=by
+      by_contra! H
+      have hb0:b = 0:=by omega
+      rw[hb0,Nat.mul_zero] at h
+      omega
+    exact ⟨a,b,hb,by dsimp[b];omega,h.symm,by dsimp[b];omega⟩
+  · rintro ⟨a,b,hb,hcap,rfl,rfl⟩
+    exact inverse_product200 a b hb hcap
+
+/-- At fixed positive x, increasing the ceiling-root divisor decreases
+the companion divisor and strictly increases the predecessor. -/
+theorem inverse_order200 {a b c d:ℕ}
+    (hb:0 < b)(hd:0 < d)(hab:b ≤ 2 * a-2)(hcd:d ≤ 2 * c-2)
+    (hEq:a * b = c * d)(hac:a < c):a^2-b < c^2-d := by
+  have hB:d < b:=by
+    by_contra! H
+    have I:=Nat.mul_lt_mul_of_pos_right hac hb
+    have J:=Nat.mul_le_mul_left c H
+    omega
+  have hSq:=Nat.pow_lt_pow_left hac (by decide:2≠0)
+  have hbA:b ≤ a^2:=by
+    have ha:0 < a:=by omega
+    have E:a^2 = (a-1)^2+(2 * a-1):=by
+      zify [show 1 ≤ a by omega,show 1 ≤ 2 * a by omega]
+      ring
+    omega
+  have hdC:d ≤ c^2:=by
+    have hc:0 < c:=by omega
+    have E:c^2 = (c-1)^2+(2 * c-1):=by
+      zify [show 1 ≤ c by omega,show 1 ≤ 2 * c by omega]
+      ring
+    omega
+  omega
+
+/-- Every x ≥ 2 has a nonempty predecessor set, and its least element
+corresponds exactly to its least eligible ceiling-root divisor. -/
+theorem least_inverse200 (x:ℕ) (hx:2 ≤ x):
+    ∃ a b:ℕ,0 < b ∧ b ≤ 2 * a-2 ∧ x = a * b ∧
+      (∀ c d:ℕ,0 < d → d ≤ 2 * c-2 → x = c * d → a ≤ c) ∧
+      g (a^2-b)=x ∧ (∀ y:ℕ,g y = x → a^2-b ≤ y) := by
+  classical
+  let P (a:ℕ):Prop:=∃ b:ℕ,0 < b ∧ b ≤ 2 * a-2 ∧ x = a * b
+  have hP:∃ a:ℕ,P a:=⟨x,1,by omega,by omega,by simp⟩
+  let a:=Nat.find hP
+  obtain ⟨b,hb,hcap,hEq⟩:=Nat.find_spec hP
+  have hMin:∀ c d:ℕ,0 < d → d ≤ 2 * c-2 → x = c * d → a ≤ c := by
+    intro c d hd hD hC
+    exact Nat.find_min' hP ⟨d,hd,hD,hC⟩
+  refine ⟨a,b,hb,hcap,hEq,hMin,?_,?_⟩
+  · rw[hEq]
+    exact inverse_product200 a b hb hcap
+  · intro y hy
+    obtain ⟨c,d,hd,hD,hC,hyE⟩:=(inverse_iff200 x y (by omega)).mp hy
+    have hAC:=hMin c d hd hD hC
+    rcases hAC.eq_or_lt with E|hlt
+    · have ha:0 < a:=by omega
+      have hMul:a * b = a * d:=by rw[←hEq,E,←hC]
+      have hbd:b = d:=Nat.eq_of_mul_eq_mul_left ha hMul
+      rw[hyE,←E,←hbd]
+    · rw[hyE]
+      exact (inverse_order200 hb hd hcap hD (hEq.symm.trans hC) hlt).le
+
+/-- Exact comparison with the starting shell. An eligible divisor
+gives a smaller predecessor precisely when its root is smaller, or
+when the root is unchanged and the companion deficit is larger. -/
+theorem preimage_below_iff200 (m d a b:ℕ)(hm:10 < m)(hd:d ≤ m-2)
+    (hb:0 < b)(hcap:b ≤ 2 * a-2):
+    a^2-b < m^2-(m + d) ↔ a < m ∨ (a = m ∧ m + d < b) := by
+  obtain ⟨hLo,_⟩:=starting_shell191 m d hm hd
+  have ha:0 < a:=by omega
+  have E:a^2 = (a-1)^2+(2 * a-1):=by
+    zify [show 1 ≤ a by omega,show 1 ≤ 2 * a by omega]
+    ring
+  have hY:(a-1)^2 < a^2-b:=by omega
+  have hN:m + d ≤ m^2:=by omega
+  constructor
+  · intro h
+    have haM:a ≤ m:=by
+      by_contra! H
+      have I:=Nat.pow_le_pow_left (show m ≤ a-1 by omega) 2
+      have J:m^2-(m + d) ≤ m^2:=Nat.sub_le _ _
+      omega
+    rcases haM.eq_or_lt with rfl|hlt
+    · right
+      exact ⟨rfl,by omega⟩
+    · exact Or.inl hlt
+  · rintro (hlt|⟨rfl,hb2⟩)
+    · have I:=Nat.pow_le_pow_left (show a ≤ m-1 by omega) 2
+      have J:a^2-b ≤ a^2:=Nat.sub_le _ _
+      omega
+    · omega
+
+/-- A nonzero image admits a predecessor below the chosen starting
+shell iff some eligible factorization passes that exact threshold. -/
+theorem below_inverse_iff200 (m d x:ℕ) (hm:10 < m)(hd:d ≤ m-2)(hx:0 < x):
+    (∃ y:ℕ,y < m^2-(m + d) ∧ g y = x) ↔
+      ∃ a b:ℕ,0 < b ∧ b ≤ 2 * a-2 ∧ x = a * b ∧
+        (a < m ∨ (a = m ∧ m + d < b)) := by
+  constructor
+  · rintro ⟨y,hy,hG⟩
+    obtain ⟨a,b,hb,hcap,hEq,hyE⟩:=(inverse_iff200 x y hx).mp hG
+    refine ⟨a,b,hb,hcap,hEq,(preimage_below_iff200 m d a b hm hd hb hcap).mp ?_⟩
+    rw[←hyE]
+    exact hy
+  · rintro ⟨a,b,hb,hcap,hEq,hSmall⟩
+    exact ⟨a^2-b,(preimage_below_iff200 m d a b hm hd hb hcap).mpr hSmall,
+      (inverse_iff200 x _ hx).mpr ⟨a,b,hb,hcap,hEq,rfl⟩⟩
+
+
+/-- Infinite triangular-gap family: the start itself has a strictly
+smaller inverse, for d = j(j−1) even when d is a macroscopic fraction
+of m. The direct near-square return test need not apply to this gap. -/
+theorem triangular_inverse200 (m j:ℕ)(hj:4 ≤ j)(hm:10 < m)
+    (hD:j*(j-1)+2 ≤ m):
+    ∃ y:ℕ,y < m^2-(m + j*(j-1)) ∧ g y = m^2-(m + j*(j-1)) := by
+  let d:=j*(j-1)
+  let a:=m-j
+  let b:=m + j-1
+  have hd:d ≤ m-2:=by dsimp[d];omega
+  have I:=Nat.mul_le_mul_left j (show 3 ≤ j-1 by omega)
+  have J:3 * j + 1 ≤ m:=by omega
+  have hjm:j ≤ m:=by omega
+  have hb:0 < b:=by dsimp[b];omega
+  have hcap:b ≤ 2 * a-2:=by dsimp[a,b];omega
+  have hA:a < m:=by dsimp[a];omega
+  obtain ⟨hLo,_⟩:=starting_shell191 m d hm hd
+  have hN:m + d ≤ m^2:=by omega
+  have hEq:m^2-(m + d)=a * b:=by
+    dsimp[a,b,d]
+    zify [show 1 ≤ j by omega,hjm,show 1 ≤ m + j by omega,show m + j*(j-1) ≤ m^2 by exact hN]
+    ring
+  have hPos:0 < m^2-(m + d):=by
+    rw[hEq]
+    exact Nat.mul_pos (by dsimp[a];omega) hb
+  exact (below_inverse_iff200 m d _ hm hd hPos).mpr ⟨a,b,hb,hcap,hEq,Or.inl hA⟩
+
+/-- Swap factors of the two first-image factors. If the exchanged
+ceiling root becomes smaller, with a legal companion deficit, the
+first image has a smaller alternative predecessor. -/
+theorem factor_exchange200 (m d A B u v:ℕ)(hm:10 < m)(hd:d ≤ m-2)
+    (hu:0 < u)(hv:0 < v)(hBA:B < A)(hM:m = A * u)(hD:m + d = B * v)
+    (hcap:A * v ≤ 2*(B * u)-2):
+    ∃ y:ℕ,y < m^2-(m + d) ∧ g y = g (m^2-(m + d)) := by
+  obtain ⟨_,hG⟩:=starting_shell191 m d hm hd
+  have hA:0 < A:=by omega
+  have hB:0 < B:=by
+    by_contra! h
+    have E:B = 0:=by omega
+    rw[E,Nat.zero_mul] at hD
+    omega
+  have hLt:B * u < m:=by rw[hM];exact Nat.mul_lt_mul_of_pos_right hBA hu
+  have hEq:g (m^2-(m + d))=(B * u)*(A * v):=by
+    calc
+      _ = m*(m + d):=hG
+      _ = (A * u)*(B * v):=congrArg₂ (·*·) hM hD
+      _ = (B * u)*(A * v):=by ring
+  have hPos:0 < g (m^2-(m + d)):=by rw[hEq];positivity
+  exact (below_inverse_iff200 m d _ hm hd hPos).mpr
+    ⟨B * u,A * v,Nat.mul_pos hA hv,hcap,hEq,Or.inl hLt⟩
+
+/-- One explicit unbounded family of factor exchanges:
+m divisible by four, its deficit divisible by three, and d ≤ (m−12)/8. -/
+theorem four_three_exchange200 (m d:ℕ)(hm:10 < m)(hd:d ≤ m-2)
+    (h4:4∣m)(h3:3∣m + d)(hGap:8 * d + 12 ≤ m):
+    ∃ y:ℕ,y < m^2-(m + d) ∧ g y = g (m^2-(m + d)) := by
+  obtain ⟨u,hu⟩:=h4
+  obtain ⟨v,hv⟩:=h3
+  exact factor_exchange200 m d 4 3 u v hm hd (by omega) (by omega)
+    (by decide) hu hv (by omega)
+
+/-- Every future image of a least unbounded start is subject to the
+inverse barrier, not merely the images visited by its forward path. -/
+private def ReverseBarrier200 (m d:ℕ):Prop :=
+  ∀ t a b:ℕ,0 < b → b ≤ 2 * a-2 → g^[t] (m^2-(m + d))=a * b →
+    m < a ∨ (a = m ∧ b ≤ m + d)
+
+private def OrbitAbove200 (n:ℕ):Prop :=
+  ∀ t:ℕ,0 < t → n < g^[t] n
+
+/-- In particular, the original least start cannot itself factor
+as a * b with balanced factors a ≤ b ≤ 2a−2. -/
+theorem no_balanced_initial200 {m d a b:ℕ}(hm:10 < m)(hd:d ≤ m-2)
+    (hb:0 < b)(hab:a ≤ b)(hcap:b ≤ 2 * a-2)
+    (hEq:m^2-(m + d)=a * b)(hBarrier:ReverseBarrier200 m d):False := by
+  have H:=hBarrier 0 a b hb hcap (by simpa using hEq)
+  have I:m ≤ a:=by omega
+  have J:=Nat.mul_le_mul I (I.trans hab)
+  have hlt:m^2-(m+d) < m^2:=Nat.sub_lt (by positivity) (by omega)
+  rw[←hEq,←pow_two] at J
+  omega
+
+private theorem prefix_bound200 (n t:ℕ):
+    ∃ B:ℕ,∀ i:ℕ,i < t → g^[i] n ≤ B := by
+  induction t with
+  | zero=> exact ⟨0,by intros;omega⟩
+  | succ t ih=> 
+    obtain ⟨B,hB⟩:=ih
+    refine ⟨max B (g^[t] n),fun i hi=> ?_⟩
+    rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hi) with hlt|rfl
+    · exact (hB i hlt).trans (le_max_left _ _)
+    · exact le_max_right _ _
+
+/-- Standard periodic-point argument, also used in peer #332829.
+Here applied to any repeated pair of orbit indices. -/
+private theorem repeated_bound200 {n i j:ℕ}(hij:i < j)(hEq:g^[i] n = g^[j] n):
+    ∃ B:ℕ,∀ k:ℕ,g^[k] n ≤ B := by
+  let p:=j-i
+  let x:=g^[i] n
+  have hp:0 < p:=by dsimp[p];omega
+  have hPer:Function.IsPeriodicPt g p x := by
+    change g^[p] (g^[i] n)=g^[i] n
+    rw[←Function.iterate_add_apply,show p + i = j by dsimp[p];omega,hEq]
+  obtain ⟨B,hB⟩:=prefix_bound200 x p
+  have hBound:∃ B:ℕ,∀ k:ℕ,g^[k] x ≤ B := by
+    refine ⟨B,fun k=> ?_⟩
+    rw[←hPer.iterate_mod_apply k]
+    exact hB _ (Nat.mod_lt _ hp)
+  exact lift_bound191 n i hBound
+
+private theorem next_bound200 (y:ℕ)(h:∃ B:ℕ,∀ k:ℕ,g^[k] y ≤ B):
+    ∃ B:ℕ,∀ k:ℕ,g^[k] (g y) ≤ B := by
+  obtain ⟨B,hB⟩:=h
+  exact ⟨B,fun k=> by rw[←Function.iterate_succ_apply];exact hB (k + 1)⟩
+
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
 def H1 : Prop :=
-  ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2*d ≤ m →
-    ¬ReturnScreen191 m d → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m+d)) ≤ B
+  ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2 * d ≤ m →
+    ¬ReturnScreen191 m d → ReverseBarrier200 m d →
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 def H2 : Prop :=
-  ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2*d →
-    ¬ReturnScreen191 m d → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m+d)) ≤ B
+  ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2 * d →
+    ¬ReturnScreen191 m d → ReverseBarrier200 m d →
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 theorem all_bounded191 (h1 : H1) (h2 : H2) :
     ∀ n : ℕ, ∃ B : ℕ, ∀ k : ℕ, g^[k] n ≤ B := by
   intro n
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | h n ih => 
     by_cases hsmall : n ≤ 100
     · exact bound_le_100 n hsmall
     · let m:=csqrt n
@@ -554,24 +827,24 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
         have H:=Nat.pow_le_pow_left h 2
         norm_num at H
         omega
-      have E : m^2=(m-1)^2+(2*m-1) := by
-        zify [show 1 ≤ m by omega,show 1 ≤ 2*m by omega]
+      have E : m^2 = (m-1)^2+(2 * m-1) := by
+        zify [show 1 ≤ m by omega,show 1 ≤ 2 * m by omega]
         ring
-      have hR : r ≤ 2*m-2 := by dsimp [r];omega
-      have hG : g n=m*r := rfl
-      have hn : n=m^2-r := by dsimp [r];omega
+      have hR : r ≤ 2 * m-2 := by dsimp [r];omega
+      have hG : g n = m * r := rfl
+      have hn : n = m^2-r := by dsimp [r];omega
       by_cases hLt : r < m
       · apply bound_of_step_bound
         apply ih
         rw [hG]
         have H:=Nat.mul_le_mul_left m (show r ≤ m-1 by omega)
-        have I:m*(m-1)+m=m^2 := by
+        have I:m*(m-1)+m = m^2 := by
           zify [show 1 ≤ m by omega]
           ring
         omega
       · let d:=r-m
         have hD:d ≤ m-2 := by dsimp [d];omega
-        have En:n=m^2-(m+d) := by dsimp [d];omega
+        have En:n = m^2-(m + d) := by dsimp [d];omega
         by_cases hS : ReturnScreen191 m d
         · obtain ⟨k,hk,hRet⟩:=screen_return191 m d hm hD hS
           rw [←En] at hRet
@@ -579,10 +852,37 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
         · have hd3:3 ≤ d := by
             by_contra! hd
             exact hS (small_gap_screen191 m d hm (by omega))
-          rw [En]
-          by_cases hB : 2*d ≤ m
-          · exact h1 m d hm hd3 hD hB hS
-          · exact h2 m d hm hd3 hD (by omega) hS
+          by_contra bad
+          have hAbove:OrbitAbove200 (m^2-(m + d)):=by
+            intro t ht
+            rw[←En]
+            by_contra! H
+            rcases H.eq_or_lt with E|L
+            · apply bad
+              exact repeated_bound200 (i:=0) (j:=t) ht (by simpa using E.symm)
+            · exact bad (lift_bound191 n t (ih _ L))
+          have hInj:Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))):=by
+            intro i j hEq
+            rw[←En] at hEq
+            by_contra hNe
+            rcases lt_or_gt_of_ne hNe with hlt|hgt
+            · exact bad (repeated_bound200 hlt hEq)
+            · exact bad (repeated_bound200 hgt hEq.symm)
+          have hBarrier:ReverseBarrier200 m d:=by
+            intro t a b hb hcap hEq
+            by_contra! h
+            have hAlt:a < m ∨ (a = m ∧ m + d < b):=by omega
+            have H:=(preimage_below_iff200 m d a b hm hD hb hcap).mpr hAlt
+            have hG:=inverse_product200 a b hb hcap
+            rw[←En] at H hEq
+            have hBB:=next_bound200 (a^2-b) (ih _ H)
+            rw[hG,←hEq] at hBB
+            exact bad (lift_bound191 n t hBB)
+          apply bad
+          rw[En]
+          by_cases hB:2 * d ≤ m
+          · exact h1 m d hm hd3 hD hB hS hBarrier hAbove hInj
+          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hAbove hInj
 
 theorem main : H1 → H2 → OMA.R_oeis_a219960_R1.H2 :=
   fun h1 h2 n _ => all_bounded191 h1 h2 n
