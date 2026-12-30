@@ -2,7 +2,7 @@ import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
 Exact elimination of any two missing squarefree cofactor primes in the large ordered two-square sector of A056777. Credit: @para1lel PR #355576, @eruannaarte PR #400643 for the
 overlapping two-square shape and residue bounds. Prior local carrier and
-dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. No finite global cutoff or full proof is claimed.
+dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. The exact gcd of the linear content is removed from each determinant, giving primitive slope congruences, pairwise gcd gap divisibility, and a joint pair/triple Vandermonde divisibility at the reduced resultant. A common factor of the product coefficients is automatically squared in the linear content, so the upper base r removes at least r^4 from the resultant. No finite global cutoff or full proof is claimed.
 Source: https://oeis.org/A056777
 -/
 open scoped BigOperators ArithmeticFunction.sigma
@@ -519,6 +519,263 @@ private theorem triple_product207 (e h c t v x y z : ℤ)
     _ = e*(c*l) := by rw [E3]
     _ = _ := by dsimp [l];ring
 
+/-- Cancel the exact gcd of a determinant and the common linear
+content. The remaining determinant divides the primitive linear
+value and the reduced resultant, and is coprime to its slope. -/
+private theorem normalize_factor209 (e h c U Q J u q X : ℤ)
+    (hJ : 0 < J) (hU : U=J*u) (hQ : Q=J*q)
+    (hcop : Int.gcd u q=1)
+    (hL : 0 < e*X^2-h*X+c)
+    (hLin : (e*X^2-h*X+c) ∣ U*X-Q) :
+    ∃ d l : ℤ, d=(Int.gcd (e*X^2-h*X+c) J : ℤ) ∧
+      0 < d ∧ 0 < l ∧ e*X^2-h*X+c=d*l ∧
+      l ∣ u*X-q ∧ l ∣ e*q^2-h*q*u+c*u^2 ∧ IsCoprime l u := by
+  let L:=e*X^2-h*X+c
+  change 0 < L at hL
+  change L ∣ U*X-Q at hLin
+  have hdN : 0 < Int.gcd L J := Int.gcd_pos_of_ne_zero_left J hL.ne'
+  obtain ⟨l,j,hcop',hLD,hJD⟩:=Int.exists_gcd_one hdN
+  let D:ℤ:=Int.gcd L J
+  have hD : 0 < D := by dsimp [D];exact_mod_cast hdN
+  have hLE : L=D*l := by simpa [D,mul_comm] using hLD
+  have hJE : J=D*j := by simpa [D,mul_comm] using hJD
+  have hl : 0 < l := by
+    by_contra! h
+    have H := mul_nonpos_of_nonneg_of_nonpos hD.le h
+    omega
+  obtain ⟨w,hw⟩ := hLin
+  have E : D*(j*(u*X-q)-l*w)=0 := by
+    rw [hU,hQ,hLE,hJE] at hw
+    linear_combination hw
+  have E' : j*(u*X-q)=l*w := sub_eq_zero.mp ((mul_eq_zero.mp E).resolve_left hD.ne')
+  have hdiv : l∣u*X-q := Int.dvd_of_dvd_mul_right_of_gcd_one ⟨w,E'⟩ hcop'
+  obtain ⟨k,hk⟩ := hdiv
+  have hR : e*q^2-h*q*u+c*u^2=u^2*L-(u*X-q)*(e*(u*X+q)-h*u) := by
+    dsimp [L];ring
+  have hRd : l ∣ e*q^2-h*q*u+c*u^2 := by
+    refine ⟨u^2*D-k*(e*(u*X+q)-h*u),?_⟩
+    rw [hR,hLE,hk]
+    ring
+  obtain ⟨a,b,hab⟩ := Int.isCoprime_iff_gcd_eq_one.mpr hcop
+  have hCopL : IsCoprime l u := by
+    refine ⟨-b*k,a+b*X,?_⟩
+    linear_combination hab+b*hk
+  exact ⟨D,l,rfl,hD,hl,hLE,⟨k,hk⟩,hRd,hCopL⟩
+
+/-- Two reduced determinants have common divisor only in the
+difference of the associated roots. -/
+private theorem normalized_gap209 (u q x y l m : ℤ)
+    (hL : l∣u*x-q) (hM : m∣u*y-q) (hcop : IsCoprime l u) :
+    (Int.gcd l m : ℤ) ∣ y-x := by
+  let d:ℤ:=Int.gcd l m
+  have hdL : d∣l := Int.gcd_dvd_left _ _
+  have hdM : d∣m := Int.gcd_dvd_right _ _
+  have hx := hdL.trans hL
+  have hy := hdM.trans hM
+  have hDiff : d∣u*(y-x) := by
+    have E : u*(y-x)=(u*y-q)-(u*x-q) := by ring
+    rw [E]
+    exact dvd_sub hy hx
+  obtain ⟨a,b,hab⟩:=hcop
+  obtain ⟨k,hk⟩:=hdL
+  have hC : IsCoprime d u := by
+    refine ⟨a*k,b,?_⟩
+    rw [hk] at hab
+    linear_combination hab
+  exact hC.dvd_of_dvd_mul_left hDiff
+
+/-- The order-two Vandermonde identity gives a joint product
+restriction even before the third determinant is selected. -/
+private theorem normalized_pair209 (u q R x y l m : ℤ)
+    (hL : l∣u*x-q) (hM : m∣u*y-q) (hLR : l∣R) (hMR : m∣R)
+    (hl : IsCoprime l u) (hm : IsCoprime m u) :
+    l*m ∣ R*(y-x) := by
+  obtain ⟨a,ha⟩:=hLR
+  obtain ⟨b,hb⟩:=hMR
+  obtain ⟨i,hi⟩:=hL
+  obtain ⟨j,hj⟩:=hM
+  have E1 : R*(u*y-q)=(l*m)*(a*j) := by rw [ha,hj];ring
+  have E2 : R*(u*x-q)=(l*m)*(b*i) := by rw [hb,hi];ring
+  have E : u*(R*(y-x))=R*(u*y-q)-R*(u*x-q) := by ring
+  have hd : l*m∣u*(R*(y-x)) := by
+    refine ⟨a*j-b*i,?_⟩
+    rw [E,E1,E2]
+    ring
+  exact (hl.mul_left hm).dvd_of_dvd_mul_left hd
+
+/-- A Vandermonde divisibility certificate. Each of three rows
+(R, ux-q, (ux-q)^2) carries its own integer divisor. Its determinant
+is R*u^3 times the Vandermonde product of the three roots, and the
+primitive slope can be cancelled because it is coprime to each
+row divisor. -/
+private theorem normalized_vandermonde209 (u q R x y z l m n : ℤ)
+    (hL : l∣u*x-q) (hM : m∣u*y-q) (hN : n∣u*z-q)
+    (hLR : l∣R) (hMR : m∣R) (hNR : n∣R)
+    (hl : IsCoprime l u) (hm : IsCoprime m u) (hn : IsCoprime n u) :
+    l*m*n ∣ R*(y-x)*(z-x)*(z-y) := by
+  let X:=u*x-q
+  let Y:=u*y-q
+  let Z:=u*z-q
+  change l∣X at hL
+  change m∣Y at hM
+  change n∣Z at hN
+  obtain ⟨a,ha⟩:=hLR
+  obtain ⟨b,hb⟩:=hMR
+  obtain ⟨c,hc⟩:=hNR
+  obtain ⟨i,hi⟩:=hL
+  obtain ⟨j,hj⟩:=hM
+  obtain ⟨k,hk⟩:=hN
+  have E1 : R*Y*Z^2=(l*m*n)*(a*j*k^2*n) := by rw [ha,hj,hk];ring
+  have E2 : R*Z*Y^2=(l*m*n)*(a*k*j^2*m) := by rw [ha,hk,hj];ring
+  have E3 : X*R*Z^2=(l*m*n)*(i*b*k^2*n) := by rw [hi,hb,hk];ring
+  have E4 : X*R*Y^2=(l*m*n)*(i*c*j^2*m) := by rw [hi,hc,hj];ring
+  have E5 : X^2*R*Z=(l*m*n)*(i^2*b*k*l) := by rw [hi,hb,hk];ring
+  have E6 : X^2*R*Y=(l*m*n)*(i^2*c*j*l) := by rw [hi,hc,hj];ring
+  have E : u^3*(R*(y-x)*(z-x)*(z-y)) =
+      R*Y*Z^2-R*Z*Y^2-X*R*Z^2+X*R*Y^2+X^2*R*Z-X^2*R*Y := by
+    dsimp [X,Y,Z];ring
+  have hd : l*m*n ∣ u^3*(R*(y-x)*(z-x)*(z-y)) := by
+    refine ⟨a*j*k^2*n-a*k*j^2*m-i*b*k^2*n+i*c*j^2*m+i^2*b*k*l-i^2*c*j*l,?_⟩
+    rw [E,E1,E2,E3,E4,E5,E6]
+    ring
+  exact (((hl.mul_left hm).mul_left hn).pow_right (n:=3)).dvd_of_dvd_mul_left hd
+
+/-- Unified primitive resultant certificate on an ordered triple.
+The content J is determined exactly by U,Q. After taking
+dX=gcd(L(X),J), the remainder lX has invertible slope modulo lX,
+divides the reduced resultant, and has common divisor with lY only
+in the gap Y-X. The joint Vandermonde divisibility also retains an
+exact consequence for J² itself. -/
+private def PrimitiveTriple209 (e h c U Q R x y z : ℤ) : Prop :=
+  ∃ J u q R0 dx dy dz lx ly lz : ℤ,
+    J=(Int.gcd U Q : ℤ) ∧ 0 < J ∧ 0 < u ∧ u < q ∧ U=J*u ∧ Q=J*q ∧ Int.gcd u q=1 ∧
+    R0=e*q^2-h*q*u+c*u^2 ∧ 0 < R0 ∧ R=J^2*R0 ∧
+    dx=(Int.gcd (e*x^2-h*x+c) J : ℤ) ∧
+    dy=(Int.gcd (e*y^2-h*y+c) J : ℤ) ∧
+    dz=(Int.gcd (e*z^2-h*z+c) J : ℤ) ∧
+    e*x^2-h*x+c=dx*lx ∧ e*y^2-h*y+c=dy*ly ∧ e*z^2-h*z+c=dz*lz ∧
+    0 < lx ∧ 0 < ly ∧ 0 < lz ∧
+    lx∣u*x-q ∧ ly∣u*y-q ∧ lz∣u*z-q ∧ lx∣R0 ∧ ly∣R0 ∧ lz∣R0 ∧
+    IsCoprime lx u ∧ IsCoprime ly u ∧ IsCoprime lz u ∧
+    (Int.gcd lx ly : ℤ) ∣ y-x ∧ (Int.gcd lx lz : ℤ) ∣ z-x ∧
+    (Int.gcd ly lz : ℤ) ∣ z-y ∧
+    lx*ly ∣ R0*(y-x) ∧ lx*lz ∣ R0*(z-x) ∧ ly*lz ∣ R0*(z-y) ∧
+    lx*ly*lz ∣ R0*(y-x)*(z-x)*(z-y) ∧
+    J^2 ∣ e*c*dx*dy*dz*(y-x)*(z-x)*(z-y)
+
+private theorem primitive_triple209 (e h c U Q R x y z : ℤ)
+    (hU : 0 < U) (hQU : U < Q) (hR : 0 < R)
+    (hRE : R=e*Q^2-h*Q*U+c*U^2)
+    (hx : 0 < e*x^2-h*x+c) (hy : 0 < e*y^2-h*y+c) (hz : 0 < e*z^2-h*z+c)
+    (hX : (e*x^2-h*x+c)∣U*x-Q) (hY : (e*y^2-h*y+c)∣U*y-Q)
+    (hZ : (e*z^2-h*z+c)∣U*z-Q)
+    (hProd : R=e*c*(e*x^2-h*x+c)*(e*y^2-h*y+c)*(e*z^2-h*z+c)) :
+    PrimitiveTriple209 e h c U Q R x y z := by
+  let J:ℤ:=Int.gcd U Q
+  have hJN : 0 < Int.gcd U Q:=Int.gcd_pos_of_ne_zero_left Q hU.ne'
+  have hJ : 0 < J := by dsimp [J];exact_mod_cast hJN
+  obtain ⟨u,q,hcop,hUE,hQE⟩:=Int.exists_gcd_one hJN
+  have hUE' : U=J*u := by simpa [J,mul_comm] using hUE
+  have hQE' : Q=J*q := by simpa [J,mul_comm] using hQE
+  have hu : 0 < u := by
+    by_contra! H
+    exact (not_lt_of_ge (mul_nonpos_of_nonneg_of_nonpos hJ.le H)) (hUE' ▸ hU)
+  have huq : u < q := by
+    by_contra! H
+    have H' := mul_le_mul_of_nonneg_left H hJ.le
+    linarith only [H',hUE',hQE',hQU]
+  let R0:=e*q^2-h*q*u+c*u^2
+  have hRJ : R=J^2*R0 := by
+    rw [hRE,hUE',hQE']
+    dsimp [R0]
+    ring
+  have hR0 : 0 < R0 := by
+    by_contra! H
+    have H' := mul_nonpos_of_nonneg_of_nonpos (sq_nonneg J) H
+    linarith only [H',hRJ,hR]
+  obtain ⟨dx,lx,hdx,hdx0,hlx,hxE,hxL,hxR,hxC⟩:=
+    normalize_factor209 e h c U Q J u q x hJ hUE' hQE' hcop hx hX
+  obtain ⟨dy,ly,hdy,hdy0,hly,hyE,hyL,hyR,hyC⟩:=
+    normalize_factor209 e h c U Q J u q y hJ hUE' hQE' hcop hy hY
+  obtain ⟨dz,lz,hdz,hdz0,hlz,hzE,hzL,hzR,hzC⟩:=
+    normalize_factor209 e h c U Q J u q z hJ hUE' hQE' hcop hz hZ
+  have hV := normalized_vandermonde209 u q R0 x y z lx ly lz hxL hyL hzL hxR hyR hzR hxC hyC hzC
+  have hJV : J^2 ∣ e*c*dx*dy*dz*(y-x)*(z-x)*(z-y) := by
+    obtain ⟨k,hk⟩:=hV
+    have hP : J^2*R0=e*c*dx*dy*dz*(lx*ly*lz) := by
+      rw [hxE,hyE,hzE] at hProd
+      linear_combination hProd-hRJ
+    have E : R0*(e*c*dx*dy*dz*(y-x)*(z-x)*(z-y)-J^2*k)=0 := by
+      linear_combination (e*c*dx*dy*dz)*hk-k*hP
+    have E' := sub_eq_zero.mp ((mul_eq_zero.mp E).resolve_left hR0.ne')
+    exact ⟨k,E'⟩
+  exact ⟨J,u,q,R0,dx,dy,dz,lx,ly,lz,rfl,hJ,hu,huq,hUE',hQE',hcop,rfl,hR0,hRJ,
+    hdx,hdy,hdz,hxE,hyE,hzE,hlx,hly,hlz,hxL,hyL,hzL,hxR,hyR,hzR,hxC,hyC,hzC,
+    normalized_gap209 u q x y lx ly hxL hyL hxC,normalized_gap209 u q x z lx lz hxL hzL hxC,
+    normalized_gap209 u q y z ly lz hyL hzL hyC,
+    normalized_pair209 u q R0 x y lx ly hxL hyL hxR hyR hxC hyC,
+    normalized_pair209 u q R0 x z lx lz hxL hzL hxR hzR hxC hzC,
+    normalized_pair209 u q R0 y z ly lz hyL hzL hyR hzR hyC hzC,hV,hJV⟩
+
+/-- A common factor of the two product coefficients is automatically
+squared in the linear content. It also divides every determinant
+content. In the actual two-square branch the upper base r is such
+a factor, so the primitive resultant loses at least r^4. -/
+private def CommonContent209 (a b d g B C : ℤ) : Prop :=
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*B-b*C
+  let v:=b*C+g*B-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let J:ℤ:=Int.gcd U Q
+  ∀ w : ℤ, w∣b → w∣g →
+    w^2∣J ∧ ∀ X : ℤ, w∣(Int.gcd (e*X^2-h*X+c) J : ℤ)
+
+private theorem common_content209 (a b d g B C : ℤ) : CommonContent209 a b d g B C := by
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*B-b*C
+  let v:=b*C+g*B-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let J:ℤ:=Int.gcd U Q
+  change ∀ w : ℤ, w∣b → w∣g →
+    w^2∣J ∧ ∀ X : ℤ, w∣(Int.gcd (e*X^2-h*X+c) J : ℤ)
+  intro w hb hg
+  obtain ⟨b0,hb0⟩:=hb
+  obtain ⟨g0,hg0⟩:=hg
+  let e0:=b0*d+g0*a-2*w*b0*g0
+  let h0:=b0*d-g0*a
+  let c0:=2*b0*g0
+  let t0:=g0*B-b0*C
+  let v0:=b0*C+g0*B-2*w*b0*g0
+  have he : e=w*e0 := by dsimp [e,e0];rw [hb0,hg0];ring
+  have hh : h=w*h0 := by dsimp [h,h0];rw [hb0,hg0];ring
+  have hc : c=w^2*c0 := by dsimp [c,c0];rw [hb0,hg0];ring
+  have ht : t=w*t0 := by dsimp [t,t0];rw [hb0,hg0];ring
+  have hv : v=w*v0 := by dsimp [v,v0,c];rw [hb0,hg0];ring
+  have hU : w^2∣U := by
+    refine ⟨e0*t0+w*c0*h0,?_⟩
+    dsimp only [U]
+    rw [he,ht,hc,hh]
+    ring
+  have hQ : w^2∣Q := by
+    refine ⟨w^2*c0^2-e0*v0,?_⟩
+    dsimp only [Q]
+    rw [hc,he,hv]
+    ring
+  have hJ : w^2∣J := Int.dvd_coe_gcd hU hQ
+  refine ⟨hJ,fun X=>?_⟩
+  have hL : w∣e*X^2-h*X+c := by
+    refine ⟨e0*X^2-h0*X+w*c0,?_⟩
+    rw [he,hh,hc]
+    ring
+  have hW : w∣w^2 := by exact ⟨w,by ring⟩
+  exact Int.dvd_coe_gcd hL (hW.trans hJ)
+
 /-- For an omitted ordered triple, the determinant of the last pair
 is a positive quadratic in its first member. Its value divides a
 strictly positive resultant depending only on the prefix coefficients.
@@ -539,6 +796,8 @@ private def TripleCert205 (a b d g B C x y z : ℤ) : Prop :=
   L < e*y^2-h*y+c ∧ e*y^2-h*y+c < e*z^2-h*z+c ∧
   R=e*c*L*(e*y^2-h*y+c)*(e*z^2-h*z+c) ∧
   e*c*L^3<R ∧ R<e*c*(e*z^2-h*z+c)^3 ∧
+  PrimitiveTriple209 e h c U Q R x y z ∧
+  CommonContent209 a b d g B C ∧
   L*(y*z)=N ∧
   c*(x+y+z)=e*(x*y*z)+b*C-g*B ∧
   c*(x*y+x*z+y*z)=h*(x*y*z)+v
@@ -569,6 +828,8 @@ theorem triple_tail205 (a b d g B C x y z : ℤ)
     L < e*y^2-h*y+c ∧ e*y^2-h*y+c < e*z^2-h*z+c ∧
     R=e*c*L*(e*y^2-h*y+c)*(e*z^2-h*z+c) ∧
     e*c*L^3<R ∧ R<e*c*(e*z^2-h*z+c)^3 ∧
+    PrimitiveTriple209 e h c U Q R x y z ∧
+    CommonContent209 a b d g B C ∧
     L*(y*z)=N ∧ c*(x+y+z)=e*(x*y*z)+b*C-g*B ∧
     c*(x*y+x*z+y*z)=h*(x*y*z)+v
   have hb : 0 < b := by omega
@@ -705,6 +966,14 @@ theorem triple_tail205 (a b d g B C x y z : ℤ)
   have hSum207 : c*(x+y+z)=e*(x*y*z)-t := by dsimp [t];linarith only[hsum]
   have hProduct : R=e*c*L*(e*y^2-h*y+c)*(e*z^2-h*z+c) := by
     exact triple_product207 e h c t v x y z hc hSum207 hpair
+  have linear_div209 (X Y Z : ℤ)
+      (hLN' : (e*X^2-h*X+c)*(Y*Z)=c*X^2+t*X+v) :
+      (e*X^2-h*X+c) ∣ U*X-Q := by
+    refine ⟨e*(Y*Z)-c,?_⟩
+    dsimp [U,Q]
+    linear_combination -e*hLN'
+  have hYLin:=linear_div209 y x z hYeq
+  have hZLin:=linear_div209 z x y hZeq
   have hYpos : 0 < e*y^2-h*y+c := hL.trans hOrder1
   have hZpos : 0 < e*z^2-h*z+c := hYpos.trans hOrder2
   have hLower1 := mul_lt_mul_of_pos_left hOrder1 hL
@@ -717,13 +986,15 @@ theorem triple_tail205 (a b d g B C x y z : ℤ)
   have hUpper3 := mul_lt_mul_of_pos_right (hUpper1.trans hUpper2) hZpos
   have hUpper : L*(e*y^2-h*y+c)*(e*z^2-h*z+c) < (e*z^2-h*z+c)^3 := by
     simpa only [L,pow_succ,pow_zero,one_mul,mul_assoc] using hUpper3
+  have hPrimitive := primitive_triple209 e h c U Q R x y z hU hQU hR rfl hL hYpos hZpos
+    hXDiv hYLin hZLin hProduct
   have hLo := mul_lt_mul_of_pos_left hLower (mul_pos hE hc)
   have hHi := mul_lt_mul_of_pos_left hUpper (mul_pos hE hc)
   exact ⟨hE,hU,hQU,hR,hL,hDiv,hXDiv,div_common y x z hYeq,div_common z x y hZeq,
     hOrder1,hOrder2,hProduct,
     by rw [hProduct];simpa only [mul_assoc] using hLo,
     by rw [hProduct];simpa only [mul_assoc] using hHi,
-    hLN,hsum,hpair⟩
+    hPrimitive,common_content209 a b d g B C,hLN,hsum,hpair⟩
 
 /-- For a fixed value of the determinant, at most two possible first
 members of the triple survive (their sum is forced by the coefficients). -/
