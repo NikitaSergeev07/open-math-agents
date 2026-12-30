@@ -2,7 +2,7 @@ import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
 Exact elimination of any two missing squarefree cofactor primes in the large ordered two-square sector of A056777. Credit: @para1lel PR #355576, @eruannaarte PR #400643 for the
 overlapping two-square shape and residue bounds. Prior local carrier and
-dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. The exact gcd of the linear content is removed from each determinant, giving primitive slope congruences, pairwise gcd gap divisibility, and a joint pair/triple Vandermonde divisibility at the reduced resultant. A common factor of the product coefficients is automatically squared in the linear content, so the upper base r removes at least r^4 from the resultant. Exact upper-prime content: the upper base r never divides lower u or its totient, so for each missing prime the linear content has r-adic exponent exactly two, the determinant and its gcd content exactly one, and the primitive determinant is coprime to r. Also (Q-U)/(r*g) is an r-unit, and the reduced resultant R0 has exactly the r-adic valuation of c; since its primitive divisors avoid r, at least an additional r³ can be removed from R0 (total r⁷). New: exact prime support of the triple resultant and common linear content at every selected prefix prime, including the two repeated primes p,q. Nonzero quadratic residue tests at all prefix primes not dividing the sigma carrier filter complementary determinant candidates. Exactly (k−3)/2 distinct residue classes survive the prime sieve; for p and q the Chinese remainder count is the product of those counts. At selected primes dividing g, the second valuation reduces to a unique affine residue because d/k is a unit. If k² divides g, the exact content and reduced resultant have valuations as above, and at least k⁶ can be stripped from the raw resultant. The original large-support and carrier gcd prerequisites are rederived from R190, not claimed as new. No finite global cutoff or full proof is claimed.
+dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. The exact gcd of the linear content is removed from each determinant, giving primitive slope congruences, pairwise gcd gap divisibility, and a joint pair/triple Vandermonde divisibility at the reduced resultant. A common factor of the product coefficients is automatically squared in the linear content, so the upper base r removes at least r^4 from the resultant. Exact upper-prime content: the upper base r never divides lower u or its totient, so for each missing prime the linear content has r-adic exponent exactly two, the determinant and its gcd content exactly one, and the primitive determinant is coprime to r. Also (Q-U)/(r*g) is an r-unit, and the reduced resultant R0 has exactly the r-adic valuation of c; since its primitive divisors avoid r, at least an additional r³ can be removed from R0 (total r⁷). New: exact prime support of the triple resultant and common linear content at every selected prefix prime, including the two repeated primes p,q. Nonzero quadratic residue tests at all prefix primes not dividing the sigma carrier filter complementary determinant candidates. Exactly (k−3)/2 distinct residue classes survive the prime sieve; for p and q the Chinese remainder count is the product of those counts. At selected primes dividing g, the second valuation reduces to a unique affine residue because d/k is a unit. If k² divides g, the exact content and reduced resultant have valuations as above, and at least k⁶ can be stripped from the raw resultant. The original large-support and carrier gcd prerequisites are rederived from R190, not claimed as new. New: exact J valuation two for every selected prime dividing g, including the first-power case. The exact quotient power test shifts valuation by four; a shared factor k always strips from R0 without losing any of the three primitive determinants, even if a primitive divisor still carries k. An extra prime factor in any of e,c,L(x),L(y),L(z) permits stripping k² jointly. The exact iff test characterizes every common removable exponent, not merely one or two. Arbitrarily weighted distinct-prime factors combine into one common quotient, with the converse proved. The maximal common removable factor for any normalized triple is a scaled gcd of its complementary pair products divided by J². No finite global cutoff or full proof is claimed.
 Source: https://oeis.org/A056777
 -/
 open scoped BigOperators ArithmeticFunction.sigma
@@ -2249,6 +2249,535 @@ private theorem heavy_carrier213 (k : ℕ) (d g C x y z : ℤ)
   exact hd ((prime_power_cancel211 k hk (x*y*z) d hP 2).mp (by rwa [mul_comm] at J))
 
 
+/-- For a selected prime dividing the sigma prefix, the common
+linear content has exact valuation two even when the sigma prefix
+has only one factor of the prime. The second carrier and the
+normalized sigma prefix cannot both vanish modulo the prime. -/
+private theorem selected_gcd_exact215 (k : ℕ) (a0 b d0 g0 B C0 : ℤ)
+    (hk : k.Prime) (hk2 : 2 < k)
+    (hb : ¬(k:ℤ)∣b) (hd : ¬(k:ℤ)∣d0) (hB : ¬(k:ℤ)∣B)
+    (hNon : ¬(k:ℤ)∣g0 ∨ ¬(k:ℤ)∣C0) :
+    let w:ℤ:=k
+    let a:=w*a0
+    let d:=w*d0
+    let g:=w*g0
+    let C:=w*C0
+    let e:=b*d+g*a-2*b*g
+    let h:=b*d-g*a
+    let c:=2*b*g
+    let t:=g*B-b*C
+    let v:=b*C+g*B-c
+    let U:=e*t+c*h
+    let Q:=c^2-e*v
+    let J:ℤ:=Int.gcd U Q
+    w^2∣J ∧ ¬w^3∣J := by
+  letI : Fact k.Prime := ⟨hk⟩
+  let w:ℤ:=k
+  let a:=w*a0
+  let d:=w*d0
+  let g:=w*g0
+  let C:=w*C0
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*B-b*C
+  let v:=b*C+g*B-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let J:ℤ:=Int.gcd U Q
+  change w^2∣J ∧ ¬w^3∣J
+  let e0:=b*d0+w*g0*a0-2*b*g0
+  let h0:=b*d0-w*g0*a0
+  let c0:=2*b*g0
+  let t0:=g0*B-b*C0
+  let v0:=b*C0+g0*B-c0
+  let U0:=e0*t0+c0*h0
+  let Q0:=c0^2-e0*v0
+  have hw : w≠0 := by dsimp [w];exact_mod_cast hk.ne_zero
+  have hE : e=w*e0 := by dsimp [e,e0,a,d,g];ring
+  have hH : h=w*h0 := by dsimp [h,h0,a,d,g];ring
+  have hC : c=w*c0 := by dsimp [c,c0,g];ring
+  have hT : t=w*t0 := by dsimp [t,t0,g,C];ring
+  have hV : v=w*v0 := by dsimp [v,v0,g,C,c,c0];ring
+  have hUE : U=w^2*U0 := by dsimp only [U,U0];rw [hE,hH,hC,hT];ring
+  have hQE : Q=w^2*Q0 := by dsimp only [Q,Q0];rw [hE,hC,hV];ring
+  have hU2 : w^2∣U := ⟨U0,hUE⟩
+  have hQ2 : w^2∣Q := ⟨Q0,hQE⟩
+  have zDvd (n : ℤ) : w∣n ↔ (n:ZMod k)=0 :=
+    (ZMod.intCast_zmod_eq_zero_iff_dvd n k).symm
+  have zb : (b:ZMod k)≠0 := fun H=>hb ((zDvd b).mpr H)
+  have zd : (d0:ZMod k)≠0 := fun H=>hd ((zDvd d0).mpr H)
+  have zB : (B:ZMod k)≠0 := fun H=>hB ((zDvd B).mpr H)
+  have zTwo : (2:ZMod k)≠0 := by
+    intro H
+    have H' := (ZMod.natCast_eq_zero_iff 2 k).mp (by simpa using H)
+    have J' := Nat.le_of_dvd (by decide : 0 < 2) H'
+    omega
+  have ze : (e0:ZMod k)=(b:ZMod k)*((d0:ZMod k)-2*(g0:ZMod k)) := by
+    simp [e0,w]
+    ring
+  have zh : (h0:ZMod k)=(b:ZMod k)*(d0:ZMod k) := by simp [h0,w]
+  have zc : (c0:ZMod k)=2*(b:ZMod k)*(g0:ZMod k) := by simp [c0]
+  have zt : (t0:ZMod k)=(g0:ZMod k)*(B:ZMod k)-(b:ZMod k)*(C0:ZMod k) := by simp [t0]
+  have zv : (v0:ZMod k)=(b:ZMod k)*(C0:ZMod k)+(g0:ZMod k)*(B:ZMod k)-(c0:ZMod k) := by simp [v0]
+  have zDiff : (Q0:ZMod k)-(U0:ZMod k) = -2*(g0:ZMod k)*(e0:ZMod k)*(B:ZMod k) := by
+    dsimp only [Q0,U0]
+    push_cast
+    rw [ze,zh,zt,zv,zc]
+    ring
+  have hNotPair : ¬(w∣U0 ∧ w∣Q0) := by
+    rintro ⟨hU,hQ⟩
+    have zU := (zDvd _).mp hU
+    have zQ := (zDvd _).mp hQ
+    by_cases zg0 : (g0:ZMod k)=0
+    · have hNg : w∣g0 := (zDvd _).mpr zg0
+      have hNC := hNon.resolve_left (by simpa using hNg)
+      have zC0 : (C0:ZMod k)≠0 := fun H=>hNC ((zDvd C0).mpr H)
+      have E : (U0:ZMod k) = -((b:ZMod k)^2*(d0:ZMod k)*(C0:ZMod k)) := by
+        dsimp only [U0]
+        push_cast
+        rw [ze,zh,zc,zt,zg0]
+        ring
+      rw [E] at zU
+      exact (neg_ne_zero.mpr (mul_ne_zero (mul_ne_zero (pow_ne_zero _ zb) zd) zC0)) zU
+    · by_cases zE : (e0:ZMod k)=0
+      · have E : (Q0:ZMod k)=(c0:ZMod k)^2 := by dsimp only [Q0];push_cast;rw [zE];ring
+        rw [E,zc] at zQ
+        exact (pow_ne_zero _ (mul_ne_zero (mul_ne_zero zTwo zb) zg0)) zQ
+      · rw [zU,zQ,sub_self] at zDiff
+        exact (mul_ne_zero (mul_ne_zero (mul_ne_zero (neg_ne_zero.mpr zTwo) zg0) zE) zB) zDiff.symm
+  refine ⟨Int.dvd_coe_gcd hU2 hQ2,?_⟩
+  intro H
+  have HU := H.trans (Int.gcd_dvd_left U Q)
+  have HQ := H.trans (Int.gcd_dvd_right U Q)
+  rw [hUE,show w^3=w^2*w by ring,mul_dvd_mul_iff_left (pow_ne_zero _ hw)] at HU
+  rw [hQE,show w^3=w^2*w by ring,mul_dvd_mul_iff_left (pow_ne_zero _ hw)] at HQ
+  exact hNotPair ⟨HU,HQ⟩
+
+/-- After an exact square of a prime is extracted from J, the
+square J² shifts every dividend valuation by exactly four. -/
+private theorem shift_four215 (k : ℕ) (hk : k.Prime) (J K W : ℤ)
+    (hJ2 : (k:ℤ)^2∣J) (hJ3 : ¬(k:ℤ)^3∣J)
+    (hEq : J^2*K=W) (n : ℕ) :
+    ((k:ℤ)^n∣K ↔ (k:ℤ)^(n+4)∣W) := by
+  letI : Fact k.Prime := ⟨hk⟩
+  let w:ℤ:=k
+  have hw : w≠0 := by dsimp [w];exact_mod_cast hk.ne_zero
+  obtain ⟨j,hJ,hJN⟩ := exact_factor_exists211 w J 2 hJ2 hJ3
+  have hJunit : ¬w∣j^2 := by
+    intro H
+    apply hJN
+    have E := (ZMod.intCast_zmod_eq_zero_iff_dvd (j^2) k).mpr H
+    push_cast at E
+    apply (ZMod.intCast_zmod_eq_zero_iff_dvd j k).mp
+    by_contra H'
+    exact (pow_ne_zero _ H') E
+  have E : W=w^4*(j^2*K) := by rw [←hEq,hJ];ring
+  change w^n∣K ↔ w^(n+4)∣W
+  rw [E,pow_add,mul_comm (w^n) (w^4),mul_dvd_mul_iff_left (pow_ne_zero _ hw)]
+  exact (prime_power_cancel211 k hk (j^2) K hJunit n).symm
+
+/-- Five first-order factors give the forced fifth power. If any
+one is divisible by a second power, a sixth power is forced. -/
+private theorem five_factors215 (w a b c d e : ℤ)
+    (ha : w∣a) (hb : w∣b) (hc : w∣c) (hd : w∣d) (he : w∣e) :
+    w^5∣a*b*c*d*e := by
+  obtain ⟨A,hA⟩:=ha
+  obtain ⟨B,hB⟩:=hb
+  obtain ⟨C,hC⟩:=hc
+  obtain ⟨D,hD⟩:=hd
+  obtain ⟨E,hE⟩:=he
+  exact ⟨A*B*C*D*E,by rw [hA,hB,hC,hD,hE];ring⟩
+
+private theorem six_factors215 (w a b c d e : ℤ)
+    (ha : w∣a) (hb : w∣b) (hc : w∣c) (hd : w∣d) (he : w∣e)
+    (hExtra : w^2∣a ∨ w^2∣b ∨ w^2∣c ∨ w^2∣d ∨ w^2∣e) :
+    w^6∣a*b*c*d*e := by
+  rcases hExtra with H|H|H|H|H
+  · have h := mul_dvd_mul (mul_dvd_mul (mul_dvd_mul (mul_dvd_mul H hb) hc) hd) he
+    have E : w^2*w*w*w*w=w^6 := by ring
+    rwa [E] at h
+  · have h := mul_dvd_mul (mul_dvd_mul (mul_dvd_mul (mul_dvd_mul ha H) hc) hd) he
+    have E : w*w^2*w*w*w=w^6 := by ring
+    rwa [E] at h
+  · have h := mul_dvd_mul (mul_dvd_mul (mul_dvd_mul (mul_dvd_mul ha hb) H) hd) he
+    have E : w*w*w^2*w*w=w^6 := by ring
+    rwa [E] at h
+  · have h := mul_dvd_mul (mul_dvd_mul (mul_dvd_mul (mul_dvd_mul ha hb) hc) H) he
+    have E : w*w*w*w^2*w=w^6 := by ring
+    rwa [E] at h
+  · have h := mul_dvd_mul (mul_dvd_mul (mul_dvd_mul (mul_dvd_mul ha hb) hc) hd) H
+    have E : w*w*w*w*w^2=w^6 := by ring
+    rwa [E] at h
+
+/-- Exact valuation test on each complementary determinant quotient.
+The extra factors can come from the determinant under consideration
+(via its gcd content) or from either of the other determinants. -/
+private def QuotientContent215 (w e c J R0 Lx Ly Lz dx lx : ℤ) : Prop :=
+  (∀ K : ℤ,R0=lx*K → J^2*K=e*c*dx*Ly*Lz ∧
+     ∀ n : ℕ, w^n∣K ↔ w^(n+4)∣e*c*dx*Ly*Lz) ∧
+  w*lx∣R0 ∧
+  ((w^2∣e ∨ w^2∣c ∨ w^2∣Lx ∨ w^2∣Ly ∨ w^2∣Lz) → w^2*lx∣R0)
+
+private theorem quotient_content215 (k : ℕ) (hk : k.Prime)
+    (e c J R0 Lx Ly Lz dx lx : ℤ)
+    (hJ2 : (k:ℤ)^2∣J) (hJ3 : ¬(k:ℤ)^3∣J)
+    (he : (k:ℤ)∣e) (hc : (k:ℤ)∣c) (hx : (k:ℤ)∣Lx)
+    (hy : (k:ℤ)∣Ly) (hz : (k:ℤ)∣Lz)
+    (hDx : dx=(Int.gcd Lx J:ℤ)) (hLx : Lx=dx*lx)
+    (hlx : lx≠0) (hDiv : lx∣R0)
+    (hProd : J^2*R0=e*c*Lx*Ly*Lz) :
+    QuotientContent215 k e c J R0 Lx Ly Lz dx lx := by
+  let w:ℤ:=k
+  change (∀ K : ℤ,R0=lx*K → J^2*K=e*c*dx*Ly*Lz ∧
+    ∀ n : ℕ,w^n∣K ↔ w^(n+4)∣e*c*dx*Ly*Lz) ∧
+    w*lx∣R0 ∧
+    ((w^2∣e ∨ w^2∣c ∨ w^2∣Lx ∨ w^2∣Ly ∨ w^2∣Lz) → w^2*lx∣R0)
+  have hQ (K : ℤ) (hK : R0=lx*K) : J^2*K=e*c*dx*Ly*Lz := by
+    rw [hK,hLx] at hProd
+    have E : lx*(J^2*K-e*c*dx*Ly*Lz)=0 := by linear_combination hProd
+    exact sub_eq_zero.mp ((mul_eq_zero.mp E).resolve_left hlx)
+  have hP (K : ℤ) (hK : R0=lx*K) (n : ℕ) :
+      w^n∣K ↔ w^(n+4)∣e*c*dx*Ly*Lz :=
+    shift_four215 k hk J K _ hJ2 hJ3 (hQ K hK) n
+  obtain ⟨K,hK⟩:=hDiv
+  have hWJ : w∣J := (show w∣w^2 by exact ⟨w,by ring⟩).trans hJ2
+  have hWdx : w∣dx := by rw [hDx];exact Int.dvd_coe_gcd hx hWJ
+  have hK1 : w∣K := by
+    have H := (hP K hK 1).mpr (five_factors215 w e c dx Ly Lz he hc hWdx hy hz)
+    simpa only [pow_one] using H
+  refine ⟨fun K' hK'=>⟨hQ K' hK',hP K' hK'⟩,?_,?_⟩
+  · rw [hK,mul_comm w lx]
+    exact mul_dvd_mul (dvd_refl _) hK1
+  · intro hExtra
+    have E : w^2∣e ∨ w^2∣c ∨ w^2∣dx ∨ w^2∣Ly ∨ w^2∣Lz := by
+      rcases hExtra with H|H|H|H|H
+      · exact Or.inl H
+      · exact Or.inr (Or.inl H)
+      · exact Or.inr (Or.inr (Or.inl (by rw [hDx];exact Int.dvd_coe_gcd H hJ2)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl H)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr H)))
+    have hK2 := (hP K hK 2).mpr (six_factors215 w e c dx Ly Lz he hc hWdx hy hz E)
+    rw [hK,mul_comm (w^2) lx]
+    exact mul_dvd_mul (dvd_refl _) hK2
+
+/-- Common stripping follows from divisibility of each scaled
+primitive determinant. The quotient is shared, not three
+independently changed resultant values. -/
+private theorem simultaneous_strip215 (w R l m n : ℤ) (hw : w≠0)
+    (hwL : w*l∣R) (hwM : w*m∣R) (hwN : w*n∣R) :
+    ∃ S : ℤ,R=w*S ∧ l∣S ∧ m∣S ∧ n∣S := by
+  have hW : w∣R := (dvd_mul_right w l).trans hwL
+  obtain ⟨S,hS⟩:=hW
+  rw [hS,mul_dvd_mul_iff_left hw] at hwL hwM hwN
+  exact ⟨S,hS,hwL,hwM,hwN⟩
+
+
+/-- A direct scale test needs no explicit quotient witness: it is
+equivalent to the four-shift divisibility of the corresponding
+complementary expression. -/
+private theorem quotient_scale_iff215 (w e c J R0 Lx Ly Lz dx lx : ℤ)
+    (hlx : lx≠0) (hDiv : lx∣R0)
+    (hQ : QuotientContent215 w e c J R0 Lx Ly Lz dx lx) (n : ℕ) :
+    w^n*lx∣R0 ↔ w^(n+4)∣e*c*dx*Ly*Lz := by
+  obtain ⟨K,hK⟩:=hDiv
+  have H := (hQ.1 K hK).2 n
+  rw [hK,mul_comm (w^n) lx,mul_dvd_mul_iff_left hlx]
+  exact H
+
+/-- Exact, necessary and sufficient test for the common removable
+power, valid for every exponent rather than just the first two. -/
+private theorem joint_exact215 (w e c J R0 Lx Ly Lz dx dy dz lx ly lz : ℤ)
+    (hw : w≠0) (hlx : lx≠0) (hly : ly≠0) (hlz : lz≠0)
+    (hDivX : lx∣R0) (hDivY : ly∣R0) (hDivZ : lz∣R0)
+    (qx : QuotientContent215 w e c J R0 Lx Ly Lz dx lx)
+    (qy : QuotientContent215 w e c J R0 Ly Lx Lz dy ly)
+    (qz : QuotientContent215 w e c J R0 Lz Lx Ly dz lz)
+    (n : ℕ) :
+    (∃ R1 : ℤ,R0=w^n*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔
+      (w^(n+4)∣e*c*dx*Ly*Lz ∧ w^(n+4)∣e*c*dy*Lx*Lz ∧
+        w^(n+4)∣e*c*dz*Lx*Ly) := by
+  have X := quotient_scale_iff215 w e c J R0 Lx Ly Lz dx lx hlx hDivX qx n
+  have Y := quotient_scale_iff215 w e c J R0 Ly Lx Lz dy ly hly hDivY qy n
+  have Z := quotient_scale_iff215 w e c J R0 Lz Lx Ly dz lz hlz hDivZ qz n
+  rw [←X,←Y,←Z]
+  constructor
+  · rintro ⟨R1,hR,hX,hY,hZ⟩
+    rw [hR]
+    exact ⟨mul_dvd_mul (dvd_refl _) hX,mul_dvd_mul (dvd_refl _) hY,
+      mul_dvd_mul (dvd_refl _) hZ⟩
+  · rintro ⟨hX,hY,hZ⟩
+    exact simultaneous_strip215 (w^n) R0 lx ly lz (pow_ne_zero _ hw) hX hY hZ
+
+
+/-- A common exact-content certificate for a selected prime.
+Each normalized determinant retains its own exact quotient test,
+and an identical prime factor (or its square) is removed from
+the reduced resultant even if a primitive divisor still carries
+the same prime. -/
+private def PrefixJoint215 (k : ℕ) (a b d g B C x y z : ℤ) : Prop :=
+  let w:ℤ:=k
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*B-b*C
+  let v:=b*C+g*B-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let J:ℤ:=Int.gcd U Q
+  let L (X : ℤ):=e*X^2-h*X+c
+  (w^2∣J ∧ ¬w^3∣J) ∧
+  ∀ R0 dx dy dz lx ly lz : ℤ,
+    J^2*R0=e*c*L x*L y*L z →
+    dx=(Int.gcd (L x) J:ℤ) → dy=(Int.gcd (L y) J:ℤ) →
+    dz=(Int.gcd (L z) J:ℤ) →
+    L x=dx*lx → L y=dy*ly → L z=dz*lz →
+    lx≠0 → ly≠0 → lz≠0 →
+    lx∣R0 → ly∣R0 → lz∣R0 →
+    (∀ n : ℕ,w^n∣R0 ↔ w^(n+4)∣e*c*L x*L y*L z) ∧
+    QuotientContent215 w e c J R0 (L x) (L y) (L z) dx lx ∧
+    QuotientContent215 w e c J R0 (L y) (L x) (L z) dy ly ∧
+    QuotientContent215 w e c J R0 (L z) (L x) (L y) dz lz ∧
+    (∃ R1 : ℤ,R0=w*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ∧
+    ((w^2∣e ∨ w^2∣c ∨ w^2∣L x ∨ w^2∣L y ∨ w^2∣L z) →
+      ∃ R2 : ℤ,R0=w^2*R2 ∧ lx∣R2 ∧ ly∣R2 ∧ lz∣R2) ∧
+    (∀ n : ℕ, (∃ R1 : ℤ,R0=w^n*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔
+      (w^(n+4)∣e*c*dx*L y*L z ∧ w^(n+4)∣e*c*dy*L x*L z ∧
+        w^(n+4)∣e*c*dz*L x*L y))
+
+private theorem prefix_joint215 (k : ℕ) (a0 b d0 g0 B C0 x y z : ℤ)
+    (hk : k.Prime) (hk2 : 2 < k)
+    (hb : ¬(k:ℤ)∣b) (hd : ¬(k:ℤ)∣d0) (hB : ¬(k:ℤ)∣B)
+    (hNon : ¬(k:ℤ)∣g0 ∨ ¬(k:ℤ)∣C0) :
+    PrefixJoint215 k ((k:ℤ)*a0) b ((k:ℤ)*d0) ((k:ℤ)*g0) B ((k:ℤ)*C0) x y z := by
+  let w:ℤ:=k
+  let a:=w*a0
+  let d:=w*d0
+  let g:=w*g0
+  let C:=w*C0
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*B-b*C
+  let v:=b*C+g*B-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let J:ℤ:=Int.gcd U Q
+  let L (X : ℤ):=e*X^2-h*X+c
+  change (w^2∣J ∧ ¬w^3∣J) ∧
+    ∀ R0 dx dy dz lx ly lz : ℤ,
+      J^2*R0=e*c*L x*L y*L z →
+      dx=(Int.gcd (L x) J:ℤ) → dy=(Int.gcd (L y) J:ℤ) →
+      dz=(Int.gcd (L z) J:ℤ) →
+      L x=dx*lx → L y=dy*ly → L z=dz*lz →
+      lx≠0 → ly≠0 → lz≠0 →
+      lx∣R0 → ly∣R0 → lz∣R0 →
+      (∀ n : ℕ,w^n∣R0 ↔ w^(n+4)∣e*c*L x*L y*L z) ∧
+      QuotientContent215 w e c J R0 (L x) (L y) (L z) dx lx ∧
+      QuotientContent215 w e c J R0 (L y) (L x) (L z) dy ly ∧
+      QuotientContent215 w e c J R0 (L z) (L x) (L y) dz lz ∧
+      (∃ R1 : ℤ,R0=w*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ∧
+      ((w^2∣e ∨ w^2∣c ∨ w^2∣L x ∨ w^2∣L y ∨ w^2∣L z) →
+        ∃ R2 : ℤ,R0=w^2*R2 ∧ lx∣R2 ∧ ly∣R2 ∧ lz∣R2) ∧
+      (∀ n : ℕ, (∃ R1 : ℤ,R0=w^n*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔
+        (w^(n+4)∣e*c*dx*L y*L z ∧ w^(n+4)∣e*c*dy*L x*L z ∧
+          w^(n+4)∣e*c*dz*L x*L y))
+  have hJ : w^2∣J ∧ ¬w^3∣J := selected_gcd_exact215 k a0 b d0 g0 B C0 hk hk2 hb hd hB hNon
+  have hw : w≠0 := by dsimp [w];exact_mod_cast hk.ne_zero
+  have he : w∣e := ⟨b*d0+w*g0*a0-2*b*g0,by dsimp [e,a,d,g];ring⟩
+  have hc : w∣c := ⟨2*b*g0,by dsimp [c,g];ring⟩
+  have hh : w∣h := ⟨b*d0-w*g0*a0,by dsimp [h,a,d,g];ring⟩
+  have hL (X : ℤ) : w∣L X := by
+    dsimp [L]
+    exact dvd_add (dvd_sub (dvd_mul_of_dvd_left he _) (dvd_mul_of_dvd_left hh _)) hc
+  refine ⟨hJ,?_⟩
+  intro R0 dx dy dz lx ly lz hProd hDx hDy hDz hLx hLy hLz hNX hNY hNZ hDivX hDivY hDivZ
+  have hProdY : J^2*R0=e*c*L y*L x*L z := by linear_combination hProd
+  have hProdZ : J^2*R0=e*c*L z*L x*L y := by linear_combination hProd
+  have qx := quotient_content215 k hk e c J R0 (L x) (L y) (L z) dx lx hJ.1 hJ.2
+    he hc (hL x) (hL y) (hL z) hDx hLx hNX hDivX hProd
+  have qy := quotient_content215 k hk e c J R0 (L y) (L x) (L z) dy ly hJ.1 hJ.2
+    he hc (hL y) (hL x) (hL z) hDy hLy hNY hDivY hProdY
+  have qz := quotient_content215 k hk e c J R0 (L z) (L x) (L y) dz lz hJ.1 hJ.2
+    he hc (hL z) (hL x) (hL y) hDz hLz hNZ hDivZ hProdZ
+  refine ⟨fun n=>shift_four215 k hk J R0 _ hJ.1 hJ.2 hProd n,qx,qy,qz,
+    simultaneous_strip215 w R0 lx ly lz hw qx.2.1 qy.2.1 qz.2.1,?_,?_⟩
+  · intro H
+    have HY : w^2∣e ∨ w^2∣c ∨ w^2∣L y ∨ w^2∣L x ∨ w^2∣L z := by
+      rcases H with H|H|H|H|H
+      · exact Or.inl H
+      · exact Or.inr (Or.inl H)
+      · exact Or.inr (Or.inr (Or.inr (Or.inl H)))
+      · exact Or.inr (Or.inr (Or.inl H))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr H)))
+    have HZ : w^2∣e ∨ w^2∣c ∨ w^2∣L z ∨ w^2∣L x ∨ w^2∣L y := by
+      rcases H with H|H|H|H|H
+      · exact Or.inl H
+      · exact Or.inr (Or.inl H)
+      · exact Or.inr (Or.inr (Or.inr (Or.inl H)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr H)))
+      · exact Or.inr (Or.inr (Or.inl H))
+    exact simultaneous_strip215 (w^2) R0 lx ly lz (pow_ne_zero _ hw)
+      (qx.2.2 H) (qy.2.2 HY) (qz.2.2 HZ)
+  · intro n
+    exact joint_exact215 w e c J R0 (L x) (L y) (L z) dx dy dz lx ly lz
+      hw hNX hNY hNZ hDivX hDivY hDivZ qx qy qz n
+
+/-- Prime-specific common stripping results can be combined with
+arbitrary weights, because powers of distinct primes are coprime.
+This is an exact simultaneous quotient, not independent sieving
+of three determinant values. -/
+theorem weighted_strip215 (S : Finset ℕ) (ν : ℕ → ℕ)
+    (hP : ∀ k∈S,k.Prime) (R l m n : ℤ)
+    (hl : l≠0) (hm : m≠0) (hn : n≠0)
+    (hL : l∣R) (hM : m∣R) (hN : n∣R)
+    (hEach : ∀ k∈S,(k:ℤ)^(ν k)*l∣R ∧ (k:ℤ)^(ν k)*m∣R ∧ (k:ℤ)^(ν k)*n∣R) :
+    let W:=∏ k∈S, (k:ℤ)^(ν k)
+    ∃ R1 : ℤ,R=W*R1 ∧ l∣R1 ∧ m∣R1 ∧ n∣R1 := by
+  let W:=∏ k∈S, (k:ℤ)^(ν k)
+  have hW : W≠0 := by
+    dsimp [W]
+    exact Finset.prod_ne_zero_iff.mpr (fun k hk=>pow_ne_zero _ (by exact_mod_cast (hP k hk).ne_zero))
+  have hCop : Set.Pairwise (↑S : Set ℕ) (fun i j => IsCoprime ((i:ℤ)^(ν i)) ((j:ℤ)^(ν j))) := by
+    intro i hi j hj hij
+    have H : IsCoprime (i:ℤ) (j:ℤ) := by
+      apply Int.isCoprime_iff_gcd_eq_one.mpr
+      exact (Nat.coprime_primes (hP i hi) (hP j hj)).mpr hij
+    exact (H.pow_left (m:=ν i)).pow_right (n:=ν j)
+  have one (u : ℤ) (hu : u≠0) (hD : u∣R)
+      (hScale : ∀ k∈S,(k:ℤ)^(ν k)*u∣R) : W*u∣R := by
+    obtain ⟨K,hK⟩:=hD
+    have hEachK : ∀ k∈S,(k:ℤ)^(ν k)∣K := by
+      intro k hk
+      have H := hScale k hk
+      rw [hK,mul_comm ((k:ℤ)^(ν k)) u,mul_dvd_mul_iff_left hu] at H
+      exact H
+    have hWK : W∣K := Finset.prod_dvd_of_coprime hCop hEachK
+    rw [hK,mul_comm W u]
+    exact mul_dvd_mul (dvd_refl _) hWK
+  exact simultaneous_strip215 W R l m n hW
+    (one l hl hL fun k hk=>(hEach k hk).1)
+    (one m hm hM fun k hk=>(hEach k hk).2.1)
+    (one n hn hN fun k hk=>(hEach k hk).2.2)
+
+
+/-- Independent exact prime-power tests also characterize the
+common weighted product; both directions are formalized. -/
+theorem weighted_strip_iff215 (S : Finset ℕ) (ν : ℕ → ℕ)
+    (hP : ∀ k∈S,k.Prime) (R l m n : ℤ)
+    (hl : l≠0) (hm : m≠0) (hn : n≠0)
+    (hL : l∣R) (hM : m∣R) (hN : n∣R) :
+    let W:=∏ k∈S, (k:ℤ)^(ν k)
+    (∃ R1 : ℤ,R=W*R1 ∧ l∣R1 ∧ m∣R1 ∧ n∣R1) ↔
+      ∀ k∈S,(k:ℤ)^(ν k)*l∣R ∧ (k:ℤ)^(ν k)*m∣R ∧ (k:ℤ)^(ν k)*n∣R := by
+  change (∃ R1 : ℤ,R=(∏ k∈S, (k:ℤ)^(ν k))*R1 ∧ l∣R1 ∧ m∣R1 ∧ n∣R1) ↔ _
+  constructor
+  · rintro ⟨R1,hR,hL',hM',hN'⟩ k hk
+    have H := Finset.dvd_prod_of_mem (fun k : ℕ=>(k:ℤ)^(ν k)) hk
+    rw [hR]
+    exact ⟨mul_dvd_mul H hL',mul_dvd_mul H hM',mul_dvd_mul H hN'⟩
+  · exact weighted_strip215 S ν hP R l m n hl hm hn hL hM hN
+
+
+/-- Divisibility of a scaled integer gcd is equivalent to
+divisibility of both scaled inputs. This retains the common scale
+without assuming it to be a unit. -/
+private theorem scaled_gcd_dvd215 (w E a b : ℤ) :
+    w∣E*(Int.gcd a b:ℤ) ↔ w∣E*a ∧ w∣E*b := by
+  constructor
+  · intro H
+    exact ⟨H.trans (mul_dvd_mul_left _ (Int.gcd_dvd_left _ _)),
+      H.trans (mul_dvd_mul_left _ (Int.gcd_dvd_right _ _))⟩
+  · rintro ⟨ha,hb⟩
+    rw [Int.gcd_eq_gcd_ab,mul_add]
+    exact dvd_add (by simpa only [mul_assoc] using dvd_mul_of_dvd_left ha (Int.gcdA a b))
+      (by simpa only [mul_assoc] using dvd_mul_of_dvd_left hb (Int.gcdB a b))
+
+/-- The maximal common-resultant quotient admits a closed form in
+the gcd of the three complementary pair products. This gives
+a necessary and sufficient common removal test for ANY divisor,
+not merely for the selected primes. -/
+theorem exact_common_content215 (E J R0 lx ly lz w : ℤ)
+    (hJ : J≠0) (hw : w≠0) (hlx : lx≠0) (hly : ly≠0) (hlz : lz≠0)
+    (hX : lx∣R0) (hY : ly∣R0) (hZ : lz∣R0)
+    (hProd : J^2*R0=E*lx*ly*lz) :
+    let G:ℤ:=Int.gcd (ly*lz) (Int.gcd (lx*lz) (lx*ly):ℤ)
+    (∃ R1 : ℤ,R0=w*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔ J^2*w∣E*G := by
+  let G:ℤ:=Int.gcd (ly*lz) (Int.gcd (lx*lz) (lx*ly):ℤ)
+  change (∃ R1 : ℤ,R0=w*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔ J^2*w∣E*G
+  obtain ⟨X,hRX⟩:=hX
+  obtain ⟨Y,hRY⟩:=hY
+  obtain ⟨Z,hRZ⟩:=hZ
+  have EX : J^2*X=E*(ly*lz) := by
+    have H : lx*(J^2*X-E*(ly*lz))=0 := by
+      rw [hRX] at hProd
+      linear_combination hProd
+    exact sub_eq_zero.mp ((mul_eq_zero.mp H).resolve_left hlx)
+  have EY : J^2*Y=E*(lx*lz) := by
+    have H : ly*(J^2*Y-E*(lx*lz))=0 := by
+      rw [hRY] at hProd
+      linear_combination hProd
+    exact sub_eq_zero.mp ((mul_eq_zero.mp H).resolve_left hly)
+  have EZ : J^2*Z=E*(lx*ly) := by
+    have H : lz*(J^2*Z-E*(lx*ly))=0 := by
+      rw [hRZ] at hProd
+      linear_combination hProd
+    exact sub_eq_zero.mp ((mul_eq_zero.mp H).resolve_left hlz)
+  have hSX : w*lx∣R0 ↔ J^2*w∣E*(ly*lz) := by
+    rw [hRX,mul_comm w lx,mul_dvd_mul_iff_left hlx,←EX,mul_dvd_mul_iff_left (pow_ne_zero _ hJ)]
+  have hSY : w*ly∣R0 ↔ J^2*w∣E*(lx*lz) := by
+    rw [hRY,mul_comm w ly,mul_dvd_mul_iff_left hly,←EY,mul_dvd_mul_iff_left (pow_ne_zero _ hJ)]
+  have hSZ : w*lz∣R0 ↔ J^2*w∣E*(lx*ly) := by
+    rw [hRZ,mul_comm w lz,mul_dvd_mul_iff_left hlz,←EZ,mul_dvd_mul_iff_left (pow_ne_zero _ hJ)]
+  dsimp only [G]
+  rw [scaled_gcd_dvd215 (J^2*w) E (ly*lz) (Int.gcd (lx*lz) (lx*ly):ℤ),
+    scaled_gcd_dvd215 (J^2*w) E (lx*lz) (lx*ly),←hSX,←hSY,←hSZ]
+  constructor
+  · rintro ⟨R1,hR,hL,hM,hN⟩
+    rw [hR]
+    exact ⟨mul_dvd_mul (dvd_refl _) hL,mul_dvd_mul (dvd_refl _) hM,
+      mul_dvd_mul (dvd_refl _) hN⟩
+  · rintro ⟨hL,hM,hN⟩
+    exact simultaneous_strip215 w R0 lx ly lz hw hL hM hN
+
+/-- The exact greatest common removable factor is the scaled gcd
+of complementary products divided by J². It removes no primitive
+factor, and every other removable nonzero divisor divides it. -/
+theorem maximal_common_content215 (E J R0 lx ly lz : ℤ)
+    (hE : 0<E) (hJ : J≠0) (hlx : 0<lx) (hly : 0<ly) (hlz : 0<lz)
+    (hX : lx∣R0) (hY : ly∣R0) (hZ : lz∣R0)
+    (hProd : J^2*R0=E*lx*ly*lz) :
+    let G:ℤ:=Int.gcd (ly*lz) (Int.gcd (lx*lz) (lx*ly):ℤ)
+    ∃ K : ℤ, 0<K ∧ J^2*K=E*G ∧
+      (∃ R1 : ℤ,R0=K*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ∧
+      ∀ w : ℤ,w≠0 →
+        ((∃ R1 : ℤ,R0=w*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔ w∣K) := by
+  let G:ℤ:=Int.gcd (ly*lz) (Int.gcd (lx*lz) (lx*ly):ℤ)
+  have hG : 0<G := by
+    have H := Int.gcd_pos_of_ne_zero_left (Int.gcd (lx*lz) (lx*ly):ℤ) (mul_pos hly hlz).ne'
+    dsimp [G]
+    exact_mod_cast H
+  have hD : J^2∣E*G := by
+    have HH := (exact_common_content215 E J R0 lx ly lz 1 hJ (by decide)
+      hlx.ne' hly.ne' hlz.ne' hX hY hZ hProd).mp ⟨R0,by ring,hX,hY,hZ⟩
+    simpa [G] using HH
+  obtain ⟨K,hK⟩:=hD
+  have hK0 : 0<K := by
+    by_contra! H
+    have J' := mul_nonpos_of_nonneg_of_nonpos (sq_nonneg J) H
+    have E' := mul_pos hE hG
+    linarith only[J',E',hK]
+  refine ⟨K,hK0,hK.symm,?_,?_⟩
+  · exact (exact_common_content215 E J R0 lx ly lz K hJ hK0.ne'
+      hlx.ne' hly.ne' hlz.ne' hX hY hZ hProd).mpr (by change J^2*K∣E*G;rw [hK])
+  · intro w hw
+    have H := exact_common_content215 E J R0 lx ly lz w hJ hw
+      hlx.ne' hly.ne' hlz.ne' hX hY hZ hProd
+    change (∃ R1 : ℤ,R0=w*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔ J^2*w∣E*G at H
+    rw [hK,mul_dvd_mul_iff_left (pow_ne_zero _ hJ)] at H
+    exact H
+
+
 /-- For every omitted triple, the selected prime support is an exact
 sieve on the resulting divisors. Distinct p,q never divide C, so
 the sieve is unconditional at these two distinguished primes. -/
@@ -2273,6 +2802,7 @@ private def PrefixRules213 (S : Finset ℕ) (r p q B : ℕ) : Prop :=
       ((k:ℤ)∣g → ∃ a0 d0 g0 : ℤ,
         a=(k:ℤ)*a0 ∧ d=(k:ℤ)*d0 ∧ g=(k:ℤ)*g0 ∧ ¬(k:ℤ)∣d0 ∧
         (∀ X∈({x,y,z}:Finset ℕ), PrefixLift213 k a0 b d0 g0 X) ∧
+        PrefixJoint215 k a b d g B (sigmaCarrier154 r) x y z ∧
         ((k:ℤ)^2∣g → ∃ g2 C0 : ℤ,
           g=(k:ℤ)^2*g2 ∧ (sigmaCarrier154 r:ℤ)=(k:ℤ)*C0 ∧ ¬(k:ℤ)∣C0 ∧
           (∀ X∈({x,y,z}:Finset ℕ), HeavyContent213 k a0 b d0 g2 B C0 X) ∧
@@ -2330,6 +2860,7 @@ private theorem prefix_rules213 {r p q m B : ℕ}
     ((k:ℤ)∣g → ∃ a0 d0 g0 : ℤ,
       a=(k:ℤ)*a0 ∧ d=(k:ℤ)*d0 ∧ g=(k:ℤ)*g0 ∧ ¬(k:ℤ)∣d0 ∧
       (∀ X∈({x,y,z}:Finset ℕ), PrefixLift213 k a0 b d0 g0 X) ∧
+      PrefixJoint215 k a b d g B C x y z ∧
       ((k:ℤ)^2∣g → ∃ g2 C0 : ℤ,
         g=(k:ℤ)^2*g2 ∧ C=(k:ℤ)*C0 ∧ ¬(k:ℤ)∣C0 ∧
         (∀ X∈({x,y,z}:Finset ℕ), HeavyContent213 k a0 b d0 g2 B C0 X) ∧
@@ -2509,14 +3040,29 @@ private theorem prefix_rules213 {r p q m B : ℕ}
       apply hND
       rw [hd0,pow_two]
       exact mul_dvd_mul (dvd_refl _) H
-    refine ⟨a0,d0,g0,ha0,hd0,hg0,hND0,?_,?_⟩
+    obtain ⟨C0,hC0⟩:=hKC
+    have hNon : ¬(k:ℤ)∣g0 ∨ ¬(k:ℤ)∣C0 := by
+      by_cases hg0D : (k:ℤ)∣g0
+      · right
+        have hg2 : (k:ℤ)^2∣g := by
+          rw [hg0,pow_two]
+          exact mul_dvd_mul (dvd_refl _) hg0D
+        have hNC2 := heavy_carrier213 k d g C x y z hk hND hg2
+          (hAvoid x (by simp)).1 (hAvoid y (by simp)).1 (hAvoid z (by simp)).1 hSig
+        intro H
+        apply hNC2
+        rw [hC0,pow_two]
+        exact mul_dvd_mul (dvd_refl _) H
+      · exact Or.inl hg0D
+    refine ⟨a0,d0,g0,ha0,hd0,hg0,hND0,?_,?_,?_⟩
     · intro X hX
       exact prefix_lift213 k a0 b d0 g0 X hk hNb (hAvoid X hX).2
+    · rw [ha0,hd0,hg0,hC0]
+      exact prefix_joint215 k a0 b d0 g0 B C0 x y z hk (by omega) hNb hND0 hNB hNon
     · intro hg2
       have hNC2 := heavy_carrier213 k d g C x y z hk hND hg2
         (hAvoid x (by simp)).1 (hAvoid y (by simp)).1 (hAvoid z (by simp)).1 hSig
       obtain ⟨g2,hg2E⟩:=hg2
-      obtain ⟨C0,hC0⟩:=hKC
       have hNC0 : ¬(k:ℤ)∣C0 := by
         intro H
         apply hNC2
@@ -2530,6 +3076,100 @@ private theorem prefix_rules213 {r p q m B : ℕ}
         (hHeavy x (by simp)) (hHeavy y (by simp)) (hHeavy z (by simp))⟩
 
 
+/-- Every actual triple has a maximal common content certificate
+even when no selected prime divides g. The formula determines
+the greatest removable factor of the primitive resultant exactly. -/
+private def MaximalCertificate215 (e h c U Q R x y z : ℤ) : Prop :=
+  let L (X : ℤ):=e*X^2-h*X+c
+  ∃ J R0 dx dy dz lx ly lz K : ℤ,
+    J=(Int.gcd U Q:ℤ) ∧ 0 < J ∧ R=J^2*R0 ∧ 0 < R0 ∧
+    dx=(Int.gcd (L x) J:ℤ) ∧ dy=(Int.gcd (L y) J:ℤ) ∧ dz=(Int.gcd (L z) J:ℤ) ∧
+    L x=dx*lx ∧ L y=dy*ly ∧ L z=dz*lz ∧ 0 < lx ∧ 0 < ly ∧ 0 < lz ∧
+    0 < K ∧ J^2*K=e*c*dx*dy*dz*(Int.gcd (ly*lz) (Int.gcd (lx*lz) (lx*ly):ℤ):ℤ) ∧
+    (∃ R1 : ℤ,R0=K*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ∧
+    ∀ w : ℤ,w ≠ 0 → ((∃ R1 : ℤ,R0=w*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔ w∣K)
+
+private theorem maximal_certificate215 (e h c U Q R x y z : ℤ)
+    (he : 0 < e) (hc : 0 < c)
+    (hx : 0 < e*x^2-h*x+c) (hy : 0 < e*y^2-h*y+c) (hz : 0 < e*z^2-h*z+c)
+    (hProd : R=e*c*(e*x^2-h*x+c)*(e*y^2-h*y+c)*(e*z^2-h*z+c))
+    (hPrim : PrimitiveTriple209 e h c U Q R x y z) :
+    MaximalCertificate215 e h c U Q R x y z := by
+  obtain ⟨J,u,q,R0,dx,dy,dz,lx,ly,lz,hJ,hJpos,_,_,_,_,_,_,hR0,hRJ,
+    hDx,hDy,hDz,hLx,hLy,hLz,hlx,hly,hlz,_,_,_,hDivX,hDivY,hDivZ,_⟩:=hPrim
+  have hDxp : 0 < dx := by
+    rw [hDx]
+    exact_mod_cast (Int.gcd_pos_of_ne_zero_left J hx.ne')
+  have hDyp : 0 < dy := by
+    rw [hDy]
+    exact_mod_cast (Int.gcd_pos_of_ne_zero_left J hy.ne')
+  have hDzp : 0 < dz := by
+    rw [hDz]
+    exact_mod_cast (Int.gcd_pos_of_ne_zero_left J hz.ne')
+  let E:=e*c*dx*dy*dz
+  have hE : 0 < E := mul_pos (mul_pos (mul_pos (mul_pos he hc) hDxp) hDyp) hDzp
+  have hProd' : J^2*R0=E*lx*ly*lz := by
+    rw [hLx,hLy,hLz,hRJ] at hProd
+    dsimp [E]
+    linear_combination hProd
+  obtain ⟨K,hK,hKB,hRemove,hExact⟩ := maximal_common_content215 E J R0 lx ly lz
+    hE hJpos.ne' hlx hly hlz hDivX hDivY hDivZ hProd'
+  exact ⟨J,R0,dx,dy,dz,lx,ly,lz,K,hJ,hJpos,hRJ,hR0,hDx,hDy,hDz,
+    hLx,hLy,hLz,hlx,hly,hlz,hK,hKB,hRemove,hExact⟩
+
+private def MaximalRules215 (S : Finset ℕ) (A β B D γ C : ℕ) : Prop :=
+  ∀ (V : Finset ℕ) (x y z : ℕ), V⊆S → 3 ≤ x → x < y → y < z →
+    S\V={x,y,z} →
+    let a : ℤ := (A*pProd174 V:ℕ)
+    let b : ℤ := (β*pMinus174 V:ℕ)
+    let d : ℤ := (D*pProd174 V:ℕ)
+    let g : ℤ := (γ*pPlus174 V:ℕ)
+    let e:=b*d+g*a-2*b*g
+    let h:=b*d-g*a
+    let c:=2*b*g
+    let t:=g*(B:ℤ)-b*(C:ℤ)
+    let v:=b*(C:ℤ)+g*(B:ℤ)-c
+    let U:=e*t+c*h
+    let Q:=c^2-e*v
+    let R:=e*Q^2-h*Q*U+c*U^2
+    MaximalCertificate215 e h c U Q R x y z
+
+private theorem maximal_rules215 (S : Finset ℕ) (A β B D γ C : ℕ)
+    (hRules : TripleRules205 S A β B D γ C) :
+    MaximalRules215 S A β B D γ C := by
+  intro V x y z hV hx hxy hyz hXYZ
+  let a:ℤ:=(A*pProd174 V:ℕ)
+  let b:ℤ:=(β*pMinus174 V:ℕ)
+  let d:ℤ:=(D*pProd174 V:ℕ)
+  let g:ℤ:=(γ*pPlus174 V:ℕ)
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*(B:ℤ)-b*(C:ℤ)
+  let v:=b*(C:ℤ)+g*(B:ℤ)-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let R:=e*Q^2-h*Q*U+c*U^2
+  let L (X : ℤ):=e*X^2-h*X+c
+  change MaximalCertificate215 e h c U Q R x y z
+  have hCert := hRules V x y z hV hx hxy hyz hXYZ
+  change 0 < e ∧ 0 < U ∧ U < Q ∧ 0 < R ∧ 0 < L x ∧ L x∣R ∧
+    L x∣U*x-Q ∧ L y∣R ∧ L z∣R ∧ L x < L y ∧ L y < L z ∧
+    R=e*c*L x*L y*L z ∧ e*c*(L x)^3 < R ∧ R < e*c*(L z)^3 ∧
+    PrimitiveTriple209 e h c U Q R x y z ∧ _ at hCert
+  obtain ⟨he,_,_,hR,hLx,_,_,_,_,hXY,hYZ,hProd,_,_,hPrim,_⟩:=hCert
+  have hLy := hLx.trans hXY
+  have hLz := hLy.trans hYZ
+  have hc : 0 < c := by
+    by_contra! H
+    have H1 := mul_nonpos_of_nonneg_of_nonpos he.le H
+    have H2 := mul_nonpos_of_nonpos_of_nonneg H1 hLx.le
+    have H3 := mul_nonpos_of_nonpos_of_nonneg H2 hLy.le
+    have H4 := mul_nonpos_of_nonpos_of_nonneg H3 hLz.le
+    linarith only[H4,hProd,hR]
+  exact maximal_certificate215 e h c U Q R x y z he hc hLx hLy hLz hProd hPrim
+
+
 /-- All two-prime tails satisfy the exact reconstruction certificate. -/
 theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     (hp:p.Prime)(hq:q.Prime)(hrp:r < p)(hpq:p < q)(hR:4096≤r)
@@ -2541,7 +3181,9 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
       TripleRules205 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
-      BaseRules211 m.primeFactors r p q B ∧ PrefixRules213 m.primeFactors r p q B := by
+      BaseRules211 m.primeFactors r p q B ∧ PrefixRules213 m.primeFactors r p q B ∧
+      MaximalRules215 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) := by
   obtain ⟨B,hB,hBr,hBM,_,hP,hS⟩:=broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab hPhi hSig
   have hm0:m≠0:=by omega
   have hβr:r≤beta154 r p q:=by
@@ -2568,11 +3210,12 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
   have hSigmaEq:gamma154 r p q*pPlus174 m.primeFactors=(r^2+r+1)*(p*q)^2*pProd174 m.primeFactors+sigmaCarrier154 r:=by
     have hMS' : pPlus174 m.primeFactors=σ 1 m:=hMS.symm
     rw[hProd,hMS'];exact hS
+  have hTriple := triple_rules205 _ _ _ _ _ _ _ hTwo (Nat.mul_pos (by omega) (Nat.mul_pos hp.pos hq.pos)) hB (hBr.trans_le hβr)
+      (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq
   exact ⟨B,hB,hBr,hBM,tail_rules175 _ _ _ _ _ _ _ hTwo hB (hBr.trans_le hβr) (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
-    triple_rules205 _ _ _ _ _ _ _ hTwo (Nat.mul_pos (by omega) (Nat.mul_pos hp.pos hq.pos)) hB (hBr.trans_le hβr)
-      (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
-    base_rules211 hr hs hrs hp hq hpq.ne hR hm0 he hcp hcq hU hab hPhi hB hBr,
-    prefix_rules213 hR hp hq hrp hpq hm0 hcp hcq he hB hBr hBM hP hS⟩
+    hTriple,base_rules211 hr hs hrs hp hq hpq.ne hR hm0 he hcp hcq hU hab hPhi hB hBr,
+    prefix_rules213 hR hp hq hrp hpq hm0 hcp hcq he hB hBr hBM hP hS,
+    maximal_rules215 _ _ _ _ _ _ _ hTriple⟩
 
 end Pair78
 namespace OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
@@ -2608,7 +3251,9 @@ def H2 : Prop :=
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
       Pair78.TripleRules205 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
-      Pair78.BaseRules211 m.primeFactors r p q B ∧ Pair78.PrefixRules213 m.primeFactors r p q B) → False
+      Pair78.BaseRules211 m.primeFactors r p q B ∧ Pair78.PrefixRules213 m.primeFactors r p q B ∧
+      Pair78.MaximalRules215 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r)) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
   intro outside inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc
@@ -2619,9 +3264,9 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
     have hm8:=Pair78.cofactor_size158 hm0 he hCard
     have hm:1 < m:=by omega
     have hab':u+6=r^2*s:=by simpa[hj1,hd1] using hab
-    obtain ⟨B,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
+    obtain ⟨B,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
