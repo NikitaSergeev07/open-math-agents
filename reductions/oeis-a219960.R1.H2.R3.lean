@@ -30,6 +30,12 @@ the elementary reduction is fully formal. The special set {2,3}
 is handled unconditionally by congruences modulo 8 and factoring
 a difference of squares. Every sufficiently late adjacent pair
 of an injective orbit contains a prime greater than three.
+New: exact primitive-height classification over {2,p}, p odd prime,
+by elementary odd-factor quotients and difference of squares. A
+large nonterminal pair supported on {2,p} requires a Mersenne prime p,
+input p times a power of two, output a power of two. Two such sparse
+pairs cannot be consecutive; every two consecutive late adjacent
+pairs in an injective orbit contain a pair with two distinct odd primes.
 -/
 namespace OMA.R_oeis_a219960_R1_H2_R3
 open OMA.S_oeis_a219960
@@ -1239,6 +1245,342 @@ theorem smooth_two_three_bound204 (x : ℕ) (hx : 0 < x) (hg : 0 < g x)
     hx hg (fun p hp hd => by simpa using hS p hp hd)
   exact h
 
+/-- For odd exponents, the quotients by the two neighboring even
+numbers are themselves odd. This is obtained without division or
+an appeal to a general Catalan/Pillai theorem. -/
+private theorem odd_exp_quotients208 (a k : ℕ) :
+    ∃ u v : ℕ, Odd u ∧ Odd v ∧
+      (2*a+1)^(2*k+1) = (2*a)*u+1 ∧
+      (2*a+1)^(2*k+1)+1 = (2*a+2)*v := by
+  induction k with
+  | zero =>
+    exact ⟨1,1,by decide,by decide,by simp,by simp⟩
+  | succ k ih =>
+    obtain ⟨u,v,hu,hv,hU,hV⟩ := ih
+    let P := (2*a+1)^(2*k+1)
+    let u' := u+2*((a+1)*P)
+    let v' := v+2*(a*P)
+    have hP : (2*a+1)^(2*(k+1)+1) = P*(2*a+1)^2 := by
+      rw [show 2*(k+1)+1=(2*k+1)+2 by omega,pow_add]
+    have hu' : Odd u' := by
+      obtain ⟨j,hj⟩:=hu
+      exact ⟨j+(a+1)*P,by dsimp [u'];omega⟩
+    have hv' : Odd v' := by
+      obtain ⟨j,hj⟩:=hv
+      exact ⟨j+a*P,by dsimp [v'];omega⟩
+    have hU' : P*(2*a+1)^2=(2*a)*u'+1 := by
+      change P=(2*a)*u+1 at hU
+      dsimp only [u']
+      linear_combination hU
+    have hV' : P*(2*a+1)^2+1=(2*a+2)*v' := by
+      change P+1=(2*a+2)*v at hV
+      dsimp only [v']
+      linear_combination hV
+    exact ⟨u',v',hu',hv',by rw [hP,hU'],by rw [hP,hV']⟩
+
+private theorem odd_dvd_two_pow208 (v i : ℕ) (hv : Odd v) (hd : v ∣ 2^i) : v=1 := by
+  obtain ⟨j,hj,hE⟩ := (Nat.dvd_prime_pow (by decide : Nat.Prime 2)).mp hd
+  by_cases h : j=0
+  · simp [h] at hE
+    exact hE
+  · have h2 : 2∣v := by
+      rw [hE]
+      simpa using Nat.pow_dvd_pow 2 (show 1 ≤ j by omega)
+    obtain ⟨k,hk⟩ := hv
+    obtain ⟨l,hl⟩ := h2
+    omega
+
+/-- All neighboring powers of 2 and a fixed odd base p>=3 arise from
+p itself, except the universal pair 8,9 when p=3 (and exponents
+zero). In particular no pair with two larger nontrivial exponents
+appears. -/
+private theorem consecutive_two_odd208 (p i j : ℕ) (hp : 3 ≤ p) (ho : Odd p)
+    (h : 2^i+1=p^j ∨ p^j+1=2^i) :
+    max (2^i) (p^j)=2 ∨
+    (2^i+1=p ∧ max (2^i) (p^j)=p) ∨
+    (p+1=2^i ∧ max (2^i) (p^j)=p+1) ∨
+    (p=3 ∧ max (2^i) (p^j)=9) := by
+  by_cases hjz : j=0
+  · simp [hjz] at h ⊢
+    omega
+  by_cases hj : j%2=1
+  · obtain ⟨a,ha⟩:=ho
+    let k:=j/2
+    have hjk : j=2*k+1 := by dsimp [k];omega
+    obtain ⟨u,v,hu,hv,hU,hV⟩:=odd_exp_quotients208 a k
+    rw [←ha,←hjk] at hU hV
+    have hpa : 2*a+1=p:=ha.symm
+    rcases h with E|E
+    · have hF : 2^i=(2*a)*u := by omega
+      have hdu : u∣2^i := by rw [hF];exact dvd_mul_left _ _
+      have hOne := odd_dvd_two_pow208 u i hu hdu
+      rw [hOne,Nat.mul_one] at hF
+      have hEq : 2^i+1=p := by omega
+      exact Or.inr (Or.inl ⟨hEq,by omega⟩)
+    · have hF : 2^i=(2*a+2)*v := by omega
+      have hdv : v∣2^i := by rw [hF];exact dvd_mul_left _ _
+      have hOne := odd_dvd_two_pow208 v i hv hdv
+      rw [hOne,Nat.mul_one] at hF
+      have hEq : p+1=2^i := by omega
+      exact Or.inr (Or.inr (Or.inl ⟨hEq,by omega⟩))
+  · let k:=j/2
+    have hjk : j=2*k := by dsimp [k];omega
+    have hk : 1 ≤ k := by dsimp [k];omega
+    have hS : p^j=(p^k)^2 := by rw [hjk,Nat.mul_comm 2 k,pow_mul]
+    have hL : p ≤ p^k := by
+      simpa using Nat.pow_le_pow_right (by omega : 0 < p) hk
+    have hPk : 3 ≤ p^k := hp.trans hL
+    have hOddK : Odd (p^k) := ho.pow
+    rcases h with E|E
+    · have hfac : (p^k-1)*(p^k+1)=2^i := by
+        zify [show 1 ≤ p^k by omega]
+        nlinarith only[hS,E]
+      have hNear : p^k=3 := by
+        by_contra hNe
+        have hBig : 3 < p^k := by omega
+        obtain ⟨a,ha,haE⟩ := (Nat.dvd_prime_pow (by decide : Nat.Prime 2)).mp
+          (show p^k-1 ∣ 2^i by rw [←hfac];exact dvd_mul_right _ _)
+        obtain ⟨b,hb,hbE⟩ := (Nat.dvd_prime_pow (by decide : Nat.Prime 2)).mp
+          (show p^k+1 ∣ 2^i by rw [←hfac];exact dvd_mul_left _ _)
+        have ha2 : 2 ≤ a := by
+          by_contra! H
+          have hP : 2^a ≤ 2 := by interval_cases a <;> decide
+          omega
+        have hb2 : 2 ≤ b := by
+          by_contra! H
+          have hP : 2^b ≤ 2 := by interval_cases b <;> decide
+          omega
+        have h4a : 4∣p^k-1 := by rw [haE];simpa using Nat.pow_dvd_pow 2 ha2
+        have h4b : 4∣p^k+1 := by rw [hbE];simpa using Nat.pow_dvd_pow 2 hb2
+        omega
+      have hNine : p^j=9 := by rw [hS,hNear];decide
+      exact Or.inr (Or.inr (Or.inr ⟨by omega,by omega⟩))
+    · obtain ⟨a,ha⟩:=hOddK
+      have hMod : (p^k)^2=4*(a*a+a)+1 := by rw [ha];ring
+      have hLarge : 4 ≤ 2^i := by nlinarith only [hS,E,hPk]
+      have hi : 2 ≤ i := by
+        by_contra! H
+        have J : 2^i ≤ 2 := by interval_cases i <;> decide
+        omega
+      have h4 : 4∣2^i := by simpa using Nat.pow_dvd_pow 2 hi
+      obtain ⟨b,hb⟩ := h4
+      omega
+
+/-- Primitive positive triples using at most 2 and a fixed odd prime
+p are exactly restricted to height 2, the neighboring powers
+p and p+1 if one of p-1 or p+1 is a power of 2, or 9 when p=3. -/
+private theorem two_prime_height208 (p A B C : ℕ) (hp : p.Prime) (hp3 : 3 ≤ p)
+    (hA : 0 < A) (hB : 0 < B) (hcop : A.Coprime B) (hABC : A+B=C)
+    (hS : ∀ q : ℕ, q.Prime → (q∣A ∨ q∣B ∨ q∣C) → q=2 ∨ q=p) :
+    (A=1 ∨ B=1) ∧ (C=2 ∨ (∃ i : ℕ, 2^i+1=p ∧ C=p) ∨
+      (∃ i : ℕ, p+1=2^i ∧ C=p+1) ∨ (p=3 ∧ C=9)) := by
+  have hOdd : Odd p := hp.odd_of_ne_two (by omega)
+  have hAC : A.Coprime C := by
+    rw [←hABC,add_comm]
+    exact Nat.coprime_add_self_right.mpr hcop
+  have hBC : B.Coprime C := by
+    rw [←hABC]
+    exact Nat.coprime_add_self_right.mpr hcop.symm
+  have hOne : A=1 ∨ B=1 := by
+    by_contra! H
+    obtain ⟨r,hr,hrd⟩ := Nat.exists_prime_and_dvd H.1
+    obtain ⟨s,hs,hsd⟩ := Nat.exists_prime_and_dvd H.2
+    obtain ⟨t,ht,htd⟩ := Nat.exists_prime_and_dvd (show C≠1 by omega)
+    have hRS : r≠s := by
+      intro h;subst s
+      exact (Nat.not_coprime_of_dvd_of_dvd hr.one_lt hrd hsd) hcop
+    have hRT : r≠t := by
+      intro h;subst t
+      exact (Nat.not_coprime_of_dvd_of_dvd hr.one_lt hrd htd) hAC
+    have hST : s≠t := by
+      intro h;subst t
+      exact (Nat.not_coprime_of_dvd_of_dvd hs.one_lt hsd htd) hBC
+    have R := hS r hr (Or.inl hrd)
+    have S := hS s hs (Or.inr (Or.inl hsd))
+    have T := hS t ht (Or.inr (Or.inr htd))
+    omega
+  have hPair : ∀ X : ℕ, 0 < X → X+1=C → X.Coprime C →
+      (∀ q : ℕ, q.Prime → q∣X → q=2∨q=p) →
+      C=2 ∨ (∃ i : ℕ, 2^i+1=p ∧ C=p) ∨
+        (∃ i : ℕ, p+1=2^i ∧ C=p+1) ∨ (p=3 ∧ C=9) := by
+    intro X hX hXC hco hSX
+    by_cases hX1 : X=1
+    · exact Or.inl (by omega)
+    obtain ⟨r,hr,hrd⟩ := Nat.exists_prime_and_dvd hX1
+    obtain ⟨s,hs,hsd⟩ := Nat.exists_prime_and_dvd (show C≠1 by omega)
+    have R := hSX r hr hrd
+    have S := hS s hs (Or.inr (Or.inr hsd))
+    have hRS : r≠s := by
+      intro h;subst s
+      exact (Nat.not_coprime_of_dvd_of_dvd hr.one_lt hrd hsd) hco
+    have hPowX : X=r^X.primeFactorsList.length := by
+      apply Nat.eq_prime_pow_of_unique_prime_dvd (by omega)
+      intro d hd hdd
+      have D := hSX d hd hdd
+      by_contra hNe
+      have hds : d=s := by omega
+      subst d
+      exact (Nat.not_coprime_of_dvd_of_dvd hs.one_lt hdd hsd) hco
+    have hPowC : C=s^C.primeFactorsList.length := by
+      apply Nat.eq_prime_pow_of_unique_prime_dvd (by omega)
+      intro d hd hdd
+      have D := hS d hd (Or.inr (Or.inr hdd))
+      by_contra hNe
+      have hdr : d=r := by omega
+      subst d
+      exact (Nat.not_coprime_of_dvd_of_dvd hr.one_lt hrd hdd) hco
+    rw [hPowX,hPowC] at hXC
+    have fromMax (i j : ℕ) (hM : max (2^i) (p^j)=C)
+        (hAdj : 2^i+1=p^j ∨ p^j+1=2^i) :
+        C=2 ∨ (∃ i : ℕ, 2^i+1=p ∧ C=p) ∨
+          (∃ i : ℕ, p+1=2^i ∧ C=p+1) ∨ (p=3 ∧ C=9) := by
+      rcases consecutive_two_odd208 p i j hp3 hOdd hAdj with H|H|H|H
+      · exact Or.inl (by omega)
+      · exact Or.inr (Or.inl ⟨i,H.1,by omega⟩)
+      · exact Or.inr (Or.inr (Or.inl ⟨i,H.1,by omega⟩))
+      · exact Or.inr (Or.inr (Or.inr ⟨H.1,by omega⟩))
+    rcases R with rfl|rfl
+    · have E : s=p := by omega
+      subst s
+      exact fromMax X.primeFactorsList.length C.primeFactorsList.length (by omega) (Or.inl hXC)
+    · have E : s=2 := by omega
+      subst s
+      exact fromMax C.primeFactorsList.length X.primeFactorsList.length (by omega) (Or.inr hXC)
+  refine ⟨hOne,?_⟩
+  rcases hOne with h|h
+  · exact hPair B hB (by omega) hBC (fun q hq hd => hS q hq (Or.inr (Or.inl hd)))
+  · exact hPair A hA (by omega) hAC (fun q hq hd => hS q hq (Or.inl hd))
+
+/-- Uniform local bound, and complete restriction for any fixed two
+primes {2,p}: if p is not adjacent to a power of two, only the step
+2 -> 4 is supported on that set. Also x < (2*max(9,p+1))². -/
+theorem two_prime_pair208 (x p : ℕ) (hp : p.Prime) (hp3 : 3 ≤ p)
+    (hx : 0 < x) (hg : 0 < g x)
+    (hS : ∀ q : ℕ, q.Prime → q∣x*g x → q=2∨q=p) :
+    x < (2*max 9 (p+1))^2 ∧
+    (x=2 ∨ (∃ i : ℕ, 2^i+1=p ∨ p+1=2^i)) := by
+  obtain ⟨m,D,A,B,C,hm,hD,hA,hB,hcop,hABC,hX,hM,hG,hcap,hlt,hbound,hprime⟩ :=
+    primitive_step204 x hx hg
+  obtain ⟨hOne,H⟩ := two_prime_height208 p A B C hp hp3 hA hB hcop hABC
+    (fun q hq hQ=>hS q hq (hprime q hq hQ))
+  have hCH : C ≤ max 9 (p+1) := by
+    rcases H with H|⟨i,hi,H⟩|⟨i,hi,H⟩|⟨hp',H⟩ <;> omega
+  refine ⟨hbound.trans_le (Nat.pow_le_pow_left (by omega) 2),?_⟩
+  rcases H with H|⟨i,hi,H⟩|⟨i,hi,H⟩|⟨hp',H⟩
+  · have hA1 : A=1 := by omega
+    have hB1 : B=1 := by omega
+    simp [hA1] at hX
+    rw [H] at hM
+    simp [hB1,H] at hlt
+    have hm3 : m ≤ 3 := by omega
+    have hm2 : 2 ≤ m := by
+      by_contra! h
+      have Hm : m=1 := by omega
+      rw [Hm] at hM
+      norm_num at hM
+      omega
+    interval_cases m <;> norm_num at hM <;> omega
+  · exact Or.inr ⟨i,Or.inl hi⟩
+  · exact Or.inr ⟨i,Or.inr hi⟩
+  · exact Or.inr ⟨1,Or.inl (by norm_num;omega)⟩
+
+/-- On a nonterminal large step supported by {2,p}, p must be a
+Mersenne prime. The input is divisible by p and the output is a power
+of two, so another such step cannot immediately follow it. -/
+theorem sparse_nonterminal208 (x p : ℕ)
+    (hp : p.Prime) (hp3 : 3 < p) (hx : 324 < x) (hg : 0 < g x) (hgg : 0 < g (g x))
+    (hS : ∀ q : ℕ, q.Prime → q∣x*g x → q=2∨q=p) :
+    ∃ i j k : ℕ, p+1=2^i ∧ x=p*2^j ∧ g x=2^k ∧ x < (2*(p+1))^2 := by
+  obtain ⟨m,D,A,B,C,hm,hD,hA,hB,hcop,hABC,hX,hM,hG,hcap,hlt,hbound,hprime⟩ :=
+    primitive_step204 x (by omega) hg
+  obtain ⟨hOne,H⟩:=two_prime_height208 p A B C hp (by omega) hA hB hcop hABC
+    (fun q hq hQ=>hS q hq (hprime q hq hQ))
+  rcases H with H|⟨i,hi,H⟩|⟨i,hi,H⟩|⟨hp',H⟩
+  · rw [H] at hbound
+    norm_num at hbound
+    omega
+  · have hpm2 : p∣m^2 := by rw [hM,H];exact dvd_mul_left _ _
+    have hpm := hp.dvd_of_dvd_pow hpm2
+    obtain ⟨k,hk⟩:=hpm
+    have hk0 : 0 < k := Nat.pos_of_ne_zero (fun E => by rw [hk,E,Nat.mul_zero] at hm;omega)
+    have hKB : k*B < 2 := by
+      rw [H,hk] at hlt
+      rw [Nat.mul_assoc] at hlt
+      exact Nat.lt_of_mul_lt_mul_left (by simpa only [Nat.mul_comm 2 p] using hlt)
+    have hK : k=1 := by nlinarith only[hKB,hk0,hB,Nat.mul_le_mul_left k (show 1 ≤ B by omega)]
+    have hB1 : B=1 := by simp [hK] at hKB;omega
+    have hmP : m=p := by simpa [hK] using hk
+    have hDP : D=p := by
+      rw [H,hmP] at hM
+      have E : p*p=D*p := by simpa [pow_two] using hM
+      exact Nat.eq_of_mul_eq_mul_right hp.pos E.symm
+    rw [hmP,hDP,hB1,Nat.mul_one,←pow_two] at hG
+    rw [hG,g_sq] at hgg
+    omega
+  · have hi3 : 3 ≤ i := by
+      by_contra! hi3
+      have h : 2^i ≤ 4 := by interval_cases i <;> decide
+      omega
+    have hC8 : 8∣C := by
+      rw [H,hi]
+      simpa using Nat.pow_dvd_pow 2 hi3
+    have h8 : 8∣m^2 := hC8.trans (by rw [hM];exact dvd_mul_left _ _)
+    have hmBig : 3 ≤ m := by
+      by_contra! Hm
+      have J : m^2 ≤ 4 := Nat.pow_le_pow_left (by omega : m ≤ 2) 2
+      have K : C ≤ D*C := by simpa using Nat.mul_le_mul_right C (show 1 ≤ D by omega)
+      omega
+    have hB1 : B=1 := by
+      rcases hOne with hA1|hB1
+      · have hbP : B=p := by omega
+        have K := Nat.mul_le_mul_right p hmBig
+        rw [H,hbP] at hlt
+        omega
+      · exact hB1
+    have hAP : A=p := by omega
+    have h2 : 2∣m := (by decide : Nat.Prime 2).dvd_of_dvd_pow ((show 2∣8 by decide).trans h8)
+    have hnpm : ¬p∣m := by
+      intro hpm
+      have hcop : Nat.Coprime 2 p := (by decide : Nat.Prime 2).coprime_iff_not_dvd.mpr
+        (fun hd => by
+          have E := hp.eq_two_or_odd'
+          rcases E with E|E
+          · omega
+          · obtain ⟨a,ha⟩:=E
+            obtain ⟨b,hb⟩:=hd
+            omega)
+      have hd : 2*p∣m := hcop.mul_dvd_of_dvd_of_dvd h2 hpm
+      obtain ⟨k,hk⟩:=hd
+      rw [H,hB1,Nat.mul_one,hk] at hlt
+      have hk0 : 0 < k := Nat.pos_of_ne_zero (fun E => by rw [hk,E,Nat.mul_zero] at hm;omega)
+      have hk1 : k=1 := by
+        by_contra! hk1
+        have J := Nat.mul_le_mul_left (2*p) (show 2 ≤ k by omega)
+        omega
+      have hEq : m=2*p := by simpa [hk1] using hk
+      obtain ⟨a,ha⟩ := hp.odd_of_ne_two (by omega)
+      have hmod : m^2=8*(2*a*a+2*a)+4 := by rw [hEq,ha];ring
+      obtain ⟨b,hb⟩:=h8
+      omega
+    have hpM : ∀ q : ℕ, q.Prime → q∣m → q=2 := by
+      intro q hq hqm
+      have hqG : q∣g x := by rw [hG];exact dvd_mul_of_dvd_left hqm _
+      rcases hS q hq (dvd_mul_of_dvd_right hqG _) with Eq|Eq
+      · exact Eq
+      · subst q;exact (hnpm hqm).elim
+    have hmPow : m=2^m.primeFactorsList.length :=
+      Nat.eq_prime_pow_of_unique_prime_dvd (by omega) (fun hq hd=>hpM _ hq hd)
+    have hDD : D∣m^2 := by rw [hM];exact dvd_mul_right _ _
+    rw [hmPow,←pow_mul] at hDD
+    obtain ⟨j,hj,hDj⟩ := (Nat.dvd_prime_pow (by decide : Nat.Prime 2)).mp hDD
+    refine ⟨i,j,m.primeFactorsList.length+j,hi,?_,?_,by rwa [H] at hbound⟩
+    · rw [hX,hAP,hDj,Nat.mul_comm]
+    · calc
+        g x=m*D := by rw [hG,hB1,Nat.mul_one]
+        _=2^m.primeFactorsList.length*2^j := congrArg₂ (·*·) hmPow hDj
+        _=2^(m.primeFactorsList.length+j) := by rw [pow_add]
+  · omega
+
 /-- An injective orbit leaves every finite initial interval for good.
 This is stronger than merely having arbitrarily large individual terms. -/
 theorem injective_eventually_above204 {n : ℕ}
@@ -1288,7 +1630,83 @@ theorem escape_two_three204 {n : ℕ} (hinj : Function.Injective (fun t : ℕ =>
   have E : p≠2 ∧ p≠3 := by simpa using hout
   exact ⟨p,hp,by have := hp.two_le;omega,hpd⟩
 
+/-- A dense adjacent pair involves at least two distinct odd primes. -/
+private def DensePair208 (x : ℕ) : Prop :=
+  ∃ p q : ℕ, p.Prime ∧ q.Prime ∧ 2 < p ∧ 2 < q ∧ p≠q ∧ p∣x*g x ∧ q∣x*g x
+
+/-- The only possible large sparse nonterminal pair has a Mersenne
+prime in its input, and a pure power of two as its output. -/
+private def SparsePair208 (x : ℕ) : Prop :=
+  ∃ p i j k : ℕ, p.Prime ∧ 3 < p ∧ p+1=2^i ∧ x=p*2^j ∧ g x=2^k ∧ x < (2*(p+1))^2
+
+private theorem large_pair208 (x : ℕ) (hx : 324 < x) (hg : 0 < g x) (hgg : 0 < g (g x)) :
+    DensePair208 x ∨ SparsePair208 x := by
+  by_cases hDense : DensePair208 x
+  · exact Or.inl hDense
+  · have hP : ∃ p : ℕ, p.Prime ∧ 3 < p ∧ p∣x*g x := by
+      by_contra! H
+      have hS : ∀ q : ℕ, q.Prime → q∣x*g x → q=2∨q=3 := by
+        intro q hq hqd
+        have hq2 := hq.two_le
+        by_contra! h
+        exact H q hq (by omega) hqd
+      have J := smooth_two_three_bound204 x (by omega) hg hS
+      omega
+    obtain ⟨p,hp,hp3,hpd⟩ := hP
+    have hS : ∀ q : ℕ, q.Prime → q∣x*g x → q=2∨q=p := by
+      intro q hq hqd
+      by_contra! h
+      have hq2 := hq.two_le
+      exact hDense ⟨p,q,hp,hq,by omega,by omega,by omega,hpd,hqd⟩
+    obtain ⟨i,j,k,hi,hx',hg',hbound⟩ := sparse_nonterminal208 x p hp hp3 hx hg hgg hS
+    exact Or.inr ⟨p,i,j,k,hp,hp3,hi,hx',hg',hbound⟩
+
+private theorem sparse_not_follow208 {x : ℕ} (h : SparsePair208 x) :
+    ¬SparsePair208 (g x) := by
+  intro H
+  obtain ⟨p,i,j,k,hp,hp3,hi,hX,hG,hbound⟩ := h
+  obtain ⟨q,a,b,c,hq,hq3,ha,hX',hG',hbound'⟩ := H
+  have hd : q∣2^k := by rw [←hG,hX'];exact dvd_mul_right _ _
+  have h2 := hq.dvd_of_dvd_pow hd
+  have J := Nat.le_of_dvd (by decide : 0 < 2) h2
+  omega
+
+/-- In a hypothetical unbounded trajectory, eventually every
+adjacent pair is dense or has the exact Mersenne form. Two sparse
+pairs can never be consecutive. Consequently at least one of any
+two consecutive adjacent pairs contains two distinct odd primes. -/
+private def ArithmeticEscape208 (n : ℕ) : Prop :=
+  ∃ T : ℕ, ∀ t ≥ T,
+    (DensePair208 (g^[t] n) ∨ SparsePair208 (g^[t] n)) ∧
+    (DensePair208 (g^[t] n) ∨ DensePair208 (g^[t+1] n))
+
+theorem arithmetic_escape208 {n : ℕ}
+    (hinj : Function.Injective (fun t:ℕ=>g^[t] n)) : ArithmeticEscape208 n := by
+  obtain ⟨T,hT⟩:=injective_eventually_above204 hinj 324
+  refine ⟨T,fun t ht=>?_⟩
+  let x := g^[t] n
+  have h0 : 324 < x := hT t ht
+  have h1 := hT (t+1) (by omega)
+  rw [Function.iterate_succ_apply'] at h1
+  change 324 < g x at h1
+  have h2 := hT (t+2) (by omega)
+  rw [show t+2=(t+1)+1 by omega,Function.iterate_succ_apply',Function.iterate_succ_apply'] at h2
+  change 324 < g (g x) at h2
+  have h3 := hT (t+3) (by omega)
+  rw [show t+3=((t+1)+1)+1 by omega,Function.iterate_succ_apply',Function.iterate_succ_apply',
+    Function.iterate_succ_apply'] at h3
+  change 324 < g (g (g x)) at h3
+  have H := large_pair208 x h0 (by omega) (by omega)
+  refine ⟨H,?_⟩
+  rcases H with hd|hs
+  · exact Or.inl hd
+  · have H' := large_pair208 (g x) h1 (by omega) (by omega)
+    rw [Function.iterate_succ_apply']
+    exact Or.inr (H'.resolve_right (sparse_not_follow208 hs))
+
+
 private def SmoothEscape204 (n : ℕ) : Prop :=
+  ArithmeticEscape208 n ∧
   (∃ T : ℕ, ∀ t ≥ T, ∃ p : ℕ, p.Prime ∧ 3 < p ∧ p∣(g^[t] n)*(g^[t+1] n)) ∧
   (∀ S : Finset ℕ, ∀ H : ℕ,
     (∀ A B C : ℕ, 0 < A → 0 < B → A.Coprime B → A+B=C →
@@ -1297,7 +1715,7 @@ private def SmoothEscape204 (n : ℕ) : Prop :=
 
 theorem smooth_escape_family204 {n : ℕ}
     (hinj : Function.Injective (fun t : ℕ => g^[t] n)) : SmoothEscape204 n :=
-  ⟨escape_two_three204 hinj,escape_smooth204 hinj⟩
+  ⟨arithmetic_escape208 hinj,escape_two_three204 hinj,escape_smooth204 hinj⟩
 
 /-- The normalized height along any injective trajectory tends to
 infinity; the local normalized triple itself is not asserted to
