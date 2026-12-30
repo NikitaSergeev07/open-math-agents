@@ -2,7 +2,7 @@ import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
 Exact elimination of any two missing squarefree cofactor primes in the large ordered two-square sector of A056777. Credit: @para1lel PR #355576, @eruannaarte PR #400643 for the
 overlapping two-square shape and residue bounds. Prior local carrier and
-dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. No finite global cutoff or full proof is claimed.
+dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). No finite global cutoff or full proof is claimed.
 Source: https://oeis.org/A056777
 -/
 open scoped BigOperators ArithmeticFunction.sigma
@@ -451,6 +451,314 @@ theorem tail_rules175 (S:Finset ℕ)(A β B D γ C:ℕ)
       2*(β*pMinus174 U)*(γ*pPlus174 U)+(γ*pPlus174 U)*B-(β*pMinus174 U)*C := by omega
   exact ⟨hLpos,hPN',hSN,hDisc,fun v w hvw hp hs=>pair_unique175 _ _ _ x y v w hLpos hxy hvw hPN' hp hSN hs⟩
 
+/-- For any triple satisfying the two exact symmetric moment identities,
+the positive determinant strictly increases across its three actual
+factors. In particular these yield distinct positive resultant divisors. -/
+theorem triple_det_strict205 (e h c w v x y z : ℤ)
+    (hc : 0 < c) (hw : w < c) (hv : -c < v) (hx : 3 ≤ x)
+    (hxy : x < y) (hyz : y < z)
+    (hSum : c*(x+y+z)=e*(x*y*z)+w)
+    (hPair : c*(x*y+x*z+y*z)=h*(x*y*z)+v) :
+    e*x^2-h*x+c < e*y^2-h*y+c ∧
+    e*y^2-h*y+c < e*z^2-h*z+c := by
+  have hP : 0 < x*y*z := mul_pos (mul_pos (by omega) (by omega)) (by omega)
+  have bound (X Y : ℤ) (hX : 3 ≤ X) (hY : 3 ≤ Y)
+      (hE : (e*(X+Y)-h)*(x*y*z)=c*(X^2+X*Y+Y^2)-w*(X+Y)+v) :
+      0 < e*(X+Y)-h := by
+    have H1 : X ≤ X^2 := by nlinarith only[mul_nonneg (show 0≤X by omega) (show 0≤X-1 by omega)]
+    have H2 : Y ≤ Y^2 := by nlinarith only[mul_nonneg (show 0≤Y by omega) (show 0≤Y-1 by omega)]
+    have H3 : 2 ≤ X*Y := by
+      have J := mul_le_mul (show (3:ℤ) ≤ X by omega) (show (3:ℤ) ≤ Y by omega)
+        (by omega) (by omega)
+      norm_num at J
+      omega
+    have H : X+Y+2 ≤ X^2+X*Y+Y^2 := by linarith only[H1,H2,H3]
+    have J := mul_le_mul_of_nonneg_left H hc.le
+    have K := mul_le_mul_of_nonneg_right hw.le (show 0≤X+Y by omega)
+    have hPos : 0 < (e*(X+Y)-h)*(x*y*z) := by
+      nlinarith only [J,K,hv,hc,hE]
+    by_contra! hBad
+    have M := mul_nonpos_of_nonpos_of_nonneg hBad hP.le
+    linarith only[M,hPos]
+  have EXY : (e*(x+y)-h)*(x*y*z)=c*(x^2+x*y+y^2)-w*(x+y)+v := by
+    linear_combination -(x+y)*hSum+hPair
+  have EYZ : (e*(y+z)-h)*(x*y*z)=c*(y^2+y*z+z^2)-w*(y+z)+v := by
+    linear_combination -(y+z)*hSum+hPair
+  have h1 := mul_pos (sub_pos.mpr hxy) (bound x y hx (by omega) EXY)
+  have h2 := mul_pos (sub_pos.mpr hyz) (bound y z (by omega) (by omega) EYZ)
+  exact ⟨by nlinarith only[h1],by nlinarith only[h2]⟩
+
+/-- For an omitted ordered triple, the determinant of the last pair
+is a positive quadratic in its first member. Its value divides a
+strictly positive resultant depending only on the prefix coefficients.
+The two cubic symmetric moments are also determined by the product. -/
+private def TripleCert205 (a b d g B C x y z : ℤ) : Prop :=
+  let e := b*d+g*a-2*b*g
+  let h := b*d-g*a
+  let c := 2*b*g
+  let t := g*B-b*C
+  let v := b*C+g*B-2*b*g
+  let U := e*t+c*h
+  let Q := c^2-e*v
+  let R := e*Q^2-h*Q*U+c*U^2
+  let L := e*x^2-h*x+c
+  let N := c*x^2+t*x+v
+  0 < e ∧ 0 < U ∧ U < Q ∧ 0 < R ∧ 0 < L ∧ L ∣ R ∧ L ∣ U*x-Q ∧
+  (e*y^2-h*y+c) ∣ R ∧ (e*z^2-h*z+c) ∣ R ∧
+  L < e*y^2-h*y+c ∧ e*y^2-h*y+c < e*z^2-h*z+c ∧
+  L*(y*z)=N ∧
+  c*(x+y+z)=e*(x*y*z)+b*C-g*B ∧
+  c*(x*y+x*z+y*z)=h*(x*y*z)+v
+
+/-- Elimination of the last three factors. All certificates are
+integral, including a nonvanishing resultant, with no numerical
+comparison of real roots. The bound x>=3 and strict order make the sigma ratio
+strictly less than 2. -/
+theorem triple_tail205 (a b d g B C x y z : ℤ)
+    (hx : 3 ≤ x) (hxy : x < y) (hyz : y < z)
+    (ha0 : 0 < a) (ha : a < b) (hg0 : 0 < g) (hd : g < d)
+    (hB0 : 0 < B) (hB : B < b) (hC0 : 0 < C) (hC : C < g)
+    (hPhi : a*(x*y*z)=b*((x-1)*(y-1)*(z-1))+B)
+    (hSig : g*((x+1)*(y+1)*(z+1))=d*(x*y*z)+C) :
+    TripleCert205 a b d g B C x y z := by
+  let e := b*d+g*a-2*b*g
+  let h := b*d-g*a
+  let c := 2*b*g
+  let t := g*B-b*C
+  let v := b*C+g*B-2*b*g
+  let U := e*t+c*h
+  let Q := c^2-e*v
+  let R := e*Q^2-h*Q*U+c*U^2
+  let L := e*x^2-h*x+c
+  let N := c*x^2+t*x+v
+  change 0 < e ∧ 0 < U ∧ U < Q ∧ 0 < R ∧ 0 < L ∧ L ∣ R ∧ L ∣ U*x-Q ∧
+    (e*y^2-h*y+c) ∣ R ∧ (e*z^2-h*z+c) ∣ R ∧
+    L < e*y^2-h*y+c ∧ e*y^2-h*y+c < e*z^2-h*z+c ∧
+    L*(y*z)=N ∧ c*(x+y+z)=e*(x*y*z)+b*C-g*B ∧
+    c*(x*y+x*z+y*z)=h*(x*y*z)+v
+  have hb : 0 < b := by omega
+  have hx0 : 0 < x := by omega
+  have hy0 : 0 < y := by omega
+  have hz0 : 0 < z := by omega
+  have hP : 0 < x*y*z := mul_pos (mul_pos hx0 hy0) hz0
+  have hYZ : 0 < y*z := mul_pos hy0 hz0
+  have hc : 0 < c := by dsimp [c];positivity
+  have hBG : 0 < b*g := mul_pos hb hg0
+  have hGB0 : 0 < g*B := mul_pos hg0 hB0
+  have hGA0 : 0 < g*a := mul_pos hg0 ha0
+  have hGB : g*B < b*g := by nlinarith only [mul_lt_mul_of_pos_left hB hg0]
+  have hBC : b*C < b*g := mul_lt_mul_of_pos_left hC hb
+  have hBC0 : 0 < b*C := mul_pos hb hC0
+  have hsum : c*(x+y+z)=e*(x*y*z)+b*C-g*B := by
+    dsimp [c,e]
+    linear_combination -g*hPhi+b*hSig
+  have hpair : c*(x*y+x*z+y*z)=h*(x*y*z)+v := by
+    dsimp [c,h,v]
+    linear_combination g*hPhi+b*hSig
+  have hE : 0 < e := by
+    by_contra! H
+    have J := mul_nonpos_of_nonpos_of_nonneg H hP.le
+    have K : c ≤ c*(x+y+z) := by
+      simpa using mul_le_mul_of_nonneg_left (show 1 ≤ x+y+z by omega) hc.le
+    have M : b*C < c := by dsimp [c];nlinarith only [hBC,hBG]
+    linarith only [hsum,J,K,M,hGB0]
+  have hSxy := mul_le_mul (show 3*(x+1) ≤ 4*x by omega)
+    (show 4*(y+1) ≤ 5*y by omega) (by omega) (by omega)
+  have hSxyz := mul_le_mul hSxy (show 5*(z+1) ≤ 6*z by omega)
+    (by omega) (by positivity)
+  have hscaled:=mul_le_mul_of_nonneg_left hSxyz hg0.le
+  have hd2 : d < 2*g := by
+    by_contra! H
+    have J := mul_le_mul_of_nonneg_right H hP.le
+    have K := mul_pos hg0 hP
+    nlinarith only [hscaled,hSig,J,K,hC0]
+  have hega : e < g*a := by
+    dsimp [e]
+    nlinarith only [mul_lt_mul_of_pos_left hd2 hb]
+  have heh : e < h := by
+    dsimp [e,h]
+    nlinarith only [mul_lt_mul_of_pos_left ha hg0]
+  have hTlo : -(b*g) < t := by dsimp [t];linarith only [hBC,hGB0]
+  have hCT : 0 < c+t := by dsimp [c,t];linarith only [hBC,hGB0,hBG]
+  have hCTV : 0 < c+t+v := by dsimp [c,t,v];linarith only [hGB0]
+  have hU : 0 < U := by
+    have J := mul_lt_mul_of_pos_left hTlo hE
+    have K := mul_lt_mul_of_pos_left heh hc
+    have F := mul_pos hE hBG
+    dsimp [c] at K
+    dsimp [U,c]
+    nlinarith only [J,K,F]
+  have hQU : U < Q := by
+    have E : Q-U=4*(b*g)*(g*a)-2*e*(g*B) := by
+      dsimp [Q,U,c,h,t,v,e]
+      ring
+    have J := mul_lt_mul_of_pos_right hega hGB0
+    have K := mul_lt_mul_of_pos_left hGB hGA0
+    have I := mul_pos hBG hGA0
+    nlinarith only [E,J,K,I]
+  have hQ : 0 < Q := hU.trans hQU
+  have hN : 0 < N := by
+    have E : N=(x-1)*(c*(x+1)+t)+(c+t+v) := by dsimp [N];ring
+    have K := mul_nonneg hc.le (show 0 ≤ x by omega)
+    have J : 0 < c*(x+1)+t := by linarith only [K,hCT]
+    have I := mul_nonneg (show 0 ≤ x-1 by omega) J.le
+    linarith only [E,I,hCTV]
+  have hLN : L*(y*z)=N := by
+    dsimp [L,N,e,h,c,t,v]
+    linear_combination (g*(x+1))*hPhi - (b*(x-1))*hSig
+  have hL : 0 < L := by
+    by_contra! H
+    have J := mul_nonpos_of_nonpos_of_nonneg H hYZ.le
+    linarith only [hLN,hN,J]
+  have hLin : U*x-Q=e*N-c*L := by
+    dsimp [U,Q,L,N]
+    ring
+  have hLin' : U*x-Q=(e*(y*z)-c)*L := by
+    rw [hLin,←hLN]
+    ring
+  have hRes : R=U^2*L-(U*x-Q)*(e*(U*x+Q)-h*U) := by
+    dsimp [R,L]
+    ring
+  have hDiv : L ∣ R := by
+    refine ⟨U^2-(e*(y*z)-c)*(e*(U*x+Q)-h*U),?_⟩
+    rw [hRes,hLin']
+    ring
+  have hID : e*(c*Q^2+t*Q*U+v*U^2)=c*R := by
+    dsimp [R,Q,U]
+    ring
+  have hScaledPos : 0 < c*Q^2+t*Q*U+v*U^2 := by
+    have E : c*Q^2+t*Q*U+v*U^2=(Q-U)*(c*(Q+U)+t*U)+(c+t+v)*U^2 := by ring
+    have K : 0 < c*(Q+U)+t*U := by
+      have I := mul_pos hc hQ
+      have J := mul_pos hCT hU
+      nlinarith only [I,J]
+    have J := mul_pos (sub_pos.mpr hQU) K
+    have I := mul_pos hCTV (pow_pos hU 2)
+    linarith only [E,J,I]
+  have hR : 0 < R := by
+    by_contra! H
+    have J := mul_nonpos_of_nonneg_of_nonpos hc.le H
+    have I := mul_pos hE hScaledPos
+    linarith only [hID,J,I]
+  have hXDiv : L ∣ U*x-Q := by
+    refine ⟨e*(y*z)-c,?_⟩
+    rw [hLin']
+    ring
+  have div_common (X Y Z : ℤ)
+      (hLN' : (e*X^2-h*X+c)*(Y*Z)=c*X^2+t*X+v) :
+      (e*X^2-h*X+c) ∣ R := by
+    let l := e*X^2-h*X+c
+    let n := c*X^2+t*X+v
+    change l ∣ R
+    change l*(Y*Z)=n at hLN'
+    have hlin : U*X-Q=e*n-c*l := by dsimp [U,Q,l,n];ring
+    have hs : U*X-Q=(e*(Y*Z)-c)*l := by rw [hlin,←hLN'];ring
+    have heq : R=U^2*l-(U*X-Q)*(e*(U*X+Q)-h*U) := by dsimp [R,l];ring
+    refine ⟨U^2-(e*(Y*Z)-c)*(e*(U*X+Q)-h*U),?_⟩
+    rw [heq,hs]
+    ring
+  have hYeq : (e*y^2-h*y+c)*(x*z)=c*y^2+t*y+v := by
+    dsimp [e,h,c,t,v]
+    linear_combination (g*(y+1))*hPhi - (b*(y-1))*hSig
+  have hZeq : (e*z^2-h*z+c)*(x*y)=c*z^2+t*z+v := by
+    dsimp [e,h,c,t,v]
+    linear_combination (g*(z+1))*hPhi - (b*(z-1))*hSig
+  have hW : b*C-g*B < c := by dsimp [c];linarith only[hBC,hGB0,hBG]
+  have hVL : -c < v := by dsimp [v,c];linarith only[hBC0,hGB0]
+  have hSum' : c*(x+y+z)=e*(x*y*z)+(b*C-g*B) := by linarith only[hsum]
+  obtain ⟨hOrder1,hOrder2⟩ := triple_det_strict205 e h c (b*C-g*B) v x y z hc hW hVL hx hxy hyz hSum' hpair
+  exact ⟨hE,hU,hQU,hR,hL,hDiv,hXDiv,div_common y x z hYeq,div_common z x y hZeq,
+    hOrder1,hOrder2,hLN,hsum,hpair⟩
+
+/-- For a fixed value of the determinant, at most two possible first
+members of the triple survive (their sum is forced by the coefficients). -/
+theorem triple_determinant_collision205 (a b d g x w : ℤ)
+    (hEq : (b*d+g*a-2*b*g)*x^2-(b*d-g*a)*x+2*b*g =
+      (b*d+g*a-2*b*g)*w^2-(b*d-g*a)*w+2*b*g) :
+    x=w ∨ (b*d+g*a-2*b*g)*(x+w)=b*d-g*a := by
+  have H : (x-w)*((b*d+g*a-2*b*g)*(x+w)-(b*d-g*a))=0 := by
+    linear_combination hEq
+  rcases mul_eq_zero.mp H with H|H <;> omega
+
+/-- Every deletion of three ordered factors >=3 yields the same
+positive resultant construction from its own remaining prefix. -/
+private def TripleRules205 (S : Finset ℕ) (A β B D γ C : ℕ) : Prop :=
+  ∀ (V : Finset ℕ) (x y z : ℕ), V⊆S → 3 ≤ x → x<y → y<z →
+    S\V={x,y,z} →
+    TripleCert205 (A*pProd174 V) (β*pMinus174 V) (D*pProd174 V)
+      (γ*pPlus174 V) B C x y z
+
+theorem triple_rules205 (S : Finset ℕ) (A β B D γ C : ℕ)
+    (h : ∀ t∈S,2 ≤ t) (hA : 0 < A) (hB0 : 0 < B) (hBβ : B < β)
+    (hC0 : 0 < C) (hC : C < γ)
+    (hPhi : A*pProd174 S=β*pMinus174 S+B)
+    (hSig : γ*pPlus174 S=D*pProd174 S+C) :
+    TripleRules205 S A β B D γ C := by
+  intro V x y z hV hx hxy hyz hTriple
+  let W := S\V
+  have hUnion : V∪W=S := Finset.union_sdiff_of_subset hV
+  have hDis : Disjoint V W := Finset.disjoint_sdiff
+  have hxW : x∈W := by change x∈S\V;rw [hTriple];simp
+  have hW : W.Nonempty := ⟨x,hxW⟩
+  have hV2 : ∀ t∈V,2 ≤ t := fun t ht=>h t (hV ht)
+  have hW2 : ∀ t∈W,2 ≤ t := fun t ht=>h t ((Finset.mem_sdiff.mp ht).1)
+  obtain ⟨hP,hF,hG,_,_⟩ := prod_pos174 V hV2
+  have hProd : pProd174 S=pProd174 V*pProd174 W := by
+    calc
+      _=pProd174 (V∪W):=congrArg pProd174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hMinus : pMinus174 S=pMinus174 V*pMinus174 W := by
+    calc
+      _=pMinus174 (V∪W):=congrArg pMinus174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hPlus : pPlus174 S=pPlus174 V*pPlus174 W := by
+    calc
+      _=pPlus174 (V∪W):=congrArg pPlus174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hPhi' : A*pProd174 V*pProd174 W=β*pMinus174 V*pMinus174 W+B := by
+    rw [hProd,hMinus] at hPhi
+    nlinarith only [hPhi]
+  have hSig' : γ*pPlus174 V*pPlus174 W=D*pProd174 V*pProd174 W+C := by
+    rw [hProd,hPlus] at hSig
+    nlinarith only [hSig]
+  have ha := prefix_phi174 W A β B _ _ hW2 hW hF hBβ hPhi'
+  have hd := prefix_sigma174 W D γ C _ _ hW2 hW hG hC hSig'
+  have hB' : B < β*pMinus174 V := hBβ.trans_le (by simpa using Nat.mul_le_mul_left β hF)
+  have hC' : C < γ*pPlus174 V := hC.trans_le (by simpa using Nat.mul_le_mul_left γ hG)
+  have hxny : x≠y := hxy.ne
+  have hxnz : x≠z := (hxy.trans hyz).ne
+  have hynz : y≠z := hyz.ne
+  have hxnot : x∉({y,z}:Finset ℕ) := by simp [hxny,hxnz]
+  have hynot : y∉({z}:Finset ℕ) := by simpa using hynz
+  change W={x,y,z} at hTriple
+  rw [hTriple] at hPhi' hSig'
+  simp only [pProd174,pMinus174,pPlus174,Finset.prod_insert hxnot,
+    Finset.prod_insert hynot,Finset.prod_singleton] at hPhi' hSig'
+  have hXP : 1 ≤ x := by omega
+  have hYP : 1 ≤ y := by omega
+  have hZP : 1 ≤ z := by omega
+  have hPhiN : A*pProd174 V*(x*y*z)=β*pMinus174 V*((x-1)*(y-1)*(z-1))+B := by
+    simpa only [pProd174,pMinus174,mul_assoc] using hPhi'
+  have hSigN : γ*pPlus174 V*((x+1)*(y+1)*(z+1))=D*pProd174 V*(x*y*z)+C := by
+    simpa only [pProd174,pPlus174,mul_assoc] using hSig'
+  zify [hXP,hYP,hZP] at hPhiN hSigN
+  apply triple_tail205
+  · exact_mod_cast hx
+  · exact_mod_cast hxy
+  · exact_mod_cast hyz
+  · exact_mod_cast Nat.mul_pos hA hP
+  · exact_mod_cast ha
+  · exact_mod_cast Nat.mul_pos (by omega : 0 < γ) hG
+  · exact_mod_cast hd
+  · exact_mod_cast hB0
+  · exact_mod_cast hB'
+  · exact_mod_cast hC0
+  · exact_mod_cast hC'
+  · push_cast
+    exact hPhiN
+  · push_cast
+    exact hSigN
+
 /-- All two-prime tails satisfy the exact reconstruction certificate. -/
 theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     (hp:p.Prime)(hq:q.Prime)(hrp:r < p)(hpq:p < q)(hR:4096≤r)
@@ -459,6 +767,8 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     (hab:u+6=r^2*s)(hPhi:(u+6).totient=u.totient+12)(hSig:σ 1 (u+6)=σ 1 u+4):
     ∃ B:ℕ,0 < B ∧ B < r ∧ B*(p*q)=carrier152 r ∧
       TailRules175 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
+      TripleRules205 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) := by
   obtain ⟨B,hB,hBr,hBM,_,hP,hS⟩:=broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab hPhi hSig
   have hm0:m≠0:=by omega
@@ -486,7 +796,9 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
   have hSigmaEq:gamma154 r p q*pPlus174 m.primeFactors=(r^2+r+1)*(p*q)^2*pProd174 m.primeFactors+sigmaCarrier154 r:=by
     have hMS' : pPlus174 m.primeFactors=σ 1 m:=hMS.symm
     rw[hProd,hMS'];exact hS
-  exact ⟨B,hB,hBr,hBM,tail_rules175 _ _ _ _ _ _ _ hTwo hB (hBr.trans_le hβr) (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq⟩
+  exact ⟨B,hB,hBr,hBM,tail_rules175 _ _ _ _ _ _ _ hTwo hB (hBr.trans_le hβr) (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
+    triple_rules205 _ _ _ _ _ _ _ hTwo (Nat.mul_pos (by omega) (Nat.mul_pos hp.pos hq.pos)) hB (hBr.trans_le hβr)
+      (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq⟩
 
 end Pair78
 namespace OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
@@ -519,6 +831,8 @@ def H2 : Prop :=
       (∀ t∈m.primeFactors,m.factorization t=1) ∧
       0 < B ∧ B < r ∧ B*(p*q)=Pair78.carrier152 r ∧
       Pair78.TailRules175 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
+      Pair78.TripleRules205 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r)) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
@@ -530,9 +844,9 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
     have hm8:=Pair78.cofactor_size158 hm0 he hCard
     have hm:1 < m:=by omega
     have hab':u+6=r^2*s:=by simpa[hj1,hd1] using hab
-    obtain ⟨B,hB,hBr,hBM,hRules⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
+    obtain ⟨B,hB,hBr,hBM,hRules,hTriple⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hTriple⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
