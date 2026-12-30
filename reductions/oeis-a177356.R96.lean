@@ -2,7 +2,7 @@ import OMAStatements.S_oeis_a177356
 /-
 A177356: finite long-lag certificates and repunit-aligned boundary returns.
 For every integer base b > 1, any nonzero orbit with lag-p quotient overlap
-of m+p positions (m >= p) satisfies b^m <= 2*(N+m+2*p), N the
+of m+p positions (with no m >= p requirement) satisfies b^m <= 2*(N+m+2*p), N the
 starting modulus at that block. An elementary finite integer proof uses
 exponentially expanding second differences, a cyclic first difference
 and pigeonhole. Nonprimitive periods shorten without dropping any of
@@ -11,6 +11,11 @@ recursions (JIS 2010), for the classical eventual periodicity obstruction,
 and Henry He (aiXiv:2612.06491) for stronger binary overlap bounds.
 The finite all-base argument is independent of the checkpoint approach;
 no priority claim for the classical eventual periodicity or binary result.
+New: arbitrary periods including p>m, and rational affine strips.
+If Q*x_i-S*i lies in any interval of width W throughout the
+observed block, lag-p overlap of m+p digits implies Q*b^m<=2W
+for a positive orbit, for every positive integer scale Q.
+The full conjecture remains open.
 The earlier greedy-inversion reduction is retained and extended. The precise
 late-layer return has an offset independent of the boundary index, and
 no crossing gap index satisfies b | (l+2). In binary the offset is 2.
@@ -3063,23 +3068,26 @@ private theorem no_primitive_cycle (p : ℕ) (b : ℤ) (a q : ℕ → ℤ)
 
 /-- A finite primitive lag cannot persist across a sufficiently long
 triple overlap. This is a general-base integer certificate. -/
-theorem finite_overlap (p m : ℕ) (b M : ℤ) (x q : ℕ → ℤ)
-    (hp : 0 < p) (hm : p ≤ m) (hb : 2 ≤ b) (_hM : 0 < M)
+theorem finite_overlap (p m : ℕ) (b M Q L S W : ℤ) (x q : ℕ → ℤ)
+    (hp : 0 < p) (hb : 2 ≤ b) (_hM : 0 < M) (hQpos : 0 < Q)
     (hx : ∀ i ≤ m+2*p, 0 < x i ∧ x i < M+i)
     (hq : ∀ i < m+2*p, 0 ≤ q i ∧ q i < b)
     (hr : ∀ i < m+2*p, x (i+1)=b*x i-(M+(i:ℤ)+1)*q i)
-    (hover : ∀ i < m, q (i+p)=q i ∧ q (i+2*p)=q i)
+    (hPair : ∀ i < m+p, q (i+p)=q i)
+    (hStrip : ∀ i ≤ m+2*p, L ≤ Q*x i-S*(i:ℤ) ∧ Q*x i-S*(i:ℤ) ≤ L+W)
     (hprim : ∀ i j : ℕ, i < p → j < p → i ≠ j →
       ∃ k, q ((i+k)%p) ≠ q ((j+k)%p))
-    (hpow : 2*(M+(m:ℤ)+2*(p:ℤ)) < b^m) : False := by
+    (hpow : 2*W < Q*b^m) : False := by
   let D := fun i=>x (i+2*p)-2*x (i+p)+x i
   have hD (i : ℕ) (hi : i < m) : D (i+1)=b*D i := by
     have A:=hr i (by omega)
     have B:=hr (i+p) (by omega)
     have C:=hr (i+2*p) (by omega)
-    have Q:=hover i hi
-    rw [Q.1] at B
-    rw [Q.2] at C
+    have HQ:=hPair i (by omega)
+    have HQ2:=hPair (i+p) (by omega)
+    rw [show i+p+p=i+2*p by omega,HQ] at HQ2
+    rw [HQ] at B
+    rw [HQ2] at C
     dsimp [D]
     rw [show i+1+2*p=i+2*p+1 by omega,show i+1+p=i+p+1 by omega,A,B,C]
     push_cast
@@ -3088,20 +3096,22 @@ theorem finite_overlap (p m : ℕ) (b M : ℤ) (x q : ℕ → ℤ)
     induction i with
     | zero => simp
     | succ i ih => rw [hD i (by omega),ih (by omega),pow_succ];ring
-  have hB : -2*(M+(m:ℤ)+2*(p:ℤ)) < D m ∧ D m < 2*(M+(m:ℤ)+2*(p:ℤ)) := by
-    have A:=hx m (by omega)
-    have B:=hx (m+p) (by omega)
-    have C:=hx (m+2*p) (by omega)
-    dsimp[D];push_cast at *
-    omega
+  have hB : -2*W ≤ Q*D m ∧ Q*D m ≤ 2*W := by
+    have A:=hStrip m (by omega)
+    have B:=hStrip (m+p) (by omega)
+    have C:=hStrip (m+2*p) (by omega)
+    dsimp[D]
+    push_cast at B C
+    constructor <;> nlinarith only[A.1,A.2,B.1,B.2,C.1,C.2]
   have hZero : D 0=0 := by
     by_contra hn
-    have E:=hExp m le_rfl
-    have hPos : 0 < b^m := pow_pos (by omega) _
+    have E0:=congrArg (fun v:ℤ=>Q*v) (hExp m le_rfl)
+    have E:Q*D m=(Q*b^m)*D 0:=by simpa only[mul_assoc] using E0
+    have hPos : 0 < Q*b^m := mul_pos hQpos (pow_pos (by omega) _)
     rcases lt_or_gt_of_ne hn with h | h
-    · have hL : b^m*D 0 ≤ b^m*(-1) := mul_le_mul_of_nonneg_left (by omega) (by omega)
+    · have hL : (Q*b^m)*D 0 ≤ (Q*b^m)*(-1) := mul_le_mul_of_nonneg_left (by omega) hPos.le
       linarith only [hL,E,hpow,hB.1]
-    · have hL : b^m*1 ≤ b^m*D 0 := mul_le_mul_of_nonneg_left (by omega) (by omega)
+    · have hL : (Q*b^m)*1 ≤ (Q*b^m)*D 0 := mul_le_mul_of_nonneg_left (by omega) hPos.le
       linarith only [hL,E,hpow,hB.2]
   have hZ (i : ℕ) (hi : i ≤ m) : D i=0 := by rw [hExp i hi,hZero,mul_zero]
   let d := fun i=>x (i+p)-x i
@@ -3116,7 +3126,7 @@ theorem finite_overlap (p m : ℕ) (b M : ℤ) (x q : ℕ → ℤ)
       d (i+1)=b*d i-(p:ℤ)*q i := by
     have A:=hr i (by omega)
     have B:=hr (i+p) (by omega)
-    rw [(hover i (by omega)).1] at B
+    rw [hPair i (by omega)] at B
     dsimp [d]
     rw [show i+1+p=i+p+1 by omega,A,B]
     push_cast
@@ -3172,18 +3182,19 @@ theorem finite_overlap (p m : ℕ) (b M : ℤ) (x q : ℕ → ℤ)
 
 /-- The primitive condition is unnecessary. A nonprimitive observed
 word can be reduced to a shorter lag without losing any observations. -/
-theorem arbitrary_overlap (p m : ℕ) (b M : ℤ) (x q : ℕ → ℤ)
-    (hp : 0 < p) (hm : p ≤ m) (hb : 2 ≤ b) (hM : 0 < M)
+theorem arbitrary_overlap (p m : ℕ) (b M Q L S W : ℤ) (x q : ℕ → ℤ)
+    (hp : 0 < p) (hb : 2 ≤ b) (hM : 0 < M) (hQpos : 0 < Q)
     (hx : ∀ i ≤ m+2*p, 0 < x i ∧ x i < M+i)
     (hq : ∀ i < m+2*p, 0 ≤ q i ∧ q i < b)
     (hr : ∀ i < m+2*p, x (i+1)=b*x i-(M+(i:ℤ)+1)*q i)
-    (hover : ∀ i < m, q (i+p)=q i ∧ q (i+2*p)=q i)
-    (hpow : 2*(M+(m:ℤ)+2*(p:ℤ)) < b^m) : False := by
+    (hPair : ∀ i < m+p, q (i+p)=q i)
+    (hStrip : ∀ i ≤ m+2*p, L ≤ Q*x i-S*(i:ℤ) ∧ Q*x i-S*(i:ℤ) ≤ L+W)
+    (hpow : 2*W < Q*b^m) : False := by
   induction p using Nat.strong_induction_on generalizing m with
   | h p ih =>
     by_cases hprim : ∀ i j : ℕ, i < p → j < p → i ≠ j →
       ∃ k, q ((i+k)%p) ≠ q ((j+k)%p)
-    · exact finite_overlap p m b M x q hp hm hb hM hx hq hr hover hprim hpow
+    · exact finite_overlap p m b M Q L S W x q hp hb hM hQpos hx hq hr hPair hStrip hprim hpow
     · push Not at hprim
       obtain ⟨i,j,hi,hj,hij,h⟩:=hprim
       wlog hlt:i < j generalizing i j
@@ -3204,40 +3215,26 @@ theorem arbitrary_overlap (p m : ℕ) (b M : ℤ) (x q : ℕ → ℤ)
         | h n ind =>
           by_cases H:n < p
           · rw[Nat.mod_eq_of_lt H]
-          · by_cases H2:n < 2*p
-            · have E:=hover (n-p) (by omega)
-              have F:n-p+p=n:=by omega
-              rw[F] at E
-              rw[E.1,ind (n-p) (by omega) (by omega)]
-              have Q: n=(n-p)+p:=by omega
-              conv_rhs => rw[Q,Nat.add_mod_right]
-            · have E:=hover (n-2*p) (by omega)
-              have F:n-2*p+2*p=n:=by omega
-              rw[F] at E
-              rw[E.2,ind (n-2*p) (by omega) (by omega)]
-              have Q:n=(n-2*p)+p+p:=by omega
-              conv_rhs => rw[Q,Nat.add_mod_right,Nat.add_mod_right]
+          · have E:=hPair (n-p) (by omega)
+            have F:n-p+p=n:=by omega
+            rw[F] at E
+            rw[E,ind (n-p) (by omega) (by omega)]
+            have Qeq: n=(n-p)+p:=by omega
+            conv_rhs => rw[Qeq,Nat.add_mod_right]
       have hTot:m'+2*d=m+2*p:=by dsimp[m'];omega
       have hM':m ≤ m':=by dsimp[m'];omega
-      have hpow' : 2*(M+(m':ℤ)+2*(d:ℤ)) < b^m' := by
-        have E:(m':ℤ)+2*(d:ℤ)=(m:ℤ)+2*(p:ℤ):=by exact_mod_cast hTot
+      have hpow' : 2*W < Q*b^m' := by
         have F:b^m ≤ b^m':=pow_le_pow_right₀ (by omega) hM'
-        linarith only [hpow,F,E]
-      apply ih d hdp m' hd (by omega) (by rw[hTot];exact hx)
-        (by rw[hTot];exact hq) (by rw[hTot];exact hr) ?_ hpow'
+        exact hpow.trans_le (mul_le_mul_of_nonneg_left F hQpos.le)
+      apply ih d hdp m' hd (by rw[hTot];exact hx)
+        (by rw[hTot];exact hq) (by rw[hTot];exact hr) ?_
+        (by rw[hTot];exact hStrip) hpow'
       intro n hn
       have A:n < m+2*p:=by omega
       have B:n+d < m+2*p:=by omega
-      have C:n+2*d < m+2*p:=by omega
       have E:=hcyc n
-      have F:=hcyc (n+d)
-      have G:n+d+d=n+2*d:=by omega
-      rw[G] at F
-      constructor
-      · rw[hword (n+d) B,hword n A]
-        exact E.symm
-      · rw[hword (n+2*d) C,hword n A]
-        exact (E.trans F).symm
+      rw[hword (n+d) B,hword n A]
+      exact E.symm
 end Rumor186
 
 namespace Rumor186
@@ -3248,9 +3245,13 @@ private def quotient (b n z : ℕ) (i : ℕ) : ℕ :=
 
 /-- Any sufficiently long lag overlap of quotient digits forces a zero,
 in every integer base, without a primitive-period requirement. -/
-theorem long_lag_zero (b n z a p m : ℕ) (hb : 1 < b) (hn : 0 < n)
-    (ha : 0 < a) (hp : 0 < p) (hm : p ≤ m)
-    (hpow : 2*(n+a+m+2*p) < b^m)
+theorem strip_lag_zero (b n z a p m : ℕ) (Q L S W : ℤ)
+    (hb : 1 < b) (hn : 0 < n) (ha : 0 < a) (hp : 0 < p)
+    (hQpos : 0 < Q)
+    (hStrip : ∀ i ≤ m+2*p,
+      L ≤ Q*(rumorSeq b n z (a+i):ℤ)-S*(i:ℤ) ∧
+      Q*(rumorSeq b n z (a+i):ℤ)-S*(i:ℤ) ≤ L+W)
+    (hpow : 2*W < Q*(b:ℤ)^m)
     (hLag : ∀ i < m+p, quotient b n z (a+i+p)=quotient b n z (a+i)) :
     ∃ k, rumorSeq b n z k=0 := by
   by_contra! h
@@ -3277,8 +3278,8 @@ theorem long_lag_zero (b n z a p m : ℕ) (hb : 1 < b) (hn : 0 < n)
     rw[show a+(i+1)=a+i+1 by omega,rumorSeq]
     rw[show a+i+1+n=n+(a+i)+1 by omega,show n+a+i+1=n+(a+i)+1 by omega]
     exact Nat.mod_add_div _ _
-  apply arbitrary_overlap p m (b:ℤ) (M:ℤ) (fun i=>(x i:ℤ)) (fun i=>(q i:ℤ))
-      hp hm (by omega) (by dsimp[M];omega)
+  apply arbitrary_overlap p m (b:ℤ) (M:ℤ) Q L S W (fun i=>(x i:ℤ)) (fun i=>(q i:ℤ))
+      hp (by omega) (by dsimp[M];omega) hQpos
   · intro i _
     have E:=hX i
     exact ⟨by exact_mod_cast E.1,by exact_mod_cast E.2⟩
@@ -3289,16 +3290,33 @@ theorem long_lag_zero (b n z a p m : ℕ) (hb : 1 < b) (hn : 0 < n)
     have F:(x (i+1):ℤ)+((M:ℤ)+i+1)*(q i:ℤ)=(b:ℤ)*(x i:ℤ):=by exact_mod_cast E
     linarith only[F]
   · intro i hi
-    have A:q (i+p)=q i:=by dsimp[q];rw[show a+(i+p)=a+i+p by omega];exact hLag i (by omega)
-    have B:q (i+p+p)=q (i+p):=by
-      dsimp[q]
-      rw[show a+(i+p+p)=a+(i+p)+p by omega]
-      exact hLag (i+p) (by omega)
+    have A:q (i+p)=q i:=by dsimp[q];rw[show a+(i+p)=a+i+p by omega];exact hLag i hi
+    exact_mod_cast A
+  · intro i hi
+    exact hStrip i hi
+  · exact hpow
+
+/-- Uniform width bound, now for every lag p>0, even p>m. -/
+theorem long_lag_zero (b n z a p m : ℕ) (hb : 1 < b) (hn : 0 < n)
+    (ha : 0 < a) (hp : 0 < p)
+    (hpow : 2*(n+a+m+2*p) < b^m)
+    (hLag : ∀ i < m+p, quotient b n z (a+i+p)=quotient b n z (a+i)) :
+    ∃ k, rumorSeq b n z k=0 := by
+  apply strip_lag_zero b n z a p m 1 0 0 ((n:ℤ)+a+m+2*p)
+    hb hn ha hp (by decide)
+  · intro i hi
+    have hB:rumorSeq b n z (a+i)<n+a+i:=by
+      obtain ⟨j,hj⟩:=Nat.exists_eq_succ_of_ne_zero (show a+i≠0 by omega)
+      rw[hj,rumorSeq]
+      apply (Nat.mod_lt _ (by omega:0 < j+1+n)).trans_le
+      omega
+    simp only[one_mul,zero_mul,sub_zero,zero_add]
     constructor
-    · exact_mod_cast A
-    · rw[show i+2*p=i+p+p by omega,B,A]
-  · have E:2*(M+m+2*p)<b^m:=by dsimp[M];exact hpow
-    exact_mod_cast E
+    · exact_mod_cast Nat.zero_le (rumorSeq b n z (a+i))
+    · have H:rumorSeq b n z (a+i) ≤ n+a+m+2*p:=by omega
+      exact_mod_cast H
+  · simpa only[one_mul] using (show 2*((n:ℤ)+a+m+2*p)<(b:ℤ)^m by exact_mod_cast hpow)
+  · exact hLag
 
 end Rumor186
 
@@ -3378,32 +3396,36 @@ private theorem repunit_option_crossing183 (b L:ℕ)(hb:1 < b)
   rw[E] at J
   exact ⟨T+m,J.symm.trans hm⟩
 
-/-- A finite lag certificate can replace the cofinal checkpoint test. -/
-private def LongLagOption186 (b n z:ℕ):Prop :=
-  ∃ a p m:ℕ,0 < a ∧ 0 < p ∧ p ≤ m ∧ 2*(n+a+m+2*p) < b^m ∧
+/-- A finite scaled rational-strip lag certificate can replace
+the cofinal checkpoint test. Integer scale Q permits rational slopes. -/
+private def StripLagOption203 (b n z:ℕ):Prop :=
+  ∃ (a p m:ℕ) (Q L S W:ℤ), 0 < a ∧ 0 < p ∧ 0 < Q ∧
+    2*W < Q*(b:ℤ)^m ∧
+    (∀ i ≤ m+2*p, L ≤ Q*(rumorSeq b n z (a+i):ℤ)-S*(i:ℤ) ∧
+      Q*(rumorSeq b n z (a+i):ℤ)-S*(i:ℤ) ≤ L+W) ∧
     ∀ i < m+p, Rumor186.quotient b n z (a+i+p)=Rumor186.quotient b n z (a+i)
 
-private theorem lag_option_terminate186 (b n z:ℕ)(hb:1 < b)(hn:0 < n)
-    (h:LongLagOption186 b n z):∃ k,rumorSeq b n z k=0 := by
-  obtain ⟨a,p,m,ha,hp,hm,hpow,hLag⟩:=h
-  exact Rumor186.long_lag_zero b n z a p m hb hn ha hp hm hpow hLag
+private theorem lag_option_terminate203 (b n z:ℕ)(hb:1 < b)(hn:0 < n)
+    (h:StripLagOption203 b n z):∃ k,rumorSeq b n z k=0 := by
+  obtain ⟨a,p,m,Q,L,S,W,ha,hp,hQ,hpow,hStrip,hLag⟩:=h
+  exact Rumor186.strip_lag_zero b n z a p m Q L S W hb hn ha hp hQ hStrip hpow hLag
 
 /-- Prime bases: either cofinal aligned checkpoints or an exact finite overlap. -/
 def H1 : Prop := ∀ b n z:ℕ,b.Prime→0 < n→
-  RepunitOption183 b (n+1) ∨ LongLagOption186 b n z
+  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z
 
 /-- Composite bases: the same two independent sufficient certificates. -/
 def H2 : Prop := ∀ b n z:ℕ,1 < b→¬b.Prime→0 < n→
-  RepunitOption183 b (n+1) ∨ LongLagOption186 b n z
+  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a177356.main := by
   intro h1 h2 b n z hb hn
   by_cases hp:b.Prime
   · rcases h1 b n z hp hn with H | H
     · exact crossing_option_terminate177 b n z hb hn (repunit_option_crossing183 b (n+1) hb H)
-    · exact lag_option_terminate186 b n z hb hn H
+    · exact lag_option_terminate203 b n z hb hn H
   · rcases h2 b n z hb hp hn with H | H
     · exact crossing_option_terminate177 b n z hb hn (repunit_option_crossing183 b (n+1) hb H)
-    · exact lag_option_terminate186 b n z hb hn H
+    · exact lag_option_terminate203 b n z hb hn H
 
 end OMA.R_oeis_a177356_R96
