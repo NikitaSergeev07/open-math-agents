@@ -15,6 +15,9 @@ preimage of every positive x>=2. A least divergent start imposes a
 reverse barrier on every future image: all eligible divisors below
 the starting root, and larger deficits at that root, are forbidden.
 The orbit is injective and strictly above its start after time zero.
+New: arbitrary-depth coalescence minimum, exact two-inverse criterion,
+bounded outer root, and uniform shifted-swap families (including
+squares and triangular offsets).
 Credit @TehCoesy #332829 for the periodic point helper. Two
 remaining hypotheses are open.
 -/
@@ -797,16 +800,183 @@ private theorem next_bound200 (y:ℕ)(h:∃ B:ℕ,∀ k:ℕ,g^[k] y ≤ B):
   obtain ⟨B,hB⟩:=h
   exact ⟨B,fun k=> by rw[←Function.iterate_succ_apply];exact hB (k + 1)⟩
 
+
+/-- The minimum of the entire eventual-coalescence component, not just
+the forward orbit or immediate predecessors. This permits certificates
+with arbitrary reverse depth and arbitrary forward time. -/
+private def ComponentMinimum201 (n : ℕ) : Prop :=
+  ∀ y i j : ℕ, g^[i] y = g^[j] n → n ≤ y
+
+theorem component_preimage201 {n y i j : ℕ}
+    (hmin : ComponentMinimum201 n) (heq : g^[i] y = g^[j] n) : n ≤ y :=
+  hmin y i j heq
+
+/-- Exact depth-two reverse description, retaining all factorizations
+of the intermediate predecessor, not only its least divisor. -/
+theorem two_inverse_iff201 (m d x : ℕ) (hm : 10 < m) (hd : d ≤ m-2)
+    (hx : 0 < x) :
+    (∃ z : ℕ, z < m^2-(m+d) ∧ g^[2] z = x) ↔
+      ∃ a b c e : ℕ, 0 < b ∧ b ≤ 2*a-2 ∧ x = a*b ∧
+        0 < e ∧ e ≤ 2*c-2 ∧ a^2-b = c*e ∧
+        (c < m ∨ (c = m ∧ m+d < e)) := by
+  constructor
+  · rintro ⟨z,hz,hG⟩
+    change g (g z) = x at hG
+    obtain ⟨a,b,hb,hcap,hX,hY⟩ := (inverse_iff200 x (g z) hx).mp hG
+    have hg : 0 < g z := by
+      by_contra! h
+      rw [show g z = 0 by omega,g_zero] at hG
+      omega
+    obtain ⟨c,e,he,hce,hCE,hZ⟩ := (inverse_iff200 (g z) z hg).mp rfl
+    refine ⟨a,b,c,e,hb,hcap,hX,he,hce,?_,?_⟩
+    · exact hY.symm.trans hCE
+    · apply (preimage_below_iff200 m d c e hm hd he hce).mp
+      rwa [←hZ]
+  · rintro ⟨a,b,c,e,hb,hcap,hX,he,hce,hCE,hSmall⟩
+    refine ⟨c^2-e,(preimage_below_iff200 m d c e hm hd he hce).mpr hSmall,?_⟩
+    change g (g (c^2-e)) = x
+    rw [inverse_product200 c e he hce,←hCE,inverse_product200 a b hb hcap,←hX]
+
+/-- Every depth-two escape admits a bounded first divisor. The sharper
+square constraint limits the outer root by the original shell size. -/
+theorem two_inverse_outer_bound201 {m d a b c e : ℕ}
+    (hm : 10 < m) (hb : 0 < b) (hcap : b ≤ 2*a-2)
+    (he : 0 < e) (hce : e ≤ 2*c-2)
+    (hCE : a^2-b = c*e) (hSmall : c < m ∨ (c = m ∧ m+d < e)) :
+    (a-1)^2 < 2*m*(m-1)+1 ∧ a ≤ 2*m := by
+  have hc : c ≤ m := by omega
+  have ha : 0 < a := by omega
+  have hce2 : c*e ≤ 2*m*(m-1) := by
+    have I : e ≤ 2*(m-1) := by omega
+    have J := Nat.mul_le_mul hc I
+    nlinarith
+  have E : a^2 = (a-1)^2+(2*a-1) := by
+    zify [show 1 ≤ a by omega,show 1 ≤ 2*a by omega]
+    ring
+  have H : (a-1)^2 < 2*m*(m-1)+1 := by omega
+  refine ⟨H,?_⟩
+  by_contra! h
+  have Q : (2*m)^2 ≤ (a-1)^2 :=
+    Nat.pow_le_pow_left (by omega) 2
+  have K : 2*m*(m-1)+1 ≤ (2*m)^2 := by
+    zify [show 1 ≤ m by omega]
+    nlinarith
+  omega
+
+/-- Swap the factors of the first image, then factor the larger
+predecessor as a difference of squares with a signed offset.
+The offset r is arbitrary, not just the square case r=0.
+For d≤j and sufficient shell room, a second inverse falls strictly
+below the start. This is a genuine two-inverse certificate even when
+the actual immediate predecessor is already minimal. -/
+theorem shifted_swap201 (m d j r : ℕ) (hm : 10 < m) (hd : d ≤ m-2)
+    (hj : 0 < j) (hDj : d ≤ j) (hroom : 3*j+r+2 ≤ m+d)
+    (hfactor : m+r*(m+d-j)=j^2) :
+    ∃ z : ℕ, z < m^2-(m+d) ∧
+      g^[2] z = g (m^2-(m+d)) := by
+  let a := m+d
+  let c := a-j
+  let e := a+j+r
+  have hja : j ≤ a := by dsimp[a];omega
+  have hcap : m ≤ 2*a-2 := by dsimp[a];omega
+  have hcE : c*e+m = a^2 := by
+    dsimp[c,e]
+    change m+r*(a-j)=j^2 at hfactor
+    zify [hja] at hfactor ⊢
+    nlinarith [hfactor]
+  have hCE : a^2-m = c*e := by omega
+  have he : 0 < e := by dsimp[e,a];omega
+  have hce : e ≤ 2*c-2 := by dsimp[e,c,a];omega
+  have hSmall : c < m ∨ (c = m ∧ m+d < e) := by
+    dsimp[c,e,a]
+    omega
+  refine ⟨c^2-e,(preimage_below_iff200 m d c e hm hd he hce).mpr hSmall,?_⟩
+  change g (g (c^2-e)) = g (m^2-(m+d))
+  rw [inverse_product200 c e he hce,←hCE,
+      inverse_product200 a m (by omega) hcap,
+      inverse_product200 m (m+d) (by omega) (by omega)]
+  exact Nat.mul_comm _ _
+
+/-- All square-root starts m=j² with 0<d≤j (j≥4) have a depth-two
+inverse certificate, uniformly without an upper bound on m. -/
+theorem square_swap201 (j d : ℕ) (hj : 4 ≤ j) (hd : d ≤ j) :
+    ∃ z : ℕ, z < (j^2)^2-(j^2+d) ∧
+      g^[2] z = g ((j^2)^2-(j^2+d)) := by
+  have hsq4 := Nat.mul_le_mul_right j hj
+  have hsq : 3*j+2 ≤ j^2 := by nlinarith
+  simpa using shifted_swap201 (j^2) d j 0 (by nlinarith)
+    (by omega) (by omega) hd (by omega) (by ring)
+
+/-- A second infinite family uses the offset r=1, with
+2m+d=j(j+1), 0<d≤j and j≥8. -/
+theorem triangular_swap201 (m d j : ℕ) (hj : 8 ≤ j) (hd : d ≤ j)
+    (hEq : 2*m+d=j*(j+1)) :
+    ∃ z : ℕ, z < m^2-(m+d) ∧
+      g^[2] z = g (m^2-(m+d)) := by
+  have hj8 := Nat.mul_le_mul_right j hj
+  have hM : 4*j ≤ m := by nlinarith
+  have hm : 10 < m := by omega
+  have hroom : 3*j+3 ≤ m+d := by omega
+  have hD : d ≤ m-2 := by omega
+  apply shifted_swap201 m d j 1 hm hD (by omega) hd (by omega)
+  simp only [one_mul]
+  have hjA : j ≤ m+d := by omega
+  zify [hjA] at hEq ⊢
+  nlinarith [hEq]
+
+/-- A two-parameter infinite family for every nonnegative offset r.
+Take u≥4, v≤u, m=(r+1)u²+r(u-v), d=(r+1)v and j=(r+1)u.
+All these expanding starts have explicit two-inverse escapes. -/
+theorem offset_family201 (r u v : ℕ) (hu : 4 ≤ u) (hv : v ≤ u) :
+    let m := (r+1)*u^2+r*(u-v)
+    let d := (r+1)*v
+    ∃ z : ℕ, z < m^2-(m+d) ∧ g^[2] z = g (m^2-(m+d)) := by
+  dsimp only
+  let m := (r+1)*u^2+r*(u-v)
+  let d := (r+1)*v
+  let j := (r+1)*u
+  change ∃ z : ℕ, z < m^2-(m+d) ∧ g^[2] z = g (m^2-(m+d))
+  have hU : 4*u ≤ u^2 := by
+    simpa [pow_two] using Nat.mul_le_mul_right u hu
+  have hJ : 4*(r+1) ≤ j := by
+    dsimp[j]
+    simpa [Nat.mul_comm] using Nat.mul_le_mul_left (r+1) hu
+  have hM : 4*j ≤ m := by
+    calc
+      4*j = (r+1)*(4*u) := by dsimp[j];ring
+      _ ≤ (r+1)*u^2 := Nat.mul_le_mul_left _ hU
+      _ ≤ m := by dsimp[m];omega
+  have hdj : d ≤ j := Nat.mul_le_mul_left _ hv
+  have hm : 10 < m := by omega
+  have hd : d ≤ m-2 := by omega
+  have hroom : 3*j+r+2 ≤ m+d := by omega
+  have hja : j ≤ m+d := by omega
+  have hMid : (r+1)*m+r*d = j^2+r*j := by
+    dsimp[m,d,j]
+    zify [hv]
+    ring
+  apply shifted_swap201 m d j r hm hd (by omega) hdj hroom
+  zify [hja] at hMid ⊢
+  nlinarith [hMid]
+
+/-- Any two-step certificate for any future image is incompatible
+with minimality of the entire eventual-coalescence component. -/
+theorem two_escape_not_minimal201 {n z t : ℕ} (hZ : z < n)
+    (hG : g^[2] z = g^[t] n) (hmin : ComponentMinimum201 n) : False := by
+  exact (not_le_of_gt hZ) (hmin z 2 t hG)
+
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
 def H1 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2 * d ≤ m →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
+    ComponentMinimum201 (m^2-(m+d)) →
     OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 def H2 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2 * d →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
+    ComponentMinimum201 (m^2-(m+d)) →
     OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 theorem all_bounded191 (h1 : H1) (h2 : H2) :
@@ -878,11 +1048,21 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
             have hBB:=next_bound200 (a^2-b) (ih _ H)
             rw[hG,←hEq] at hBB
             exact bad (lift_bound191 n t hBB)
+          have hMin : ComponentMinimum201 (m^2-(m+d)) := by
+            intro y i j hEq
+            rw [←En] at hEq ⊢
+            by_contra! hY
+            obtain ⟨B,hB⟩ := ih y hY
+            have hTail : ∃ U : ℕ, ∀ k : ℕ, g^[k] (g^[j] n) ≤ U := by
+              refine ⟨B,fun k => ?_⟩
+              rw [←hEq,←Function.iterate_add_apply]
+              exact hB (k+i)
+            exact bad (lift_bound191 n j hTail)
           apply bad
           rw[En]
           by_cases hB:2 * d ≤ m
-          · exact h1 m d hm hd3 hD hB hS hBarrier hAbove hInj
-          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hAbove hInj
+          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj
+          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj
 
 theorem main : H1 → H2 → OMA.R_oeis_a219960_R1.H2 :=
   fun h1 h2 n _ => all_bounded191 h1 h2 n
