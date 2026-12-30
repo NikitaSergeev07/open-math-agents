@@ -20,6 +20,16 @@ bounded outer root, and uniform shifted-swap families (including
 squares and triangular offsets).
 Credit @TehCoesy #332829 for the periodic point helper. Two
 remaining hypotheses are open.
+New: exact primitive additive triple lifts, local height bound, and
+eventual escape of every injective orbit from any prescribed finite
+height. For the arithmetic implication use the classical rational
+S-unit theorem (Evertse, Gyorý, Stewart, Tijdeman, On S-unit equations in two unknowns,
+https://uwaterloo.ca/pure-mathematics/sites/default/files/uploads/documents/bf01393743.pdf).
+The S-unit height input is explicit and not formalized as an axiom;
+the elementary reduction is fully formal. The special set {2,3}
+is handled unconditionally by congruences modulo 8 and factoring
+a difference of squares. Every sufficiently late adjacent pair
+of an injective orbit contains a prime greater than three.
 -/
 namespace OMA.R_oeis_a219960_R1_H2_R3
 open OMA.S_oeis_a219960
@@ -965,19 +975,359 @@ theorem two_escape_not_minimal201 {n z t : ℕ} (hZ : z < n)
     (hG : g^[2] z = g^[t] n) (hmin : ComponentMinimum201 n) : False := by
   exact (not_le_of_gt hZ) (hmin z 2 t hG)
 
+/-- Every positive nonterminal step has a primitive additive triple.
+The normalized height is at least half the ceiling root, and all
+three entries divide either the input or the output or the square
+of an output divisor. In particular every prime of the normalized
+triple divides the product of two consecutive orbit entries. -/
+theorem primitive_step204 (x : ℕ) (hx : 0 < x) (hg : 0 < g x) :
+    ∃ m D A B C : ℕ,
+      0 < m ∧ 0 < D ∧ 0 < A ∧ 0 < B ∧ A.Coprime B ∧ A+B=C ∧
+      x=D*A ∧ m^2=D*C ∧ g x=m*(D*B) ∧ D*B ≤ 2*m-2 ∧
+      m*B < 2*C ∧ x < (2*C)^2 ∧
+      (∀ p : ℕ, p.Prime → (p∣A ∨ p∣B ∨ p∣C) → p ∣ x*g x) := by
+  let m := csqrt x
+  let b := m^2-x
+  have hm : 0 < m := by
+    have H := (csqrt_bounds x).1
+    by_contra! h
+    have E : m = 0 := by omega
+    change x ≤ m^2 at H
+    rw [E] at H
+    simp at H
+    omega
+  have hhi : x ≤ m^2 := (csqrt_bounds x).1
+  have hlo : (m-1)^2 < x := (csqrt_bounds x).2 hx
+  have hG : g x = m*b := rfl
+  have hb : 0 < b := by
+    by_contra! H
+    have E : b=0 := by omega
+    rw [hG,E,Nat.mul_zero] at hg
+    omega
+  have hsum : x+b=m^2 := by dsimp [b];omega
+  have E : m^2=(m-1)^2+(2*m-1) := by
+    zify [show 1 ≤ m by omega,show 1 ≤ 2*m by omega]
+    ring
+  have hcap : b ≤ 2*m-2 := by omega
+  let D := Nat.gcd x b
+  let A := x/D
+  let B := b/D
+  let C := A+B
+  have hD : 0 < D := Nat.gcd_pos_of_pos_left _ hx
+  have hXA : D*A=x := by
+    dsimp [A,D]
+    rw [Nat.mul_comm,Nat.div_mul_cancel (Nat.gcd_dvd_left _ _)]
+  have hBB : D*B=b := by
+    dsimp [B,D]
+    rw [Nat.mul_comm,Nat.div_mul_cancel (Nat.gcd_dvd_right _ _)]
+  have hA : 0 < A := Nat.pos_of_ne_zero (fun E => by
+    rw [E,Nat.mul_zero] at hXA
+    omega)
+  have hB : 0 < B := Nat.pos_of_ne_zero (fun E => by
+    rw [E,Nat.mul_zero] at hBB
+    omega)
+  have hC : 0 < C := by dsimp [C];omega
+  have hcop : Nat.Coprime A B := Nat.coprime_div_gcd_div_gcd hD
+  have hMC : m^2=D*C := by
+    dsimp [C]
+    rw [Nat.mul_add,hXA,hBB,hsum]
+  have hcap' : D*B ≤ 2*m-2 := by rwa [hBB]
+  have hlt : m*B < 2*C := by
+    by_contra! H
+    have J := Nat.mul_le_mul_right m H
+    have K := Nat.mul_le_mul_right C hcap'
+    have L : (D*B)*C=m^2*B := by rw [hMC];ring
+    have M : (2*m-2)*C < 2*m*C :=
+      Nat.mul_lt_mul_of_pos_right (by omega) hC
+    nlinarith only [J,K,L,M]
+  have hmC : m < 2*C := by
+    have H := Nat.mul_le_mul_left m (show 1 ≤ B by omega)
+    rw [Nat.mul_one] at H
+    omega
+  have hX : x < (2*C)^2 := hhi.trans_lt (Nat.pow_lt_pow_left hmC (by decide : 2 ≠ 0))
+  refine ⟨m,D,A,B,C,hm,hD,hA,hB,hcop,rfl,hXA.symm,hMC,?_,hcap',hlt,hX,?_⟩
+  · rw [hG,hBB]
+  · intro p hp hP
+    rcases hP with hP|hP|hP
+    · exact dvd_mul_of_dvd_left (hP.trans (by rw [←hXA];exact dvd_mul_left _ _)) _
+    · have hpb : p∣b := hP.trans (by rw [←hBB];exact dvd_mul_left _ _)
+      exact dvd_mul_of_dvd_right (by rw [hG];exact dvd_mul_of_dvd_right hpb _) _
+    · have hpm2 : p∣m^2 := hP.trans (by rw [hMC];exact dvd_mul_left _ _)
+      have hpm : p∣m := hp.dvd_of_dvd_pow hpm2
+      exact dvd_mul_of_dvd_right (by rw [hG];exact dvd_mul_of_dvd_left hpm _) _
+
+/-- Converse: each primitive triple has an exact finite list of
+ceiling-root lifts. A root must satisfy m²=D*C and the shell
+inequality, and the input is exactly D*A. -/
+theorem primitive_lift204 {m D A B C : ℕ} (hm : 0 < m) (hD : 0 < D)
+    (hA : 0 < A) (hB : 0 < B) (hABC : A+B=C)
+    (hSq : m^2=D*C) (hcap : D*B ≤ 2*m-2) :
+    g (D*A)=m*(D*B) ∧ m*B < 2*C := by
+  have hX : D*A+D*B=m^2 := by rw [←Nat.mul_add,hABC,←hSq]
+  have hE : D*A=m^2-D*B := by omega
+  have hG : g (D*A)=m*(D*B) := by
+    rw [hE]
+    exact inverse_product200 m (D*B) (by positivity) hcap
+  have hC : 0 < C := by omega
+  refine ⟨hG,?_⟩
+  by_contra! H
+  have J := Nat.mul_le_mul_right m H
+  have K := Nat.mul_le_mul_right C hcap
+  have L : (D*B)*C=m^2*B := by rw [hSq];ring
+  have M : (2*m-2)*C < 2*m*C := Nat.mul_lt_mul_of_pos_right (by omega) hC
+  nlinarith only [J,K,L,M]
+
+/-- Abstract form of the classical S-unit finiteness input: an upper
+bound H for the heights of primitive additive triples over a specified
+prime set. The Deep theorem is not assumed as a Lean axiom; this lemma
+makes its precise input explicit. Every nonterminal step supported
+on that set then has x < (2H)². -/
+theorem smooth_pair_bound204 (S : Finset ℕ) (H x : ℕ)
+    (hheight : ∀ A B C : ℕ, 0 < A → 0 < B → A.Coprime B →
+      A+B=C → (∀ p : ℕ, p.Prime → (p∣A ∨ p∣B ∨ p∣C) → p∈S) → C ≤ H)
+    (hx : 0 < x) (hg : 0 < g x)
+    (hS : ∀ p : ℕ, p.Prime → p∣x*g x → p∈S) :
+    x < (2*H)^2 := by
+  obtain ⟨m,D,A,B,C,hm,hD,hA,hB,hcop,hABC,hX,hM,hG,hcap,hlt,hbound,hprime⟩ :=
+    primitive_step204 x hx hg
+  have hCH := hheight A B C hA hB hcop hABC (fun p hp hP => hS p hp (hprime p hp hP))
+  exact hbound.trans_le (Nat.pow_le_pow_left (by omega) 2)
+
+private theorem three_mod_eight204 (k : ℕ) :
+    3^k % 8 = if k%2=0 then 1 else 3 := by
+  induction k with
+  | zero => decide
+  | succ k ih =>
+    rw [pow_succ,Nat.mul_mod,ih]
+    by_cases h : k%2=0
+    · simp [h,show (k+1)%2≠0 by omega]
+    · simp [h,show (k+1)%2=0 by omega]
+
+/-- Elementary special case of the normalized S-unit equation:
+two positive consecutive powers of 2 and 3 cannot have the larger
+value exceed nine. No external Diophantine theorem is used. -/
+theorem consecutive_two_three204 (i j : ℕ) :
+    (2^i+1=3^j ∨ 3^j+1=2^i) → max (2^i) (3^j) ≤ 9 := by
+  intro h
+  by_cases hi : i < 3
+  · have H : 2^i ≤ 4 := by interval_cases i <;> decide
+    omega
+  · have h8 : 8∣2^i := by
+      simpa using Nat.pow_dvd_pow 2 (show 3 ≤ i by omega)
+    have hmod := Nat.mod_eq_zero_of_dvd h8
+    rcases h with E|E
+    · have h3mod : 3^j % 8 = 1 := by omega
+      rw [three_mod_eight204] at h3mod
+      have hj : j%2=0 := by split at h3mod <;> omega
+      let k := j/2
+      have hjk : j=2*k := by dsimp [k];omega
+      have hS : (3^k)^2=2^i+1 := by
+        rw [E, hjk,Nat.mul_comm 2 k,pow_mul]
+      have hL : 3 ≤ 3^k := by
+        have hK : 0 < k := by
+          by_contra! hK
+          have Ez : k=0 := by omega
+          simp [Ez] at hS
+        simpa using Nat.pow_le_pow_right (by decide : 0 < 3) (show 1 ≤ k by omega)
+      have hfac : (3^k-1)*(3^k+1)=2^i := by
+        zify [show 1 ≤ 3^k by omega]
+        nlinarith only [hS]
+      have hNear : 3^k=3 := by
+        by_contra hNe
+        have hBig : 3 < 3^k := by omega
+        obtain ⟨a,ha,haE⟩ := (Nat.dvd_prime_pow (by decide : Nat.Prime 2)).mp
+          (show 3^k-1 ∣ 2^i by rw [←hfac];exact dvd_mul_right _ _)
+        obtain ⟨b,hb,hbE⟩ := (Nat.dvd_prime_pow (by decide : Nat.Prime 2)).mp
+          (show 3^k+1 ∣ 2^i by rw [←hfac];exact dvd_mul_left _ _)
+        have ha2 : 2 ≤ a := by
+          by_contra! H
+          have hP : 2^a ≤ 2 := by interval_cases a <;> decide
+          omega
+        have hb2 : 2 ≤ b := by
+          by_contra! H
+          have hP : 2^b ≤ 2 := by interval_cases b <;> decide
+          omega
+        have h4a : 4∣3^k-1 := by rw [haE];simpa using Nat.pow_dvd_pow 2 ha2
+        have h4b : 4∣3^k+1 := by rw [hbE];simpa using Nat.pow_dvd_pow 2 hb2
+        omega
+      have h3nine : 3^j=9 := by
+        rw [hjk,Nat.mul_comm 2 k,pow_mul,hNear]
+        decide
+      omega
+    · have h3mod := three_mod_eight204 j
+      split at h3mod <;> omega
+
+private theorem smooth_two_three_primitive204 (A B C : ℕ) (hA : 0 < A) (hB : 0 < B)
+    (hcop : A.Coprime B) (hABC : A+B=C)
+    (hS : ∀ p : ℕ, p.Prime → (p∣A ∨ p∣B ∨ p∣C) → p=2 ∨ p=3) :
+    C ≤ 9 := by
+  have hAC : A.Coprime C := by
+    rw [←hABC,add_comm]
+    exact Nat.coprime_add_self_right.mpr hcop
+  have hBC : B.Coprime C := by
+    rw [←hABC]
+    exact Nat.coprime_add_self_right.mpr hcop.symm
+  have hOne : A=1 ∨ B=1 := by
+    by_contra! H
+    obtain ⟨p,hp,hpd⟩ := Nat.exists_prime_and_dvd H.1
+    obtain ⟨q,hq,hqd⟩ := Nat.exists_prime_and_dvd H.2
+    obtain ⟨r,hr,hrd⟩ := Nat.exists_prime_and_dvd (show C≠1 by omega)
+    have hPQ : p≠q := by
+      intro h;subst q
+      exact (Nat.not_coprime_of_dvd_of_dvd hp.one_lt hpd hqd) hcop
+    have hPR : p≠r := by
+      intro h;subst r
+      exact (Nat.not_coprime_of_dvd_of_dvd hp.one_lt hpd hrd) hAC
+    have hQR : q≠r := by
+      intro h;subst r
+      exact (Nat.not_coprime_of_dvd_of_dvd hq.one_lt hqd hrd) hBC
+    have P := hS p hp (Or.inl hpd)
+    have Q := hS q hq (Or.inr (Or.inl hqd))
+    have R := hS r hr (Or.inr (Or.inr hrd))
+    omega
+  have hPair : ∀ X : ℕ, 0 < X → X+1=C → X.Coprime C →
+      (∀ p : ℕ, p.Prime → p∣X → p=2∨p=3) → C≤9 := by
+    intro X hX hXC hco hSX
+    by_cases hX1 : X=1
+    · omega
+    obtain ⟨p,hp,hpd⟩ := Nat.exists_prime_and_dvd hX1
+    obtain ⟨q,hq,hqd⟩ := Nat.exists_prime_and_dvd (show C≠1 by omega)
+    have P := hSX p hp hpd
+    have Q := hS q hq (Or.inr (Or.inr hqd))
+    have hPQ : p≠q := by
+      intro h;subst q
+      exact (Nat.not_coprime_of_dvd_of_dvd hp.one_lt hpd hqd) hco
+    have hPowX : X=p^X.primeFactorsList.length := by
+      apply Nat.eq_prime_pow_of_unique_prime_dvd (by omega)
+      intro d hd hdd
+      have D := hSX d hd hdd
+      by_contra hNe
+      have hdq : d=q := by omega
+      subst d
+      exact (Nat.not_coprime_of_dvd_of_dvd hq.one_lt hdd hqd) hco
+    have hPowC : C=q^C.primeFactorsList.length := by
+      apply Nat.eq_prime_pow_of_unique_prime_dvd (by omega)
+      intro d hd hdd
+      have D := hS d hd (Or.inr (Or.inr hdd))
+      by_contra hNe
+      have hdp : d=p := by omega
+      subst d
+      exact (Nat.not_coprime_of_dvd_of_dvd hp.one_lt hpd hdd) hco
+    rw [hPowX,hPowC] at hXC
+    rcases P with rfl|rfl
+    · have E : q=3 := by omega
+      subst q
+      have H := consecutive_two_three204 X.primeFactorsList.length C.primeFactorsList.length (Or.inl hXC)
+      omega
+    · have E : q=2 := by omega
+      subst q
+      have H := consecutive_two_three204 C.primeFactorsList.length X.primeFactorsList.length (Or.inr hXC)
+      omega
+  rcases hOne with h|h
+  · exact hPair B hB (by omega) hBC (fun p hp hd => hS p hp (Or.inr (Or.inl hd)))
+  · exact hPair A hA (by omega) hAC (fun p hp hd => hS p hp (Or.inl hd))
+
+/-- Completely elementary Lean-checked special case: all positive
+adjacent pairs supported on 2 and 3 fit below 324. -/
+theorem smooth_two_three_bound204 (x : ℕ) (hx : 0 < x) (hg : 0 < g x)
+    (hS : ∀ p : ℕ, p.Prime → p∣x*g x → p=2 ∨ p=3) : x < 324 := by
+  have h := smooth_pair_bound204 {2,3} 9 x
+    (by
+      intro A B C hA hB hcop hABC hS'
+      exact smooth_two_three_primitive204 A B C hA hB hcop hABC
+        (fun p hp hd => by simpa using hS' p hp hd))
+    hx hg (fun p hp hd => by simpa using hS p hp hd)
+  exact h
+
+/-- An injective orbit leaves every finite initial interval for good.
+This is stronger than merely having arbitrarily large individual terms. -/
+theorem injective_eventually_above204 {n : ℕ}
+    (hinj : Function.Injective (fun t : ℕ => g^[t] n)) (K : ℕ) :
+    ∃ T : ℕ, ∀ t ≥ T, K < g^[t] n := by
+  let F : ℕ → ℕ := fun t => g^[t] n
+  have hfin : (F ⁻¹' Set.Iic K).Finite :=
+    (Set.finite_Iic K).preimage hinj.injOn
+  obtain ⟨M,hM⟩ := hfin.bddAbove
+  refine ⟨M+1,fun t ht => ?_⟩
+  by_contra! H
+  have hmem : t ∈ F ⁻¹' Set.Iic K := H
+  have J := hM hmem
+  omega
+
+/-- Assuming the explicit classical finite-height input (which follows
+from the S-unit theorem), every sufficiently late adjacent pair
+in an injective orbit has a prime outside S. The argument is local,
+not a claim that the original boundedness conjecture is solved. -/
+theorem escape_smooth204 {n : ℕ} (hinj : Function.Injective (fun t : ℕ => g^[t] n))
+    (S : Finset ℕ) (H : ℕ)
+    (hheight : ∀ A B C : ℕ, 0 < A → 0 < B → A.Coprime B →
+      A+B=C → (∀ p : ℕ, p.Prime → (p∣A ∨ p∣B ∨ p∣C) → p∈S) → C ≤ H) :
+    ∃ T : ℕ, ∀ t ≥ T, ∃ p : ℕ, p.Prime ∧ p∉S ∧ p∣(g^[t] n)*(g^[t+1] n) := by
+  obtain ⟨T,hT⟩ := injective_eventually_above204 hinj ((2*H)^2)
+  refine ⟨T,fun t ht => ?_⟩
+  have h1 := hT t ht
+  have h2 := hT (t+1) (by omega)
+  rw [Function.iterate_succ_apply'] at h2
+  by_contra! hNo
+  have hS : ∀ p : ℕ, p.Prime → p∣(g^[t] n)*g (g^[t] n) → p∈S := by
+    intro p hp hd
+    by_contra! h
+    exact hNo p hp h (by rwa [Function.iterate_succ_apply'])
+  have H' := smooth_pair_bound204 S H (g^[t] n) hheight (by omega) (by omega) hS
+  omega
+
+/-- Unconditional cofinite escape from prime support {2,3}. -/
+theorem escape_two_three204 {n : ℕ} (hinj : Function.Injective (fun t : ℕ => g^[t] n)) :
+    ∃ T : ℕ, ∀ t ≥ T, ∃ p : ℕ, p.Prime ∧ 3 < p ∧ p∣(g^[t] n)*(g^[t+1] n) := by
+  obtain ⟨T,hT⟩ := escape_smooth204 hinj {2,3} 9 (by
+    intro A B C hA hB hcop hABC hS
+    exact smooth_two_three_primitive204 A B C hA hB hcop hABC
+      (fun p hp hd => by simpa using hS p hp hd))
+  refine ⟨T,fun t ht => ?_⟩
+  obtain ⟨p,hp,hout,hpd⟩ := hT t ht
+  have E : p≠2 ∧ p≠3 := by simpa using hout
+  exact ⟨p,hp,by have := hp.two_le;omega,hpd⟩
+
+private def SmoothEscape204 (n : ℕ) : Prop :=
+  (∃ T : ℕ, ∀ t ≥ T, ∃ p : ℕ, p.Prime ∧ 3 < p ∧ p∣(g^[t] n)*(g^[t+1] n)) ∧
+  (∀ S : Finset ℕ, ∀ H : ℕ,
+    (∀ A B C : ℕ, 0 < A → 0 < B → A.Coprime B → A+B=C →
+      (∀ p : ℕ, p.Prime → (p∣A ∨ p∣B ∨ p∣C) → p∈S) → C≤H) →
+    ∃ T : ℕ, ∀ t ≥ T, ∃ p : ℕ, p.Prime ∧ p∉S ∧ p∣(g^[t] n)*(g^[t+1] n))
+
+theorem smooth_escape_family204 {n : ℕ}
+    (hinj : Function.Injective (fun t : ℕ => g^[t] n)) : SmoothEscape204 n :=
+  ⟨escape_two_three204 hinj,escape_smooth204 hinj⟩
+
+/-- The normalized height along any injective trajectory tends to
+infinity; the local normalized triple itself is not asserted to
+follow a deterministic recurrence. -/
+private def HeightEscape204 (n : ℕ) : Prop :=
+  ∀ H : ℕ, ∃ T : ℕ, ∀ t ≥ T, ∀ C : ℕ,
+    g^[t] n < (2*C)^2 → H < C
+
+theorem height_escape204 {n : ℕ}
+    (hinj : Function.Injective (fun t : ℕ => g^[t] n)) : HeightEscape204 n := by
+  intro H
+  obtain ⟨T,hT⟩ := injective_eventually_above204 hinj ((2*H)^2)
+  refine ⟨T,fun t ht C hC => ?_⟩
+  by_contra! H'
+  have J : (2*C)^2 ≤ (2*H)^2 := Nat.pow_le_pow_left (by omega) 2
+  exact (not_lt_of_ge (le_of_lt (hC.trans_le J))) (hT t ht)
+
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
 def H1 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2 * d ≤ m →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 def H2 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2 * d →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 theorem all_bounded191 (h1 : H1) (h2 : H2) :
     ∀ n : ℕ, ∃ B : ℕ, ∀ k : ℕ, g^[k] n ≤ B := by
@@ -1061,8 +1411,8 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
           apply bad
           rw[En]
           by_cases hB:2 * d ≤ m
-          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj
-          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj
+          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (height_escape204 hInj) (smooth_escape_family204 hInj)
 
 theorem main : H1 → H2 → OMA.R_oeis_a219960_R1.H2 :=
   fun h1 h2 n _ => all_bounded191 h1 h2 n
