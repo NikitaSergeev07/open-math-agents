@@ -1,15 +1,17 @@
 import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
-A056777: uniform strong ordered-prime gap and thin hyperbola window.
+A056777: excludes all small ordered-prime gaps, with a thin hyperbola window.
 For d=p-r and k the squarefree cofactor support count, the odd
 root of r^4+4*r^2+7*r+6 modulo each 2^j is unique: the difference
-quotient at two odd inputs is odd. Using explicit roots at j=13,
-15, 34, 35, 44 gives r>=340k and confines d<60k to d<2040.
-For all 339 permitted positive gaps, exact factors and checked
-Lucas/Pratt certificates exclude the dyadic and residue conditions,
-with two otherwise surviving composite bases disposed of by 5 or 13.
-Thus d>=60k in the entire ordered two-square sector. Combined with
-the cubic-corrected Cauchy bound this yields 17A^2<(dq)^2 for
+quotient at two odd inputs is odd. Root bounds give r>=340k and
+confine d<60k to d<2040.
+For all 339 nonzero multiples of six below 2040, exact factors and
+kernel-checked Lucas/Pratt certificates reduce the candidates satisfying
+the dyadic and residue conditions to 20; 16 have composite r,
+and the remaining four contradict q>p, q congruent to 2 mod 3,
+or the necessary lower-hyperbola condition. Thus d>=2040 and
+d>=60k in the entire ordered two-square sector. Combined with the
+cubic-corrected Cauchy bound this gives 17A^2<(dq)^2 for
 A=pq-r(p+q-1), so r(p-1)<dq<4r(p-1)/3 and
 45kq<r(r-1)+60kr. No oracle or native_decide. Other sectors open.
 Credit @eruannaarte #400643 for earlier shape and weaker gap.
@@ -6264,9 +6266,25 @@ private def factors194 : Array (List ℕ) := #[
   [2, 3, 7, 200455349]
 ]
 
+
+private def smallComposite197 (r:ℕ):Prop :=
+  5∣r ∨ 7∣r ∨ 11∣r ∨ 13∣r ∨ 19∣r ∨ 29∣r ∨ 41∣r ∨ 53∣r
+
+private instance smallCompositeDec197 (r:ℕ):Decidable (smallComposite197 r) := by
+  unfold smallComposite197
+  infer_instance
+
+private def special197 (d p:ℕ):Prop :=
+  (d=726 ∧ p=163337) ∨ (d=858 ∧ p=15056429) ∨
+  (d=1452 ∧ p=39274031) ∨ (d=1764 ∧ p=70412231)
+
+private instance specialDec197 (d p:ℕ):Decidable (special197 d p) := by
+  unfold special197
+  infer_instance
+
 private def safeFactor194 (d t:ℕ):Prop :=
   0 < t ∧ (t ≤ 4096 ∨
-    (t.Prime ∧ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬2^(max 4 (d/60+1))∣primCarrier178 (t-d) ∨ (5∣(t-d) ∧ 5 < t-d) ∨ (13∣(t-d) ∧ 13 < t-d))))
+    (t.Prime ∧ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬16∣primCarrier178 (t-d) ∨ smallComposite197 (t-d) ∨ special197 d t)))
 
 private def certifiedRow194 (i:ℕ):Prop :=
   let d:=6*(i+1)
@@ -6275,7 +6293,7 @@ private def certifiedRow194 (i:ℕ):Prop :=
 
 
 private def safeNum195 (d t:ℕ):Prop :=
-  0<t ∧ (t≤4096 ∨ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬2^(max 4 (d/60+1))∣primCarrier178 (t-d) ∨ (5∣(t-d) ∧ 5 < t-d) ∨ (13∣(t-d) ∧ 13 < t-d)))
+  0<t ∧ (t≤4096 ∨ ((t-d)<4096 ∨ (t-d)%48≠35 ∨ ¬16∣primCarrier178 (t-d) ∨ smallComposite197 (t-d) ∨ special197 d t))
 
 private instance safeNumDec195 (d t:ℕ):Decidable (safeNum195 d t) := by
   unfold safeNum195
@@ -7793,12 +7811,102 @@ private theorem factor_member194 {d p:ℕ} (L:List ℕ)
       intro v hv
       exact hSafe v (List.mem_cons_of_mem _ hv)
 
-/-- Finite certificate excludes the entire small-gap sector, including the two composite-base exceptions. -/
-theorem finite_gap_excluded196 {r p k:ℕ}
-    (hR:4096 ≤ r)(hr: r.Prime)(hrp:r<p)(hp:p.Prime)(hk:4 ≤ k)
-    (hr48:r%48=35)(hd6:6∣p-r)(hGap:p-r<60*k)(hCap:p-r<2040)
-    (hDy:2^k∣primCarrier178 r)(hD:p∣gapCarrier194 (p-r)):
-    False := by
+private def carrier197 (r:ℕ):ℕ:=r^2*(r-1)+6*r+6
+
+private theorem prime_le_product_factor197 {q M:ℕ}(L:List ℕ)
+    (hq:q.Prime)(hD:q∣L.prod)(hL:∀ t∈L,0<t ∧ t≤M):q≤M := by
+  induction L with
+  | nil=>exact False.elim (hq.not_dvd_one (by simpa only[List.prod_nil] using hD))
+  | cons t L ih =>
+    rw[List.prod_cons] at hD
+    rcases hq.dvd_mul.mp hD with h|h
+    · have hT:=hL t List.mem_cons_self
+      exact (Nat.le_of_dvd hT.1 h).trans hT.2
+    · exact ih h (fun t ht=>hL t (List.mem_cons_of_mem _ ht))
+
+private theorem prime47517409197 : Nat.Prime 47517409 :=
+  cert195 47517409 17 [2,2,2,2,2,3,3,3,43,1279] (by decide +kernel)
+    ⟨by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,
+      by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,True.intro⟩
+
+private theorem special_elim197 {r p q B d:ℕ}
+    (hd:d=p-r)(hrp:r<p)(hpq:p<q)(hq:q.Prime)(hq3:q%3=2)
+    (hBM:B*(p*q)=carrier197 r)(hLow:r*(p-1)<d*q)
+    (hE:special197 d p):False := by
+  unfold special197 at hE
+  rcases hE with ⟨hd0,hp0⟩|⟨hd0,hp0⟩|⟨hd0,hp0⟩|⟨hd0,hp0⟩
+  · have hr0:r=162611:=by omega
+    subst r
+    subst p
+    subst d
+    norm_num[carrier197] at hBM
+    have H:q∣2*277*47517409 := by
+      refine ⟨B,?_⟩
+      nlinarith only[hBM]
+    rcases hq.dvd_mul.mp H with H|H
+    · have I:=Nat.le_of_dvd (by decide:0 < 2*277) H
+      omega
+    · have I: q=47517409 := (Nat.prime_dvd_prime_iff_eq hq prime47517409197).mp H
+      omega
+  · have hr0:r=15055571:=by omega
+    subst r
+    subst p
+    subst d
+    norm_num[carrier197] at hBM hLow
+    have H:q∣([2,5647,36913,543679]:List ℕ).prod := by
+      refine ⟨B,?_⟩
+      norm_num
+      nlinarith only[hBM]
+    have I:=prime_le_product_factor197 [2,5647,36913,543679] hq H
+      (by decide:∀ t∈[2,5647,36913,543679],0<t ∧ t≤543679)
+    omega
+  · have hr0:r=39272579:=by omega
+    subst r
+    subst p
+    subst d
+    norm_num[carrier197] at hBM hLow
+    have H:q∣([2,7,23,881,5436645259]:List ℕ).prod := by
+      refine ⟨B,?_⟩
+      norm_num
+      nlinarith only[hBM]
+    have I:=prime_le_product_factor197 [2,7,23,881,5436645259] hq H
+      (by decide:∀ t∈[2,7,23,881,5436645259],0<t ∧ t≤5436645259)
+    omega
+  · have hr0:r=70410467:=by omega
+    subst r
+    subst p
+    subst d
+    norm_num[carrier197] at hBM hLow
+    have H:q∣([2,24696757,100367623]:List ℕ).prod := by
+      refine ⟨B,?_⟩
+      norm_num
+      nlinarith only[hBM]
+    have I:=prime_le_product_factor197 [2,24696757,100367623] hq H
+      (by decide:∀ t∈[2,24696757,100367623],0<t ∧ t≤100367623)
+    omega
+
+private theorem composite_elim197 {r:ℕ}(hR:4096≤r)(hr:r.Prime)(h:smallComposite197 r):False := by
+  unfold smallComposite197 at h
+  rcases h with h|h|h|h|h|h|h|h
+  · exact (Nat.not_prime_of_dvd_of_lt h (by decide:2 ≤ 5) (by omega)) hr
+  · exact (Nat.not_prime_of_dvd_of_lt h (by decide:2 ≤ 7) (by omega)) hr
+  · exact (Nat.not_prime_of_dvd_of_lt h (by decide:2 ≤ 11) (by omega)) hr
+  · exact (Nat.not_prime_of_dvd_of_lt h (by decide:2 ≤ 13) (by omega)) hr
+  · exact (Nat.not_prime_of_dvd_of_lt h (by decide:2 ≤ 19) (by omega)) hr
+  · exact (Nat.not_prime_of_dvd_of_lt h (by decide:2 ≤ 29) (by omega)) hr
+  · exact (Nat.not_prime_of_dvd_of_lt h (by decide:2 ≤ 41) (by omega)) hr
+  · exact (Nat.not_prime_of_dvd_of_lt h (by decide:2 ≤ 53) (by omega)) hr
+
+/-- All 339 small gap values are now excluded, not merely those below
+sixty times the support cardinality. -/
+theorem gap_2040197 {r p q k B:ℕ}
+    (hR:4096 ≤ r)(hr:r.Prime)(hrp:r<p)(hp:p.Prime)
+    (hpq:p<q)(hq:q.Prime)(hq3:q%3=2)(hk:4 ≤ k)
+    (hr48:r%48=35)(hd6:6∣p-r)
+    (hDy:2^k∣primCarrier178 r)(hD:p∣gapCarrier194 (p-r))
+    (hBM:B*(p*q)=carrier197 r)(hLow:r*(p+q-1)<p*q):
+    2040 ≤ p-r := by
+  by_contra! hCap
   let d:=p-r
   have hd0:0 < d:=by dsimp[d];omega
   have hd6':6∣d:=hd6
@@ -7817,15 +7925,23 @@ theorem finite_gap_excluded196 {r p k:ℕ}
   have hPD:p-d=r:=by dsimp[d];omega
   rcases hS with hS|⟨_,hS⟩
   · omega
-  rw[hPD] at hS
   rcases hS with hS|hS|hS|hS|hS
-  · omega
-  · exact hS hr48
-  · have hK:max 4 (d/60+1)≤k:=by dsimp[d] at *;omega
-    exact hS ((pow_dvd_pow 2 hK).trans hDy)
-  · exact (Nat.not_prime_of_dvd_of_lt hS.1 (by decide:2 ≤ 5) hS.2) hr
-  · exact (Nat.not_prime_of_dvd_of_lt hS.1 (by decide:2 ≤ 13) hS.2) hr
-
+  · rw[hPD] at hS
+    omega
+  · rw[hPD] at hS
+    exact hS hr48
+  · rw[hPD] at hS
+    have H:2^4∣primCarrier178 r:=(pow_dvd_pow 2 hk).trans hDy
+    exact hS H
+  · rw[hPD] at hS
+    exact composite_elim197 hR hr hS
+  · have E:r*(p+q-1)+d*q=p*q+r*(p-1):=by
+      dsimp[d]
+      zify[show 1 ≤ p by omega,show 1 ≤ p+q by omega,hrp.le]
+      ring
+    have hLow2:r*(p-1)<d*q:=by omega
+    exact special_elim197 (r:=r) (p:=p) (q:=q) (B:=B) (d:=d)
+      rfl hrp hpq hq hq3 hBM hLow2 hS
 
 /-- If two odd inputs have dyadically divisible quartic values, their
 difference is divisible by the same power of two: the difference
@@ -7987,15 +8103,15 @@ theorem support_card_340196 {r k:ℕ}(hr:4096 ≤ r)(hro:Odd r)
     omega
   omega
 
-/-- Uniform ordered prime gap; no large-q assumption is needed. -/
-theorem sixty_gap196 {r p k:ℕ}(hr:4096 ≤ r)(hR:r.Prime)(hp:p.Prime)
-    (hrp:r < p)(hk:4 ≤ k)(hr48:r%48=35)(hd6:6∣p-r)
-    (hD:p∣gapCarrier194 (p-r))(hDy:2^k∣primCarrier178 r):
+/-- The arithmetic cap and absolute gap exclusion imply the
+uniform cardinality gap as well. -/
+theorem sixty_gap197 {r p k:ℕ}(hr:4096 ≤ r)(hro:Odd r)
+    (hrp:r < p)(hk:4 ≤ k)(hD:p∣gapCarrier194 (p-r))
+    (hDy:2^k∣primCarrier178 r)(hCap:2040 ≤ p-r):
     60*k ≤ p-r := by
   by_contra! h
-  have hro:=hR.odd_of_ne_two (by omega)
   have hc:=small_gap_cap196 hr hro hrp hk hD hDy h
-  exact finite_gap_excluded196 hr hR hrp hp hk hr48 hd6 h hc.2 hDy hD
+  omega
 
 end OMA.Cert195
 
@@ -8039,7 +8155,7 @@ def H2 : Prop :=
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
       Pair78.MixedRules184 r p q m ∧
       Pair78.DepthRules185 r p q m ∧ Pair78.BalanceRules187 r p q m ∧ Pair78.SupportRules190 u r p q m ∧ Pair78.DefectRules192 u r m ∧ Pair78.TailRules193 r p q m ∧ Pair78.CubicDefectRules193 r p q m ∧
-      340*m.primeFactors.card ≤ r ∧ 60*m.primeFactors.card ≤ p-r ∧
+      340*m.primeFactors.card ≤ r ∧ 2040 ≤ p-r ∧ 60*m.primeFactors.card ≤ p-r ∧
       r*(p-1) < (p-r)*q ∧ 17*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧
       3*(p-r)*q < 4*r*(p-1) ∧ 45*m.primeFactors.card*q < r*(r-1)+60*m.primeFactors.card*r) → False
 
@@ -8079,12 +8195,13 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
       omega
     have hDvd:=Pair78.gap_carrier_dvd194 (show 1 ≤ r by omega) hrp hBM
     have hCard340:=OMA.Cert195.support_card_340196 hR hrOdd hDy
-    have hGap60:=OMA.Cert195.sixty_gap196 hR hr hp hrp h4 hr48 h6 hDvd hDy
     obtain ⟨_,_,_,_,hLow,_,_⟩ := Pair78.broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab' hphi hsig
+    have hGap2040:=OMA.Cert195.gap_2040197 hR hr hrp hp hpq hq hQ3 h4 hr48 h6 hDy hDvd hBM hLow
+    have hGap60:=OMA.Cert195.sixty_gap197 hR hrOdd hrp h4 hDvd hDy hGap2040
     have hSlope:=Pair78.gap_slope196 hR hrp hpq hCubicDefect.1 hCubicDefect.2.2.2.1
     have hWin:=Pair78.thin_window196 (show 0 < r by omega) hrp hpq h4 hGap60 hCard340 hLow hSlope
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hR3,hP3,hQ3,hT,hEven,h4,hRules,hCubic,hPrim,hLinear,hNormal,hReflect,hMixed,hDepth,hBalance,hSupport,hDefect,hTail,hCubicDefect,hCard340,hGap60,hWin⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hR3,hP3,hQ3,hT,hEven,h4,hRules,hCubic,hPrim,hLinear,hNormal,hReflect,hMixed,hDepth,hBalance,hSupport,hDefect,hTail,hCubicDefect,hCard340,hGap2040,hGap60,hWin⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R93
