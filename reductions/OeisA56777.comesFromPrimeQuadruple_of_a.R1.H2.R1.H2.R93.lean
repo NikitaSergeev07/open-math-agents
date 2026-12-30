@@ -1,4 +1,5 @@
 import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
+import Mathlib.Data.Nat.Prime.Factorial
 /-
 A056777: excludes all small ordered-prime gaps, with a thin hyperbola window.
 For d=p-r and k the squarefree cofactor support count, the odd
@@ -10,16 +11,16 @@ kernel-checked Lucas/Pratt certificates reduce the candidates satisfying
 the dyadic and residue conditions to 20; 16 have composite r,
 and the remaining four contradict q>p, q congruent to 2 mod 3,
 or the necessary lower-hyperbola condition. Thus d>=2040 and
-d>=60k in the entire ordered two-square sector. The unique root also
-confines d<120k to even 18<=k<=38. For each of 2420 possible (k,d)
-pairs, either z+d exceeds the positive gap cubic G, or the quotient
-e=G/p is bounded above by G/(z+d)<2^k and must equal its exact
-residue (z+d)^(-1)G modulo 2^k. Four residues survive the range
-test, but none divides G. Thus d>=120k. Combined with the
-cubic-corrected Cauchy bound this gives 17A^2<(dq)^2 for
-A=pq-r(p+q-1), so r(p-1)<dq<4r(p-1)/3 and
-45kq<r(r-1)+60kr; the strengthened gap gives 25A^2<(dq)^2
-and dq<5r(p-1)/4. No oracle or native_decide. Other sectors open.
+d>=60k in the entire ordered two-square sector. Combining the unique dyadic root with r ≡ 2 mod 3 gives
+a unique CRT root modulo 3*2^k. If d<240k the cubic bound forces
+even 10<=k<=38. For every allowed d, the quotient e=G/p is
+computed after removing gcd(G,256!), coprime to p. The reduced
+quotient residue modulo 3*2^k is checked exactly. All
+in-range positive quotients either fail divisibility or yield
+r<4096 or a multiple of eleven. Thus d>=240k. The cubic-corrected
+Cauchy inequality now gives 36A^2<(dq)^2 for A=pq-r(p+q-1)
+and the strict six-fifths hyperbola window.
+No oracle or native_decide. Other sectors open.
 Credit @eruannaarte #400643 for earlier shape and weaker gap.
 -/
 /-
@@ -5397,6 +5398,45 @@ theorem thin_window198 {r p q k:ℕ}(hr:0 < r)(hrp:r < p)(hpq:p < q)
   have h4:4*d*q < 5*r*(p-1):=by nlinarith only[h5A,hA2]
   exact ⟨hV2,h4⟩
 
+theorem thin_window199 {r p q k:ℕ}(hr:0 < r)(hrp:r < p)(hpq:p < q)
+    (hK:4 ≤ k)(hD:240*k ≤ p-r)(hR:340*k ≤ r)
+    (hLow:r*(p+q-1) < p*q)
+    (hS:r*(p*q-r*(p+q-1))^2 < 3*k*(p-r)*(p-1)*q^2):
+    36*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧
+    5*(p-r)*q < 6*r*(p-1) := by
+  let d:=p-r
+  let A:=p*q-r*(p+q-1)
+  have he:p=r+d:=by dsimp[d];omega
+  have hd:0 < d:=by dsimp[d];omega
+  have hD1:240*k ≤ d:=hD
+  have hJ:=Nat.mul_le_mul_right r hD1
+  have hJ1:=Nat.mul_le_mul_left 36 hJ
+  have hT:=Nat.mul_le_mul_right d hR
+  have hT1:=Nat.mul_le_mul_left 3 hT
+  have hC:108*k*(p-1) ≤ r*d:=by
+    zify[show 1 ≤ p by omega] at hJ1 hT1 ⊢
+    rw[he]
+    push_cast
+    nlinarith only[hJ1,hT1,Nat.zero_le k]
+  have hC1:=Nat.mul_le_mul_right (d*q^2) hC
+  change r*A^2 < 3*k*d*(p-1)*q^2 at hS
+  have hS1:=Nat.mul_lt_mul_of_pos_left hS (by decide:0 < (36:ℕ))
+  have hV:r*(36*A^2) < r*((d*q)^2):=by nlinarith only[hC1,hS1]
+  have hV2:=Nat.lt_of_mul_lt_mul_left hV
+  have hEq:r*(p+q-1)+d*q=p*q+r*(p-1):=by
+    dsimp[d]
+    zify [show 1 ≤ p by omega,show 1 ≤ p+q by omega,hrp.le]
+    ring
+  have hEqA:r*(p+q-1)+A=p*q:=Nat.add_sub_of_le hLow.le
+  have hLow2:r*(p-1) < d*q:=by omega
+  have hA2:A+r*(p-1)=d*q:=by omega
+  have h6A:6*A < d*q := by
+    by_contra! h
+    have H:=Nat.pow_le_pow_left h 2
+    nlinarith only[H,hV2,Nat.zero_le (A^2)]
+  have h5:5*d*q < 6*r*(p-1):=by nlinarith only[h6A,hA2]
+  exact ⟨hV2,h5⟩
+
 end Pair78
 open scoped BigOperators
 namespace OMA.Cert195
@@ -8158,8 +8198,8 @@ theorem sixty_gap197 {r p k:ℕ}(hr:4096 ≤ r)(hro:Odd r)
   have hc:=small_gap_cap196 hr hro hrp hk hD hDy h
   omega
 
-private theorem growth_cubic198 (n:ℕ):
-    2*(122*(200+n))^12 < 2^(200+n) := by
+private theorem growth_cubic199 (n:ℕ):
+    2*(242*(200+n))^12 < 2^(200+n) := by
   induction n with
   | zero=>norm_num
   | succ n ih =>
@@ -8167,49 +8207,14 @@ private theorem growth_cubic198 (n:ℕ):
     have hpow:=Nat.pow_le_pow_left h 12
     norm_num [mul_pow] at hpow
     have hG:(200+n+1)^12 ≤ 2*(200+n)^12 := by omega
-    have I:=Nat.mul_le_mul_left (2*(122:ℕ)^12) hG
+    have I:=Nat.mul_le_mul_left (2*(242:ℕ)^12) hG
     have J:=Nat.mul_lt_mul_of_pos_left ih (by decide:0 < (2:ℕ))
     have E:200+(n+1)=(200+n)+1 := by omega
     rw[E,pow_succ]
-    change 2*(122*(200+n+1))^12 < 2^(200+n)*2
-    have I1:2*(122*(200+n+1))^12 ≤ 2*(2*(122*(200+n))^12) := by
+    change 2*(242*(200+n+1))^12 < 2^(200+n)*2
+    have I1:2*(242*(200+n+1))^12 ≤ 2*(2*(242*(200+n))^12) := by
       simpa only[mul_pow,mul_assoc,mul_left_comm,mul_comm] using I
     exact I1.trans_lt (by simpa only[mul_comm] using J)
-
-private theorem small_gap_cap198 {r p k:ℕ}
-    (hr:4096 ≤ r)(hro:Odd r)(hrp:r < p)(hk:4 ≤ k)
-    (hD:p∣gapCarrier194 (p-r))(hDy:2^k∣primCarrier178 r)
-    (hGap:p-r < 120*k):k < 40 := by
-  have hR:=gap_cubic196 hrp hD
-  have hR2:r < (122*k)^3 := hR.trans_le (Nat.pow_le_pow_left (by omega) 3)
-  have hR4:=Nat.pow_lt_pow_left hR2 (by decide:4≠0)
-  rw[←pow_mul] at hR4
-  change r^4 < (122*k)^12 at hR4
-  have hP:=prim_bound196 hr
-  have hP0:0 < primCarrier178 r:=by unfold primCarrier178;omega
-  have hPow:=Nat.le_of_dvd hP0 hDy
-  have hK:k < 200 := by
-    by_contra! h
-    have H:=growth_cubic198 (k-200)
-    rw[show 200+(k-200)=k by omega] at H
-    nlinarith only[hR4,hP,hPow,H]
-  have hR200:r < (122*200)^3 := hR2.trans_le (Nat.pow_le_pow_left (Nat.mul_le_mul_left 122 hK.le) 3)
-
-  have h45:k < 45 := by
-    by_contra! h
-    have H:=dyadic_root_lower196 hro (by decide:Odd 26968059739731) (by decide:0 < 45)
-      (by decide:26968059739731 < 2^45) ((pow_dvd_pow 2 h).trans hDy)
-      (by decide:2^45∣primCarrier178 26968059739731)
-    norm_num at hR200
-    omega
-  have hR45:r < (120*45+2)^3 := hR.trans_le (Nat.pow_le_pow_left (by omega) 3)
-  by_contra! h
-  have H:=dyadic_root_lower196 hro (by decide:Odd 579780673107) (by decide:0 < 40)
-    (by decide:579780673107 < 2^40) ((pow_dvd_pow 2 h).trans hDy)
-    (by decide:2^40∣primCarrier178 579780673107)
-  norm_num at hR45
-  omega
-
 
 private theorem dyadic_modeq198 {r z n:ℕ}
     (hr:Odd r)(hz:Odd z)(hn:0 < n)(hzCap:z < 2^n)
@@ -8235,666 +8240,991 @@ private theorem dyadic_modeq198 {r z n:ℕ}
   have hD:2^n∣r-z:=hCo.dvd_of_dvd_mul_right D
   exact (Nat.modEq_of_dvd' h hD).symm
 
-private def quotResidue198 (k z d:ℕ):ℕ :=
-  (gapCarrier194 d * modpow194 (2^k) (z+d) (2^(k-1)-1)) % (2^k)
 
-private def quotCertificate198 (k z d:ℕ):Prop :=
-  z+d > gapCarrier194 d ∨
-    let e := quotResidue198 k z d
-    let bound := gapCarrier194 d/(z+d)
-    bound < 2^k ∧ (z+d)*e % (2^k) = gapCarrier194 d % (2^k) ∧
-      (e=0 ∨ bound < e ∨ ¬e∣gapCarrier194 d)
+private theorem crt_root199 {r k z w:ℕ}(hr:Odd r)(hr3:r%3=2)(hk:0 < k)
+    (hz:Odd z)(hzCap:z < 2^k)(hR:2^k∣primCarrier178 r)(hZ:2^k∣primCarrier178 z)
+    (hzw:z ≡ w [MOD 2^k])(hw3:w%3=2):r ≡ w [MOD 3*2^k] := by
+  have h1:=dyadic_modeq198 hr hz hk hzCap hR hZ
+  have h2:r ≡ w [MOD 3]:=hr3.trans hw3.symm
+  have hCo:Nat.Coprime 3 (2^k):=(Nat.coprime_pow_right_iff hk 3 2).mpr (by decide)
+  exact (Nat.modEq_and_modEq_iff_modEq_mul hCo).mp ⟨h2,h1.trans hzw⟩
 
-private instance (k z d:ℕ):Decidable (quotCertificate198 k z d) := by
-  unfold quotCertificate198
-  infer_instance
+private theorem root_le199 {r w M:ℕ}(h:r ≡ w [MOD M])(hw:w < M):w ≤ r := by
+  change r%M=w%M at h
+  rw[Nat.mod_eq_of_lt hw] at h
+  rw[←h]
+  exact Nat.mod_le _ _
 
-private theorem quotient_exclusion198 {r p k z:ℕ}
-    (hrp:r < p)(hk:0 < k)(hz:Odd z)(hzCap:z < 2^k)
-    (hr:Odd r)(hR:2^k∣primCarrier178 r)(hZ:2^k∣primCarrier178 z)
-    (hD:p∣gapCarrier194 (p-r))(h6:6∣p-r)
-    (cert:quotCertificate198 k z (p-r)):False := by
+private theorem small_gap_cap199 {r p k:ℕ}
+    (hr:4096 ≤ r)(hro:Odd r)(hr3:r%3=2)(hrp:r < p)(hk:4 ≤ k)
+    (hD:p∣gapCarrier194 (p-r))(hDy:2^k∣primCarrier178 r)
+    (hGap:p-r < 240*k):k < 40 := by
+  have hR:=gap_cubic196 hrp hD
+  have hR2:r < (242*k)^3 := hR.trans_le (Nat.pow_le_pow_left (by omega) 3)
+  have hR4:=Nat.pow_lt_pow_left hR2 (by decide:4≠0)
+  rw[←pow_mul] at hR4
+  change r^4 < (242*k)^12 at hR4
+  have hP:=prim_bound196 hr
+  have hP0:0 < primCarrier178 r:=by unfold primCarrier178;omega
+  have hPow:=Nat.le_of_dvd hP0 hDy
+  have hK:k < 200 := by
+    by_contra! h
+    have H:=growth_cubic199 (k-200)
+    rw[show 200+(k-200)=k by omega] at H
+    nlinarith only[hR4,hP,hPow,H]
+  have hR200:r < (242*200)^3 := hR2.trans_le (Nat.pow_le_pow_left (Nat.mul_le_mul_left 242 hK.le) 3)
+
+
+  have h51:k < 51 := by
+    by_contra! h
+    have H:=dyadic_root_lower196 hro (by decide:Odd 1223236710760019) (by decide:0 < 51)
+      (by decide:1223236710760019 < 2^51) ((pow_dvd_pow 2 h).trans hDy)
+      (by decide:2^51∣primCarrier178 1223236710760019)
+    norm_num at hR200
+    omega
+  have hR51:r < (240*51+2)^3 := hR.trans_le (Nat.pow_le_pow_left (by omega) 3)
+  by_contra! h
+  have H:=crt_root199 hro hr3 (by decide:0 < 40) (by decide:Odd 579780673107)
+    (by decide:579780673107 < 2^40) ((pow_dvd_pow 2 h).trans hDy)
+    (by decide:2^40∣primCarrier178 579780673107)
+    (by decide:579780673107 ≡ 2778803928659 [MOD 2^40]) (by decide:2778803928659%3=2)
+  have L:=root_le199 H (by decide:2778803928659 < 3*2^40)
+  norm_num at hR51
+  omega
+
+
+private def smoothCarrier199:ℕ:=857817775342842654119082271681232625157781520279485619859655650377269452553147589377440291360451408450375885342336584306157196834693696475322289288497426025679637332563368786442675207626794560187968867971521143307702077526646451464709187326100832876325702818980773671781454170250523018608495319068138257481070252817559459476987034665712738139286205234756808218860701203611083152093501947437109101726968262861606263662435022840944191408424615936000000000000000000000000000000000000000000000000000000000000000
+set_option maxRecDepth 10000 in
+private theorem smoothCarrier_eq199:smoothCarrier199=Nat.factorial 256 := by decide
+
+private def reducedGap199 (d:ℕ):ℕ :=
+  gapCarrier194 d / (gapCarrier194 d).gcd smoothCarrier199
+
+private def quotResidue199 (k w d:ℕ):ℕ :=
+  (reducedGap199 d * modpow194 (3*2^k) (w+d) (2^k-1)) % (3*2^k)
+
+private def quotTest199 (G d b e:ℕ):Bool :=
+  decide (e=0 ∨ b < e ∨ ¬e∣G ∨ G/e-d < 4096 ∨ 11∣G/e-d)
+
+private def quotCertificate199 (k w d:ℕ):Bool :=
+  let M := 3*2^k
+  let G := reducedGap199 d
+  let den := max 4096 w+d
+  if den>G then true else
+    let e0 := quotResidue199 k w d
+    let b := G/den
+    ((w+d)*e0 % M == G % M) &&
+      (List.range (b/M+1)).all (fun i=>quotTest199 G d b (e0+M*i))
+
+private theorem quotient_exclusion199 {r p k w:ℕ}
+    (hr:4096 ≤ r)(hrPrime:r.Prime)(hpPrime:p.Prime)(hrp:r < p)(hk:0 < k)
+    (hwOdd:Odd w)(hw3:w%3=2)(hwCap:w < 3*2^k)
+    (hR:r ≡ w [MOD 3*2^k])(hD:p∣gapCarrier194 (p-r))(h6:6∣p-r)
+    (cert:quotCertificate199 k w (p-r)=true):False := by
   let d:=p-r
+  let M:=3*2^k
+  let G:=reducedGap199 d
+  let den:=max 4096 w+d
+  let b:=G/den
+  let e0:=quotResidue199 k w d
   have hd:0 < d:=by dsimp[d];omega
   have hp0:0 < p:=by omega
   have hp:p=r+d:=by dsimp[d];omega
-  have hG:0 < gapCarrier194 d := by
-    unfold gapCarrier194
+  have hG0:0 < gapCarrier194 d := by
+    dsimp[gapCarrier194]
     have H:1 ≤ d:=hd
     have I:1 ≤ d^3:=by simpa using Nat.pow_le_pow_left H 3
     have J:1 ≤ d^2:=by simpa using Nat.pow_le_pow_left H 2
     omega
-  obtain ⟨e,he⟩:=hD
-  change gapCarrier194 d=p*e at he
+  have hSmooth:p.Coprime smoothCarrier199 := hpPrime.coprime_iff_not_dvd.mpr (by
+    rw[smoothCarrier_eq199,hpPrime.dvd_factorial]
+    omega)
+  have hCo:p.Coprime ((gapCarrier194 d).gcd smoothCarrier199):=
+    hSmooth.of_dvd_right (Nat.gcd_dvd_right _ _)
+  have hMul:(gapCarrier194 d).gcd smoothCarrier199 * G=gapCarrier194 d:=
+    Nat.mul_div_cancel' (Nat.gcd_dvd_left _ _)
+  have hG:0 < G := by
+    by_contra! h
+    have H:G=0:=by omega
+    rw[H,Nat.mul_zero] at hMul
+    omega
+  have hDP:p∣G := by
+    apply hCo.dvd_of_dvd_mul_left
+    rw[hMul]
+    exact hD
+  obtain ⟨e,he⟩:=hDP
   have he0:0 < e:=by
     by_contra! h
     have E:e=0:=by omega
     rw[E,Nat.mul_zero] at he
     omega
-  have hzR:=dyadic_root_lower196 hr hz hk hzCap hR hZ
-  have hP:z+d ≤ p:=by omega
-  have hDvd:p∣gapCarrier194 d:=⟨e,he⟩
-  have hpG:=Nat.le_of_dvd hG hDvd
-  change quotCertificate198 k z d at cert
-  unfold quotCertificate198 at cert
-  rcases cert with h | ⟨hBound,hRes,hNo⟩
-  · omega
-  have hDen:0 < z+d:=by omega
-  have hE1:e ≤ gapCarrier194 d/(z+d):=by
-    apply (Nat.le_div_iff_mul_le hDen).2
-    have hM:=Nat.mul_le_mul_right e hP
+  have hwR:=root_le199 hR hwCap
+  have hMax:max 4096 w ≤ r:=max_le hr hwR
+  have hDen:den ≤ p:=by dsimp[den];omega
+  have hDen0:0 < den:=by dsimp[den];have H:=le_max_left 4096 w;omega
+  have hPG:p ≤ G:=Nat.le_of_dvd hG ⟨e,he⟩
+  have hDG:den ≤ G:=hDen.trans hPG
+  change quotCertificate199 k w d=true at cert
+  change (if den>G then true else
+    ((w+d)*e0 % M == G % M) &&
+      (List.range (b/M+1)).all (fun i=>quotTest199 G d b (e0+M*i)))=true at cert
+  rw[if_neg (not_lt.mpr hDG),Bool.and_eq_true,beq_iff_eq] at cert
+  obtain ⟨hRes,hNo⟩:=cert
+  have hE1:e ≤ b:=by
+    apply (Nat.le_div_iff_mul_le hDen0).2
+    have hM:=Nat.mul_le_mul_right e hDen
     rw[←he] at hM
     simpa [mul_comm] using hM
-  have hE2:e < 2^k:=hE1.trans_lt hBound
-  have hEq: r ≡ z [MOD 2^k]:=dyadic_modeq198 hr hz hk hzCap hR hZ
-  have hEq2: p ≡ z+d [MOD 2^k]:=by
+  have hEq2:p ≡ w+d [MOD M]:=by
     rw[hp]
-    exact hEq.add_right d
-  have hEq3: gapCarrier194 d ≡ (z+d)*e [MOD 2^k]:=by
+    exact hR.add_right d
+  have hEq3:G ≡ (w+d)*e [MOD M]:=by
     rw[he]
     exact hEq2.mul_right e
-  have hEq4:(z+d)*quotResidue198 k z d ≡ gapCarrier194 d [MOD 2^k]:=hRes
-  have hOdd:Odd (z+d):=by
-    have H:=Nat.odd_iff.mp hz
+  have hEq4:(w+d)*e0 ≡ G [MOD M]:=hRes
+  have hOdd:Odd (w+d):=by
+    have H:=Nat.odd_iff.mp hwOdd
     rw[Nat.odd_iff]
     change 6∣d at h6
     omega
-  have hCop:(2^k).Coprime (z+d):=
-    (Nat.coprime_pow_left_iff hk 2 (z+d)).mpr (Nat.coprime_two_left.mpr hOdd)
-  have hEq5:=Nat.ModEq.cancel_left_of_coprime hCop (hEq3.symm.trans hEq4.symm)
-  have hE0:quotResidue198 k z d < 2^k:=Nat.mod_lt _ (by positivity)
-  have hEE:e=quotResidue198 k z d := by
-    change e%(2^k)=quotResidue198 k z d%(2^k) at hEq5
-    simpa [Nat.mod_eq_of_lt hE2,Nat.mod_eq_of_lt hE0] using hEq5
-  rcases hNo with h0|hLarge|hNd
+  have hCo2:(2^k).Coprime (w+d):=
+    (Nat.coprime_pow_left_iff hk 2 (w+d)).mpr (Nat.coprime_two_left.mpr hOdd)
+  have hCo3:Nat.Coprime 3 (w+d):=Nat.prime_three.coprime_iff_not_dvd.mpr (by
+    change 6∣d at h6
+    omega)
+  have hCo:M.Coprime (w+d):=Nat.Coprime.mul_left hCo3 hCo2
+  have hEq5:=Nat.ModEq.cancel_left_of_coprime hCo (hEq3.symm.trans hEq4.symm)
+  have hM0:0 < M:=by dsimp[M];positivity
+  have hE0:e0 < M:=Nat.mod_lt _ hM0
+  have hEM:e%M=e0:=by
+    change e%M=e0%M at hEq5
+    simpa [Nat.mod_eq_of_lt hE0] using hEq5
+  have hEE:e0+M*(e/M)=e:=by
+    rw[←hEM]
+    exact Nat.mod_add_div e M
+  have hI:e/M < b/M+1:=Nat.lt_succ_of_le (Nat.div_le_div_right hE1)
+  have ht:=List.all_eq_true.mp hNo (e/M) (List.mem_range.mpr hI)
+  rw[hEE] at ht
+  have hn: e=0 ∨ b < e ∨ ¬e∣G ∨ G/e-d < 4096 ∨ 11∣G/e-d :=
+    of_decide_eq_true ht
+  have hDvd:e∣G:=⟨p,by simpa [mul_comm] using he⟩
+  have hQ:G/e-d=r:=by
+    rw[he,Nat.mul_div_cancel p he0]
+    dsimp[d]
+    omega
+  rcases hn with h0|hLarge|hNd|hSmall|h11
   · omega
   · omega
-  · apply hNd
-    rw[←hEE]
-    exact ⟨p,by simpa [mul_comm] using he⟩
+  · exact hNd hDvd
+  · rw[hQ] at hSmall
+    omega
+  · rw[hQ] at h11
+    exact (Nat.not_prime_of_dvd_of_lt h11 (by decide:2 ≤ 11) (by omega)) hrPrime
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_18_340 : ∀ i:Fin 20, quotCertificate198 18 196179 (6*(i.val+340)) := by decide
-private theorem cert198_18 (d:ℕ)(h0:2040 ≤ d)(h1:d < 2160)(h6:6∣d):quotCertificate198 18 196179 d := by
-  obtain ⟨j,hj⟩:=h6
-  have H:=qc198_18_340 ⟨j-340,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 18 196179) (show 6*((j-340)+340)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_20_340 : ∀ i:Fin 30, quotCertificate198 20 982611 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_20_370 : ∀ i:Fin 30, quotCertificate198 20 982611 (6*(i.val+370)) := by decide
-private theorem cert198_20 (d:ℕ)(h0:2040 ≤ d)(h1:d < 2400)(h6:6∣d):quotCertificate198 20 982611 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_20_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 20 982611) (show 6*((j-340)+340)=d by omega)) H
-  have H:=qc198_20_370 ⟨j-370,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 20 982611) (show 6*((j-370)+370)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_22_340 : ∀ i:Fin 30, quotCertificate198 22 2031187 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_22_370 : ∀ i:Fin 30, quotCertificate198 22 2031187 (6*(i.val+370)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_22_400 : ∀ i:Fin 30, quotCertificate198 22 2031187 (6*(i.val+400)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_22_430 : ∀ i:Fin 10, quotCertificate198 22 2031187 (6*(i.val+430)) := by decide
-private theorem cert198_22 (d:ℕ)(h0:2040 ≤ d)(h1:d < 2640)(h6:6∣d):quotCertificate198 22 2031187 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_22_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 22 2031187) (show 6*((j-340)+340)=d by omega)) H
-  by_cases H370:j < 400
-  · have H:=qc198_22_370 ⟨j-370,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 22 2031187) (show 6*((j-370)+370)=d by omega)) H
-  by_cases H400:j < 430
-  · have H:=qc198_22_400 ⟨j-400,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 22 2031187) (show 6*((j-400)+400)=d by omega)) H
-  have H:=qc198_22_430 ⟨j-430,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 22 2031187) (show 6*((j-430)+430)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_24_340 : ∀ i:Fin 30, quotCertificate198 24 10419795 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_24_370 : ∀ i:Fin 30, quotCertificate198 24 10419795 (6*(i.val+370)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_24_400 : ∀ i:Fin 30, quotCertificate198 24 10419795 (6*(i.val+400)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_24_430 : ∀ i:Fin 30, quotCertificate198 24 10419795 (6*(i.val+430)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_24_460 : ∀ i:Fin 20, quotCertificate198 24 10419795 (6*(i.val+460)) := by decide
-private theorem cert198_24 (d:ℕ)(h0:2040 ≤ d)(h1:d < 2880)(h6:6∣d):quotCertificate198 24 10419795 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_24_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 24 10419795) (show 6*((j-340)+340)=d by omega)) H
-  by_cases H370:j < 400
-  · have H:=qc198_24_370 ⟨j-370,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 24 10419795) (show 6*((j-370)+370)=d by omega)) H
-  by_cases H400:j < 430
-  · have H:=qc198_24_400 ⟨j-400,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 24 10419795) (show 6*((j-400)+400)=d by omega)) H
-  by_cases H430:j < 460
-  · have H:=qc198_24_430 ⟨j-430,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 24 10419795) (show 6*((j-430)+430)=d by omega)) H
-  have H:=qc198_24_460 ⟨j-460,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 24 10419795) (show 6*((j-460)+460)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_26_340 : ∀ i:Fin 30, quotCertificate198 26 27197011 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_26_370 : ∀ i:Fin 30, quotCertificate198 26 27197011 (6*(i.val+370)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_26_400 : ∀ i:Fin 30, quotCertificate198 26 27197011 (6*(i.val+400)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_26_430 : ∀ i:Fin 30, quotCertificate198 26 27197011 (6*(i.val+430)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_26_460 : ∀ i:Fin 30, quotCertificate198 26 27197011 (6*(i.val+460)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_26_490 : ∀ i:Fin 30, quotCertificate198 26 27197011 (6*(i.val+490)) := by decide
-private theorem cert198_26 (d:ℕ)(h0:2040 ≤ d)(h1:d < 3120)(h6:6∣d):quotCertificate198 26 27197011 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_26_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 26 27197011) (show 6*((j-340)+340)=d by omega)) H
-  by_cases H370:j < 400
-  · have H:=qc198_26_370 ⟨j-370,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 26 27197011) (show 6*((j-370)+370)=d by omega)) H
-  by_cases H400:j < 430
-  · have H:=qc198_26_400 ⟨j-400,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 26 27197011) (show 6*((j-400)+400)=d by omega)) H
-  by_cases H430:j < 460
-  · have H:=qc198_26_430 ⟨j-430,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 26 27197011) (show 6*((j-430)+430)=d by omega)) H
-  by_cases H460:j < 490
-  · have H:=qc198_26_460 ⟨j-460,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 26 27197011) (show 6*((j-460)+460)=d by omega)) H
-  have H:=qc198_26_490 ⟨j-490,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 26 27197011) (show 6*((j-490)+490)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_28_340 : ∀ i:Fin 30, quotCertificate198 28 228523603 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_28_370 : ∀ i:Fin 30, quotCertificate198 28 228523603 (6*(i.val+370)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_28_400 : ∀ i:Fin 30, quotCertificate198 28 228523603 (6*(i.val+400)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_28_430 : ∀ i:Fin 30, quotCertificate198 28 228523603 (6*(i.val+430)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_28_460 : ∀ i:Fin 30, quotCertificate198 28 228523603 (6*(i.val+460)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_28_490 : ∀ i:Fin 30, quotCertificate198 28 228523603 (6*(i.val+490)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_28_520 : ∀ i:Fin 30, quotCertificate198 28 228523603 (6*(i.val+520)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_28_550 : ∀ i:Fin 10, quotCertificate198 28 228523603 (6*(i.val+550)) := by decide
-private theorem cert198_28 (d:ℕ)(h0:2040 ≤ d)(h1:d < 3360)(h6:6∣d):quotCertificate198 28 228523603 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_28_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 28 228523603) (show 6*((j-340)+340)=d by omega)) H
-  by_cases H370:j < 400
-  · have H:=qc198_28_370 ⟨j-370,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 28 228523603) (show 6*((j-370)+370)=d by omega)) H
-  by_cases H400:j < 430
-  · have H:=qc198_28_400 ⟨j-400,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 28 228523603) (show 6*((j-400)+400)=d by omega)) H
-  by_cases H430:j < 460
-  · have H:=qc198_28_430 ⟨j-430,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 28 228523603) (show 6*((j-430)+430)=d by omega)) H
-  by_cases H460:j < 490
-  · have H:=qc198_28_460 ⟨j-460,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 28 228523603) (show 6*((j-460)+460)=d by omega)) H
-  by_cases H490:j < 520
-  · have H:=qc198_28_490 ⟨j-490,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 28 228523603) (show 6*((j-490)+490)=d by omega)) H
-  by_cases H520:j < 550
-  · have H:=qc198_28_520 ⟨j-520,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 28 228523603) (show 6*((j-520)+520)=d by omega)) H
-  have H:=qc198_28_550 ⟨j-550,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 28 228523603) (show 6*((j-550)+550)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_30_340 : ∀ i:Fin 30, quotCertificate198 30 1033829971 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_30_370 : ∀ i:Fin 30, quotCertificate198 30 1033829971 (6*(i.val+370)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_30_400 : ∀ i:Fin 30, quotCertificate198 30 1033829971 (6*(i.val+400)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_30_430 : ∀ i:Fin 30, quotCertificate198 30 1033829971 (6*(i.val+430)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_30_460 : ∀ i:Fin 30, quotCertificate198 30 1033829971 (6*(i.val+460)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_30_490 : ∀ i:Fin 30, quotCertificate198 30 1033829971 (6*(i.val+490)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_30_520 : ∀ i:Fin 30, quotCertificate198 30 1033829971 (6*(i.val+520)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_30_550 : ∀ i:Fin 30, quotCertificate198 30 1033829971 (6*(i.val+550)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_30_580 : ∀ i:Fin 20, quotCertificate198 30 1033829971 (6*(i.val+580)) := by decide
-private theorem cert198_30 (d:ℕ)(h0:2040 ≤ d)(h1:d < 3600)(h6:6∣d):quotCertificate198 30 1033829971 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_30_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 30 1033829971) (show 6*((j-340)+340)=d by omega)) H
-  by_cases H370:j < 400
-  · have H:=qc198_30_370 ⟨j-370,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 30 1033829971) (show 6*((j-370)+370)=d by omega)) H
-  by_cases H400:j < 430
-  · have H:=qc198_30_400 ⟨j-400,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 30 1033829971) (show 6*((j-400)+400)=d by omega)) H
-  by_cases H430:j < 460
-  · have H:=qc198_30_430 ⟨j-430,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 30 1033829971) (show 6*((j-430)+430)=d by omega)) H
-  by_cases H460:j < 490
-  · have H:=qc198_30_460 ⟨j-460,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 30 1033829971) (show 6*((j-460)+460)=d by omega)) H
-  by_cases H490:j < 520
-  · have H:=qc198_30_490 ⟨j-490,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 30 1033829971) (show 6*((j-490)+490)=d by omega)) H
-  by_cases H520:j < 550
-  · have H:=qc198_30_520 ⟨j-520,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 30 1033829971) (show 6*((j-520)+520)=d by omega)) H
-  by_cases H550:j < 580
-  · have H:=qc198_30_550 ⟨j-550,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 30 1033829971) (show 6*((j-550)+550)=d by omega)) H
-  have H:=qc198_30_580 ⟨j-580,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 30 1033829971) (show 6*((j-580)+580)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_340 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_370 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+370)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_400 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+400)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_430 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+430)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_460 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+460)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_490 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+490)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_520 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+520)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_550 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+550)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_580 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+580)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_32_610 : ∀ i:Fin 30, quotCertificate198 32 4255055443 (6*(i.val+610)) := by decide
-private theorem cert198_32 (d:ℕ)(h0:2040 ≤ d)(h1:d < 3840)(h6:6∣d):quotCertificate198 32 4255055443 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_32_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-340)+340)=d by omega)) H
-  by_cases H370:j < 400
-  · have H:=qc198_32_370 ⟨j-370,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-370)+370)=d by omega)) H
-  by_cases H400:j < 430
-  · have H:=qc198_32_400 ⟨j-400,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-400)+400)=d by omega)) H
-  by_cases H430:j < 460
-  · have H:=qc198_32_430 ⟨j-430,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-430)+430)=d by omega)) H
-  by_cases H460:j < 490
-  · have H:=qc198_32_460 ⟨j-460,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-460)+460)=d by omega)) H
-  by_cases H490:j < 520
-  · have H:=qc198_32_490 ⟨j-490,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-490)+490)=d by omega)) H
-  by_cases H520:j < 550
-  · have H:=qc198_32_520 ⟨j-520,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-520)+520)=d by omega)) H
-  by_cases H550:j < 580
-  · have H:=qc198_32_550 ⟨j-550,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-550)+550)=d by omega)) H
-  by_cases H580:j < 610
-  · have H:=qc198_32_580 ⟨j-580,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-580)+580)=d by omega)) H
-  have H:=qc198_32_610 ⟨j-610,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 32 4255055443) (show 6*((j-610)+610)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_340 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_370 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+370)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_400 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+400)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_430 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+430)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_460 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+460)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_490 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+490)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_520 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+520)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_550 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+550)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_580 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+580)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_610 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+610)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_640 : ∀ i:Fin 30, quotCertificate198 34 12844990035 (6*(i.val+640)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_34_670 : ∀ i:Fin 10, quotCertificate198 34 12844990035 (6*(i.val+670)) := by decide
-private theorem cert198_34 (d:ℕ)(h0:2040 ≤ d)(h1:d < 4080)(h6:6∣d):quotCertificate198 34 12844990035 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_34_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-340)+340)=d by omega)) H
-  by_cases H370:j < 400
-  · have H:=qc198_34_370 ⟨j-370,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-370)+370)=d by omega)) H
-  by_cases H400:j < 430
-  · have H:=qc198_34_400 ⟨j-400,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-400)+400)=d by omega)) H
-  by_cases H430:j < 460
-  · have H:=qc198_34_430 ⟨j-430,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-430)+430)=d by omega)) H
-  by_cases H460:j < 490
-  · have H:=qc198_34_460 ⟨j-460,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-460)+460)=d by omega)) H
-  by_cases H490:j < 520
-  · have H:=qc198_34_490 ⟨j-490,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-490)+490)=d by omega)) H
-  by_cases H520:j < 550
-  · have H:=qc198_34_520 ⟨j-520,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-520)+520)=d by omega)) H
-  by_cases H550:j < 580
-  · have H:=qc198_34_550 ⟨j-550,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-550)+550)=d by omega)) H
-  by_cases H580:j < 610
-  · have H:=qc198_34_580 ⟨j-580,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-580)+580)=d by omega)) H
-  by_cases H610:j < 640
-  · have H:=qc198_34_610 ⟨j-610,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-610)+610)=d by omega)) H
-  by_cases H640:j < 670
-  · have H:=qc198_34_640 ⟨j-640,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-640)+640)=d by omega)) H
-  have H:=qc198_34_670 ⟨j-670,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 34 12844990035) (show 6*((j-670)+670)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_340 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_370 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+370)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_400 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+400)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_430 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+430)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_460 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+460)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_490 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+490)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_520 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+520)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_550 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+550)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_580 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+580)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_610 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+610)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_640 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+640)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_670 : ∀ i:Fin 30, quotCertificate198 36 30024859219 (6*(i.val+670)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_36_700 : ∀ i:Fin 20, quotCertificate198 36 30024859219 (6*(i.val+700)) := by decide
-private theorem cert198_36 (d:ℕ)(h0:2040 ≤ d)(h1:d < 4320)(h6:6∣d):quotCertificate198 36 30024859219 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_36_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-340)+340)=d by omega)) H
-  by_cases H370:j < 400
-  · have H:=qc198_36_370 ⟨j-370,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-370)+370)=d by omega)) H
-  by_cases H400:j < 430
-  · have H:=qc198_36_400 ⟨j-400,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-400)+400)=d by omega)) H
-  by_cases H430:j < 460
-  · have H:=qc198_36_430 ⟨j-430,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-430)+430)=d by omega)) H
-  by_cases H460:j < 490
-  · have H:=qc198_36_460 ⟨j-460,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-460)+460)=d by omega)) H
-  by_cases H490:j < 520
-  · have H:=qc198_36_490 ⟨j-490,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-490)+490)=d by omega)) H
-  by_cases H520:j < 550
-  · have H:=qc198_36_520 ⟨j-520,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-520)+520)=d by omega)) H
-  by_cases H550:j < 580
-  · have H:=qc198_36_550 ⟨j-550,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-550)+550)=d by omega)) H
-  by_cases H580:j < 610
-  · have H:=qc198_36_580 ⟨j-580,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-580)+580)=d by omega)) H
-  by_cases H610:j < 640
-  · have H:=qc198_36_610 ⟨j-610,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-610)+610)=d by omega)) H
-  by_cases H640:j < 670
-  · have H:=qc198_36_640 ⟨j-640,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-640)+640)=d by omega)) H
-  by_cases H670:j < 700
-  · have H:=qc198_36_670 ⟨j-670,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-670)+670)=d by omega)) H
-  have H:=qc198_36_700 ⟨j-700,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 36 30024859219) (show 6*((j-700)+700)=d by omega)) H
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_340 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+340)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_370 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+370)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_400 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+400)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_430 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+430)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_460 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+460)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_490 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+490)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_520 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+520)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_550 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+550)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_580 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+580)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_610 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+610)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_640 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+640)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_670 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+670)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_700 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+700)) := by decide
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 3000000 in
-private theorem qc198_38_730 : ∀ i:Fin 30, quotCertificate198 38 30024859219 (6*(i.val+730)) := by decide
-private theorem cert198_38 (d:ℕ)(h0:2040 ≤ d)(h1:d < 4560)(h6:6∣d):quotCertificate198 38 30024859219 d := by
-  obtain ⟨j,hj⟩:=h6
-  by_cases H340:j < 370
-  · have H:=qc198_38_340 ⟨j-340,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-340)+340)=d by omega)) H
-  by_cases H370:j < 400
-  · have H:=qc198_38_370 ⟨j-370,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-370)+370)=d by omega)) H
-  by_cases H400:j < 430
-  · have H:=qc198_38_400 ⟨j-400,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-400)+400)=d by omega)) H
-  by_cases H430:j < 460
-  · have H:=qc198_38_430 ⟨j-430,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-430)+430)=d by omega)) H
-  by_cases H460:j < 490
-  · have H:=qc198_38_460 ⟨j-460,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-460)+460)=d by omega)) H
-  by_cases H490:j < 520
-  · have H:=qc198_38_490 ⟨j-490,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-490)+490)=d by omega)) H
-  by_cases H520:j < 550
-  · have H:=qc198_38_520 ⟨j-520,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-520)+520)=d by omega)) H
-  by_cases H550:j < 580
-  · have H:=qc198_38_550 ⟨j-550,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-550)+550)=d by omega)) H
-  by_cases H580:j < 610
-  · have H:=qc198_38_580 ⟨j-580,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-580)+580)=d by omega)) H
-  by_cases H610:j < 640
-  · have H:=qc198_38_610 ⟨j-610,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-610)+610)=d by omega)) H
-  by_cases H640:j < 670
-  · have H:=qc198_38_640 ⟨j-640,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-640)+640)=d by omega)) H
-  by_cases H670:j < 700
-  · have H:=qc198_38_670 ⟨j-670,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-670)+670)=d by omega)) H
-  by_cases H700:j < 730
-  · have H:=qc198_38_700 ⟨j-700,by omega⟩
-    exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-700)+700)=d by omega)) H
-  have H:=qc198_38_730 ⟨j-730,by omega⟩
-  exact Eq.mp (congrArg (quotCertificate198 38 30024859219) (show 6*((j-730)+730)=d by omega)) H
+private theorem cert_block199 (k w a n j:ℕ)
+    (h0:a ≤ j)(h1:j < a+n)
+    (h:(List.range n).all (fun i=>quotCertificate199 k w (6*(i+a)))=true):
+    quotCertificate199 k w (6*j)=true := by
+  have H:=List.all_eq_true.mp h (j-a) (List.mem_range.mpr (show j-a < n by omega))
+  rwa[show j-a+a=j by omega] at H
 
-theorem large_gap198 {r p k:ℕ}(hr:4096 ≤ r)(hro:Odd r)
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_340 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_345 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+345)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_350 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+350)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_355 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+355)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_360 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+360)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_365 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+365)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_370 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+370)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_375 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+375)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_380 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+380)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_385 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+385)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_390 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+390)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_10_395 : (List.range 5).all (fun i=>quotCertificate199 10 1619 (6*(i+395)))=true := by decide
+private theorem cert199_10 (d:ℕ)(h0:2040 ≤ d)(h1:d < 2400)(h6:6∣d):quotCertificate199 10 1619 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 345
+  · exact cert_block199 10 1619 340 5 j (by omega) (by omega) qc199_10_340
+  by_cases H345:j < 350
+  · exact cert_block199 10 1619 345 5 j (by omega) (by omega) qc199_10_345
+  by_cases H350:j < 355
+  · exact cert_block199 10 1619 350 5 j (by omega) (by omega) qc199_10_350
+  by_cases H355:j < 360
+  · exact cert_block199 10 1619 355 5 j (by omega) (by omega) qc199_10_355
+  by_cases H360:j < 365
+  · exact cert_block199 10 1619 360 5 j (by omega) (by omega) qc199_10_360
+  by_cases H365:j < 370
+  · exact cert_block199 10 1619 365 5 j (by omega) (by omega) qc199_10_365
+  by_cases H370:j < 375
+  · exact cert_block199 10 1619 370 5 j (by omega) (by omega) qc199_10_370
+  by_cases H375:j < 380
+  · exact cert_block199 10 1619 375 5 j (by omega) (by omega) qc199_10_375
+  by_cases H380:j < 385
+  · exact cert_block199 10 1619 380 5 j (by omega) (by omega) qc199_10_380
+  by_cases H385:j < 390
+  · exact cert_block199 10 1619 385 5 j (by omega) (by omega) qc199_10_385
+  by_cases H390:j < 395
+  · exact cert_block199 10 1619 390 5 j (by omega) (by omega) qc199_10_390
+  exact cert_block199 10 1619 395 5 j (by omega) (by omega) qc199_10_395
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_340 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_350 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+350)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_360 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+360)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_370 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+370)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_380 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+380)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_390 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+390)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_400 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+400)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_410 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+410)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_420 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+420)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_430 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+430)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_440 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_450 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+450)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_460 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+460)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_12_470 : (List.range 10).all (fun i=>quotCertificate199 12 7763 (6*(i+470)))=true := by decide
+private theorem cert199_12 (d:ℕ)(h0:2040 ≤ d)(h1:d < 2880)(h6:6∣d):quotCertificate199 12 7763 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 350
+  · exact cert_block199 12 7763 340 10 j (by omega) (by omega) qc199_12_340
+  by_cases H350:j < 360
+  · exact cert_block199 12 7763 350 10 j (by omega) (by omega) qc199_12_350
+  by_cases H360:j < 370
+  · exact cert_block199 12 7763 360 10 j (by omega) (by omega) qc199_12_360
+  by_cases H370:j < 380
+  · exact cert_block199 12 7763 370 10 j (by omega) (by omega) qc199_12_370
+  by_cases H380:j < 390
+  · exact cert_block199 12 7763 380 10 j (by omega) (by omega) qc199_12_380
+  by_cases H390:j < 400
+  · exact cert_block199 12 7763 390 10 j (by omega) (by omega) qc199_12_390
+  by_cases H400:j < 410
+  · exact cert_block199 12 7763 400 10 j (by omega) (by omega) qc199_12_400
+  by_cases H410:j < 420
+  · exact cert_block199 12 7763 410 10 j (by omega) (by omega) qc199_12_410
+  by_cases H420:j < 430
+  · exact cert_block199 12 7763 420 10 j (by omega) (by omega) qc199_12_420
+  by_cases H430:j < 440
+  · exact cert_block199 12 7763 430 10 j (by omega) (by omega) qc199_12_430
+  by_cases H440:j < 450
+  · exact cert_block199 12 7763 440 10 j (by omega) (by omega) qc199_12_440
+  by_cases H450:j < 460
+  · exact cert_block199 12 7763 450 10 j (by omega) (by omega) qc199_12_450
+  by_cases H460:j < 470
+  · exact cert_block199 12 7763 460 10 j (by omega) (by omega) qc199_12_460
+  exact cert_block199 12 7763 470 10 j (by omega) (by omega) qc199_12_470
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_14_340 : (List.range 30).all (fun i=>quotCertificate199 14 32339 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_14_370 : (List.range 30).all (fun i=>quotCertificate199 14 32339 (6*(i+370)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_14_400 : (List.range 30).all (fun i=>quotCertificate199 14 32339 (6*(i+400)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_14_430 : (List.range 30).all (fun i=>quotCertificate199 14 32339 (6*(i+430)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_14_460 : (List.range 30).all (fun i=>quotCertificate199 14 32339 (6*(i+460)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_14_490 : (List.range 30).all (fun i=>quotCertificate199 14 32339 (6*(i+490)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_14_520 : (List.range 30).all (fun i=>quotCertificate199 14 32339 (6*(i+520)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_14_550 : (List.range 10).all (fun i=>quotCertificate199 14 32339 (6*(i+550)))=true := by decide
+private theorem cert199_14 (d:ℕ)(h0:2040 ≤ d)(h1:d < 3360)(h6:6∣d):quotCertificate199 14 32339 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 370
+  · exact cert_block199 14 32339 340 30 j (by omega) (by omega) qc199_14_340
+  by_cases H370:j < 400
+  · exact cert_block199 14 32339 370 30 j (by omega) (by omega) qc199_14_370
+  by_cases H400:j < 430
+  · exact cert_block199 14 32339 400 30 j (by omega) (by omega) qc199_14_400
+  by_cases H430:j < 460
+  · exact cert_block199 14 32339 430 30 j (by omega) (by omega) qc199_14_430
+  by_cases H460:j < 490
+  · exact cert_block199 14 32339 460 30 j (by omega) (by omega) qc199_14_460
+  by_cases H490:j < 520
+  · exact cert_block199 14 32339 490 30 j (by omega) (by omega) qc199_14_490
+  by_cases H520:j < 550
+  · exact cert_block199 14 32339 520 30 j (by omega) (by omega) qc199_14_520
+  exact cert_block199 14 32339 550 10 j (by omega) (by omega) qc199_14_550
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_16_340 : (List.range 100).all (fun i=>quotCertificate199 16 130643 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_16_440 : (List.range 100).all (fun i=>quotCertificate199 16 130643 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_16_540 : (List.range 100).all (fun i=>quotCertificate199 16 130643 (6*(i+540)))=true := by decide
+private theorem cert199_16 (d:ℕ)(h0:2040 ≤ d)(h1:d < 3840)(h6:6∣d):quotCertificate199 16 130643 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 16 130643 340 100 j (by omega) (by omega) qc199_16_340
+  by_cases H440:j < 540
+  · exact cert_block199 16 130643 440 100 j (by omega) (by omega) qc199_16_440
+  exact cert_block199 16 130643 540 100 j (by omega) (by omega) qc199_16_540
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_18_340 : (List.range 100).all (fun i=>quotCertificate199 18 720467 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_18_440 : (List.range 100).all (fun i=>quotCertificate199 18 720467 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_18_540 : (List.range 100).all (fun i=>quotCertificate199 18 720467 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_18_640 : (List.range 80).all (fun i=>quotCertificate199 18 720467 (6*(i+640)))=true := by decide
+private theorem cert199_18 (d:ℕ)(h0:2040 ≤ d)(h1:d < 4320)(h6:6∣d):quotCertificate199 18 720467 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 18 720467 340 100 j (by omega) (by omega) qc199_18_340
+  by_cases H440:j < 540
+  · exact cert_block199 18 720467 440 100 j (by omega) (by omega) qc199_18_440
+  by_cases H540:j < 640
+  · exact cert_block199 18 720467 540 100 j (by omega) (by omega) qc199_18_540
+  exact cert_block199 18 720467 640 80 j (by omega) (by omega) qc199_18_640
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_20_340 : (List.range 100).all (fun i=>quotCertificate199 20 3079763 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_20_440 : (List.range 100).all (fun i=>quotCertificate199 20 3079763 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_20_540 : (List.range 100).all (fun i=>quotCertificate199 20 3079763 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_20_640 : (List.range 100).all (fun i=>quotCertificate199 20 3079763 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_20_740 : (List.range 60).all (fun i=>quotCertificate199 20 3079763 (6*(i+740)))=true := by decide
+private theorem cert199_20 (d:ℕ)(h0:2040 ≤ d)(h1:d < 4800)(h6:6∣d):quotCertificate199 20 3079763 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 20 3079763 340 100 j (by omega) (by omega) qc199_20_340
+  by_cases H440:j < 540
+  · exact cert_block199 20 3079763 440 100 j (by omega) (by omega) qc199_20_440
+  by_cases H540:j < 640
+  · exact cert_block199 20 3079763 540 100 j (by omega) (by omega) qc199_20_540
+  by_cases H640:j < 740
+  · exact cert_block199 20 3079763 640 100 j (by omega) (by omega) qc199_20_640
+  exact cert_block199 20 3079763 740 60 j (by omega) (by omega) qc199_20_740
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_22_340 : (List.range 100).all (fun i=>quotCertificate199 22 6225491 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_22_440 : (List.range 100).all (fun i=>quotCertificate199 22 6225491 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_22_540 : (List.range 100).all (fun i=>quotCertificate199 22 6225491 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_22_640 : (List.range 100).all (fun i=>quotCertificate199 22 6225491 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_22_740 : (List.range 100).all (fun i=>quotCertificate199 22 6225491 (6*(i+740)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_22_840 : (List.range 40).all (fun i=>quotCertificate199 22 6225491 (6*(i+840)))=true := by decide
+private theorem cert199_22 (d:ℕ)(h0:2040 ≤ d)(h1:d < 5280)(h6:6∣d):quotCertificate199 22 6225491 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 22 6225491 340 100 j (by omega) (by omega) qc199_22_340
+  by_cases H440:j < 540
+  · exact cert_block199 22 6225491 440 100 j (by omega) (by omega) qc199_22_440
+  by_cases H540:j < 640
+  · exact cert_block199 22 6225491 540 100 j (by omega) (by omega) qc199_22_540
+  by_cases H640:j < 740
+  · exact cert_block199 22 6225491 640 100 j (by omega) (by omega) qc199_22_640
+  by_cases H740:j < 840
+  · exact cert_block199 22 6225491 740 100 j (by omega) (by omega) qc199_22_740
+  exact cert_block199 22 6225491 840 40 j (by omega) (by omega) qc199_22_840
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_24_340 : (List.range 100).all (fun i=>quotCertificate199 24 43974227 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_24_440 : (List.range 100).all (fun i=>quotCertificate199 24 43974227 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_24_540 : (List.range 100).all (fun i=>quotCertificate199 24 43974227 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_24_640 : (List.range 100).all (fun i=>quotCertificate199 24 43974227 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_24_740 : (List.range 100).all (fun i=>quotCertificate199 24 43974227 (6*(i+740)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_24_840 : (List.range 100).all (fun i=>quotCertificate199 24 43974227 (6*(i+840)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_24_940 : (List.range 20).all (fun i=>quotCertificate199 24 43974227 (6*(i+940)))=true := by decide
+private theorem cert199_24 (d:ℕ)(h0:2040 ≤ d)(h1:d < 5760)(h6:6∣d):quotCertificate199 24 43974227 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 24 43974227 340 100 j (by omega) (by omega) qc199_24_340
+  by_cases H440:j < 540
+  · exact cert_block199 24 43974227 440 100 j (by omega) (by omega) qc199_24_440
+  by_cases H540:j < 640
+  · exact cert_block199 24 43974227 540 100 j (by omega) (by omega) qc199_24_540
+  by_cases H640:j < 740
+  · exact cert_block199 24 43974227 640 100 j (by omega) (by omega) qc199_24_640
+  by_cases H740:j < 840
+  · exact cert_block199 24 43974227 740 100 j (by omega) (by omega) qc199_24_740
+  by_cases H840:j < 940
+  · exact cert_block199 24 43974227 840 100 j (by omega) (by omega) qc199_24_840
+  exact cert_block199 24 43974227 940 20 j (by omega) (by omega) qc199_24_940
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_26_340 : (List.range 100).all (fun i=>quotCertificate199 26 94305875 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_26_440 : (List.range 100).all (fun i=>quotCertificate199 26 94305875 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_26_540 : (List.range 100).all (fun i=>quotCertificate199 26 94305875 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_26_640 : (List.range 100).all (fun i=>quotCertificate199 26 94305875 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_26_740 : (List.range 100).all (fun i=>quotCertificate199 26 94305875 (6*(i+740)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_26_840 : (List.range 100).all (fun i=>quotCertificate199 26 94305875 (6*(i+840)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_26_940 : (List.range 100).all (fun i=>quotCertificate199 26 94305875 (6*(i+940)))=true := by decide
+private theorem cert199_26 (d:ℕ)(h0:2040 ≤ d)(h1:d < 6240)(h6:6∣d):quotCertificate199 26 94305875 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 26 94305875 340 100 j (by omega) (by omega) qc199_26_340
+  by_cases H440:j < 540
+  · exact cert_block199 26 94305875 440 100 j (by omega) (by omega) qc199_26_440
+  by_cases H540:j < 640
+  · exact cert_block199 26 94305875 540 100 j (by omega) (by omega) qc199_26_540
+  by_cases H640:j < 740
+  · exact cert_block199 26 94305875 640 100 j (by omega) (by omega) qc199_26_640
+  by_cases H740:j < 840
+  · exact cert_block199 26 94305875 740 100 j (by omega) (by omega) qc199_26_740
+  by_cases H840:j < 940
+  · exact cert_block199 26 94305875 840 100 j (by omega) (by omega) qc199_26_840
+  exact cert_block199 26 94305875 940 100 j (by omega) (by omega) qc199_26_940
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_28_340 : (List.range 100).all (fun i=>quotCertificate199 28 496959059 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_28_440 : (List.range 100).all (fun i=>quotCertificate199 28 496959059 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_28_540 : (List.range 100).all (fun i=>quotCertificate199 28 496959059 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_28_640 : (List.range 100).all (fun i=>quotCertificate199 28 496959059 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_28_740 : (List.range 100).all (fun i=>quotCertificate199 28 496959059 (6*(i+740)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_28_840 : (List.range 100).all (fun i=>quotCertificate199 28 496959059 (6*(i+840)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_28_940 : (List.range 100).all (fun i=>quotCertificate199 28 496959059 (6*(i+940)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_28_1040 : (List.range 80).all (fun i=>quotCertificate199 28 496959059 (6*(i+1040)))=true := by decide
+private theorem cert199_28 (d:ℕ)(h0:2040 ≤ d)(h1:d < 6720)(h6:6∣d):quotCertificate199 28 496959059 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 28 496959059 340 100 j (by omega) (by omega) qc199_28_340
+  by_cases H440:j < 540
+  · exact cert_block199 28 496959059 440 100 j (by omega) (by omega) qc199_28_440
+  by_cases H540:j < 640
+  · exact cert_block199 28 496959059 540 100 j (by omega) (by omega) qc199_28_540
+  by_cases H640:j < 740
+  · exact cert_block199 28 496959059 640 100 j (by omega) (by omega) qc199_28_640
+  by_cases H740:j < 840
+  · exact cert_block199 28 496959059 740 100 j (by omega) (by omega) qc199_28_740
+  by_cases H840:j < 940
+  · exact cert_block199 28 496959059 840 100 j (by omega) (by omega) qc199_28_840
+  by_cases H940:j < 1040
+  · exact cert_block199 28 496959059 940 100 j (by omega) (by omega) qc199_28_940
+  exact cert_block199 28 496959059 1040 80 j (by omega) (by omega) qc199_28_1040
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_30_340 : (List.range 100).all (fun i=>quotCertificate199 30 2107571795 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_30_440 : (List.range 100).all (fun i=>quotCertificate199 30 2107571795 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_30_540 : (List.range 100).all (fun i=>quotCertificate199 30 2107571795 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_30_640 : (List.range 100).all (fun i=>quotCertificate199 30 2107571795 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_30_740 : (List.range 100).all (fun i=>quotCertificate199 30 2107571795 (6*(i+740)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_30_840 : (List.range 100).all (fun i=>quotCertificate199 30 2107571795 (6*(i+840)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_30_940 : (List.range 100).all (fun i=>quotCertificate199 30 2107571795 (6*(i+940)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_30_1040 : (List.range 100).all (fun i=>quotCertificate199 30 2107571795 (6*(i+1040)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_30_1140 : (List.range 60).all (fun i=>quotCertificate199 30 2107571795 (6*(i+1140)))=true := by decide
+private theorem cert199_30 (d:ℕ)(h0:2040 ≤ d)(h1:d < 7200)(h6:6∣d):quotCertificate199 30 2107571795 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 30 2107571795 340 100 j (by omega) (by omega) qc199_30_340
+  by_cases H440:j < 540
+  · exact cert_block199 30 2107571795 440 100 j (by omega) (by omega) qc199_30_440
+  by_cases H540:j < 640
+  · exact cert_block199 30 2107571795 540 100 j (by omega) (by omega) qc199_30_540
+  by_cases H640:j < 740
+  · exact cert_block199 30 2107571795 640 100 j (by omega) (by omega) qc199_30_640
+  by_cases H740:j < 840
+  · exact cert_block199 30 2107571795 740 100 j (by omega) (by omega) qc199_30_740
+  by_cases H840:j < 940
+  · exact cert_block199 30 2107571795 840 100 j (by omega) (by omega) qc199_30_840
+  by_cases H940:j < 1040
+  · exact cert_block199 30 2107571795 940 100 j (by omega) (by omega) qc199_30_940
+  by_cases H1040:j < 1140
+  · exact cert_block199 30 2107571795 1040 100 j (by omega) (by omega) qc199_30_1040
+  exact cert_block199 30 2107571795 1140 60 j (by omega) (by omega) qc199_30_1140
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_340 : (List.range 100).all (fun i=>quotCertificate199 32 8550022739 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_440 : (List.range 100).all (fun i=>quotCertificate199 32 8550022739 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_540 : (List.range 100).all (fun i=>quotCertificate199 32 8550022739 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_640 : (List.range 100).all (fun i=>quotCertificate199 32 8550022739 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_740 : (List.range 100).all (fun i=>quotCertificate199 32 8550022739 (6*(i+740)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_840 : (List.range 100).all (fun i=>quotCertificate199 32 8550022739 (6*(i+840)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_940 : (List.range 100).all (fun i=>quotCertificate199 32 8550022739 (6*(i+940)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_1040 : (List.range 100).all (fun i=>quotCertificate199 32 8550022739 (6*(i+1040)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_1140 : (List.range 100).all (fun i=>quotCertificate199 32 8550022739 (6*(i+1140)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_32_1240 : (List.range 40).all (fun i=>quotCertificate199 32 8550022739 (6*(i+1240)))=true := by decide
+private theorem cert199_32 (d:ℕ)(h0:2040 ≤ d)(h1:d < 7680)(h6:6∣d):quotCertificate199 32 8550022739 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 32 8550022739 340 100 j (by omega) (by omega) qc199_32_340
+  by_cases H440:j < 540
+  · exact cert_block199 32 8550022739 440 100 j (by omega) (by omega) qc199_32_440
+  by_cases H540:j < 640
+  · exact cert_block199 32 8550022739 540 100 j (by omega) (by omega) qc199_32_540
+  by_cases H640:j < 740
+  · exact cert_block199 32 8550022739 640 100 j (by omega) (by omega) qc199_32_640
+  by_cases H740:j < 840
+  · exact cert_block199 32 8550022739 740 100 j (by omega) (by omega) qc199_32_740
+  by_cases H840:j < 940
+  · exact cert_block199 32 8550022739 840 100 j (by omega) (by omega) qc199_32_840
+  by_cases H940:j < 1040
+  · exact cert_block199 32 8550022739 940 100 j (by omega) (by omega) qc199_32_940
+  by_cases H1040:j < 1140
+  · exact cert_block199 32 8550022739 1040 100 j (by omega) (by omega) qc199_32_1040
+  by_cases H1140:j < 1240
+  · exact cert_block199 32 8550022739 1140 100 j (by omega) (by omega) qc199_32_1140
+  exact cert_block199 32 8550022739 1240 40 j (by omega) (by omega) qc199_32_1240
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_340 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_440 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_540 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_640 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_740 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+740)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_840 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+840)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_940 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+940)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_1040 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+1040)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_1140 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+1140)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_1240 : (List.range 100).all (fun i=>quotCertificate199 34 47204728403 (6*(i+1240)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_34_1340 : (List.range 20).all (fun i=>quotCertificate199 34 47204728403 (6*(i+1340)))=true := by decide
+private theorem cert199_34 (d:ℕ)(h0:2040 ≤ d)(h1:d < 8160)(h6:6∣d):quotCertificate199 34 47204728403 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 34 47204728403 340 100 j (by omega) (by omega) qc199_34_340
+  by_cases H440:j < 540
+  · exact cert_block199 34 47204728403 440 100 j (by omega) (by omega) qc199_34_440
+  by_cases H540:j < 640
+  · exact cert_block199 34 47204728403 540 100 j (by omega) (by omega) qc199_34_540
+  by_cases H640:j < 740
+  · exact cert_block199 34 47204728403 640 100 j (by omega) (by omega) qc199_34_640
+  by_cases H740:j < 840
+  · exact cert_block199 34 47204728403 740 100 j (by omega) (by omega) qc199_34_740
+  by_cases H840:j < 940
+  · exact cert_block199 34 47204728403 840 100 j (by omega) (by omega) qc199_34_840
+  by_cases H940:j < 1040
+  · exact cert_block199 34 47204728403 940 100 j (by omega) (by omega) qc199_34_940
+  by_cases H1040:j < 1140
+  · exact cert_block199 34 47204728403 1040 100 j (by omega) (by omega) qc199_34_1040
+  by_cases H1140:j < 1240
+  · exact cert_block199 34 47204728403 1140 100 j (by omega) (by omega) qc199_34_1140
+  by_cases H1240:j < 1340
+  · exact cert_block199 34 47204728403 1240 100 j (by omega) (by omega) qc199_34_1240
+  exact cert_block199 34 47204728403 1340 20 j (by omega) (by omega) qc199_34_1340
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_340 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_440 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_540 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_640 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_740 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+740)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_840 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+840)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_940 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+940)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_1040 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+1040)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_1140 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+1140)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_1240 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+1240)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_36_1340 : (List.range 100).all (fun i=>quotCertificate199 36 98744335955 (6*(i+1340)))=true := by decide
+private theorem cert199_36 (d:ℕ)(h0:2040 ≤ d)(h1:d < 8640)(h6:6∣d):quotCertificate199 36 98744335955 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 36 98744335955 340 100 j (by omega) (by omega) qc199_36_340
+  by_cases H440:j < 540
+  · exact cert_block199 36 98744335955 440 100 j (by omega) (by omega) qc199_36_440
+  by_cases H540:j < 640
+  · exact cert_block199 36 98744335955 540 100 j (by omega) (by omega) qc199_36_540
+  by_cases H640:j < 740
+  · exact cert_block199 36 98744335955 640 100 j (by omega) (by omega) qc199_36_640
+  by_cases H740:j < 840
+  · exact cert_block199 36 98744335955 740 100 j (by omega) (by omega) qc199_36_740
+  by_cases H840:j < 940
+  · exact cert_block199 36 98744335955 840 100 j (by omega) (by omega) qc199_36_840
+  by_cases H940:j < 1040
+  · exact cert_block199 36 98744335955 940 100 j (by omega) (by omega) qc199_36_940
+  by_cases H1040:j < 1140
+  · exact cert_block199 36 98744335955 1040 100 j (by omega) (by omega) qc199_36_1040
+  by_cases H1140:j < 1240
+  · exact cert_block199 36 98744335955 1140 100 j (by omega) (by omega) qc199_36_1140
+  by_cases H1240:j < 1340
+  · exact cert_block199 36 98744335955 1240 100 j (by omega) (by omega) qc199_36_1240
+  exact cert_block199 36 98744335955 1340 100 j (by omega) (by omega) qc199_36_1340
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_340 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_440 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+440)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_540 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+540)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_640 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+640)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_740 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+740)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_840 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+840)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_940 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+940)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_1040 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+1040)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_1140 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+1140)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_1240 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+1240)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_1340 : (List.range 100).all (fun i=>quotCertificate199 38 304902766163 (6*(i+1340)))=true := by decide
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 15000000 in
+private theorem qc199_38_1440 : (List.range 80).all (fun i=>quotCertificate199 38 304902766163 (6*(i+1440)))=true := by decide
+private theorem cert199_38 (d:ℕ)(h0:2040 ≤ d)(h1:d < 9120)(h6:6∣d):quotCertificate199 38 304902766163 d=true := by
+  obtain ⟨j,hj⟩:=h6
+  rw[hj]
+  by_cases H340:j < 440
+  · exact cert_block199 38 304902766163 340 100 j (by omega) (by omega) qc199_38_340
+  by_cases H440:j < 540
+  · exact cert_block199 38 304902766163 440 100 j (by omega) (by omega) qc199_38_440
+  by_cases H540:j < 640
+  · exact cert_block199 38 304902766163 540 100 j (by omega) (by omega) qc199_38_540
+  by_cases H640:j < 740
+  · exact cert_block199 38 304902766163 640 100 j (by omega) (by omega) qc199_38_640
+  by_cases H740:j < 840
+  · exact cert_block199 38 304902766163 740 100 j (by omega) (by omega) qc199_38_740
+  by_cases H840:j < 940
+  · exact cert_block199 38 304902766163 840 100 j (by omega) (by omega) qc199_38_840
+  by_cases H940:j < 1040
+  · exact cert_block199 38 304902766163 940 100 j (by omega) (by omega) qc199_38_940
+  by_cases H1040:j < 1140
+  · exact cert_block199 38 304902766163 1040 100 j (by omega) (by omega) qc199_38_1040
+  by_cases H1140:j < 1240
+  · exact cert_block199 38 304902766163 1140 100 j (by omega) (by omega) qc199_38_1140
+  by_cases H1240:j < 1340
+  · exact cert_block199 38 304902766163 1240 100 j (by omega) (by omega) qc199_38_1240
+  by_cases H1340:j < 1440
+  · exact cert_block199 38 304902766163 1340 100 j (by omega) (by omega) qc199_38_1340
+  exact cert_block199 38 304902766163 1440 80 j (by omega) (by omega) qc199_38_1440
+
+theorem large_gap199 {r p k:ℕ}(hr:4096 ≤ r)(hrPrime:r.Prime)(hpPrime:p.Prime)(hro:Odd r)(hr3:r%3=2)
     (hrp:r < p)(hk:4 ≤ k)(hEven:Even k)
     (hD:p∣gapCarrier194 (p-r))(hDy:2^k∣primCarrier178 r)
-    (hCap:2040 ≤ p-r)(h6:6∣p-r):120*k ≤ p-r := by
+    (hCap:2040 ≤ p-r)(h6:6∣p-r):240*k ≤ p-r := by
   by_contra! h
-  have hTop:=small_gap_cap198 hr hro hrp hk hD hDy h
-  have hBottom:18 ≤ k:=by omega
+  have hTop:=small_gap_cap199 hr hro hr3 hrp hk hD hDy h
+  have hBottom:9 ≤ k:=by omega
   obtain ⟨j,hj⟩:=hEven
-  have hj0:9 ≤ j:=by omega
+  have hj0:5 ≤ j:=by omega
   have hj1:j ≤ 19:=by omega
   interval_cases j
+  · have E:k=10:=by omega
+    subst k
+    have H:=crt_root199 hro hr3 (by decide:0 < 10) (by decide:Odd 595)
+      (by decide:595 < 2^10) hDy (by decide:2^10∣primCarrier178 595)
+      (by decide:595 ≡ 1619 [MOD 2^10]) (by decide:1619%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 10) (by decide:Odd 1619)
+      (by decide:1619%3=2) (by decide:1619 < 3*2^10) H hD h6
+      (cert199_10 _ hCap h h6)
+  · have E:k=12:=by omega
+    subst k
+    have H:=crt_root199 hro hr3 (by decide:0 < 12) (by decide:Odd 3667)
+      (by decide:3667 < 2^12) hDy (by decide:2^12∣primCarrier178 3667)
+      (by decide:3667 ≡ 7763 [MOD 2^12]) (by decide:7763%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 12) (by decide:Odd 7763)
+      (by decide:7763%3=2) (by decide:7763 < 3*2^12) H hD h6
+      (cert199_12 _ hCap h h6)
+  · have E:k=14:=by omega
+    subst k
+    have H:=crt_root199 hro hr3 (by decide:0 < 14) (by decide:Odd 15955)
+      (by decide:15955 < 2^14) hDy (by decide:2^14∣primCarrier178 15955)
+      (by decide:15955 ≡ 32339 [MOD 2^14]) (by decide:32339%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 14) (by decide:Odd 32339)
+      (by decide:32339%3=2) (by decide:32339 < 3*2^14) H hD h6
+      (cert199_14 _ hCap h h6)
+  · have E:k=16:=by omega
+    subst k
+    have H:=crt_root199 hro hr3 (by decide:0 < 16) (by decide:Odd 65107)
+      (by decide:65107 < 2^16) hDy (by decide:2^16∣primCarrier178 65107)
+      (by decide:65107 ≡ 130643 [MOD 2^16]) (by decide:130643%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 16) (by decide:Odd 130643)
+      (by decide:130643%3=2) (by decide:130643 < 3*2^16) H hD h6
+      (cert199_16 _ hCap h h6)
   · have E:k=18:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 18) (by decide:Odd 196179)
-      (by decide:196179 < 2^18) hro hDy (by decide:2^18∣primCarrier178 196179) hD h6
-      (cert198_18 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 18) (by decide:Odd 196179)
+      (by decide:196179 < 2^18) hDy (by decide:2^18∣primCarrier178 196179)
+      (by decide:196179 ≡ 720467 [MOD 2^18]) (by decide:720467%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 18) (by decide:Odd 720467)
+      (by decide:720467%3=2) (by decide:720467 < 3*2^18) H hD h6
+      (cert199_18 _ hCap h h6)
   · have E:k=20:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 20) (by decide:Odd 982611)
-      (by decide:982611 < 2^20) hro hDy (by decide:2^20∣primCarrier178 982611) hD h6
-      (cert198_20 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 20) (by decide:Odd 982611)
+      (by decide:982611 < 2^20) hDy (by decide:2^20∣primCarrier178 982611)
+      (by decide:982611 ≡ 3079763 [MOD 2^20]) (by decide:3079763%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 20) (by decide:Odd 3079763)
+      (by decide:3079763%3=2) (by decide:3079763 < 3*2^20) H hD h6
+      (cert199_20 _ hCap h h6)
   · have E:k=22:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 22) (by decide:Odd 2031187)
-      (by decide:2031187 < 2^22) hro hDy (by decide:2^22∣primCarrier178 2031187) hD h6
-      (cert198_22 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 22) (by decide:Odd 2031187)
+      (by decide:2031187 < 2^22) hDy (by decide:2^22∣primCarrier178 2031187)
+      (by decide:2031187 ≡ 6225491 [MOD 2^22]) (by decide:6225491%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 22) (by decide:Odd 6225491)
+      (by decide:6225491%3=2) (by decide:6225491 < 3*2^22) H hD h6
+      (cert199_22 _ hCap h h6)
   · have E:k=24:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 24) (by decide:Odd 10419795)
-      (by decide:10419795 < 2^24) hro hDy (by decide:2^24∣primCarrier178 10419795) hD h6
-      (cert198_24 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 24) (by decide:Odd 10419795)
+      (by decide:10419795 < 2^24) hDy (by decide:2^24∣primCarrier178 10419795)
+      (by decide:10419795 ≡ 43974227 [MOD 2^24]) (by decide:43974227%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 24) (by decide:Odd 43974227)
+      (by decide:43974227%3=2) (by decide:43974227 < 3*2^24) H hD h6
+      (cert199_24 _ hCap h h6)
   · have E:k=26:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 26) (by decide:Odd 27197011)
-      (by decide:27197011 < 2^26) hro hDy (by decide:2^26∣primCarrier178 27197011) hD h6
-      (cert198_26 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 26) (by decide:Odd 27197011)
+      (by decide:27197011 < 2^26) hDy (by decide:2^26∣primCarrier178 27197011)
+      (by decide:27197011 ≡ 94305875 [MOD 2^26]) (by decide:94305875%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 26) (by decide:Odd 94305875)
+      (by decide:94305875%3=2) (by decide:94305875 < 3*2^26) H hD h6
+      (cert199_26 _ hCap h h6)
   · have E:k=28:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 28) (by decide:Odd 228523603)
-      (by decide:228523603 < 2^28) hro hDy (by decide:2^28∣primCarrier178 228523603) hD h6
-      (cert198_28 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 28) (by decide:Odd 228523603)
+      (by decide:228523603 < 2^28) hDy (by decide:2^28∣primCarrier178 228523603)
+      (by decide:228523603 ≡ 496959059 [MOD 2^28]) (by decide:496959059%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 28) (by decide:Odd 496959059)
+      (by decide:496959059%3=2) (by decide:496959059 < 3*2^28) H hD h6
+      (cert199_28 _ hCap h h6)
   · have E:k=30:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 30) (by decide:Odd 1033829971)
-      (by decide:1033829971 < 2^30) hro hDy (by decide:2^30∣primCarrier178 1033829971) hD h6
-      (cert198_30 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 30) (by decide:Odd 1033829971)
+      (by decide:1033829971 < 2^30) hDy (by decide:2^30∣primCarrier178 1033829971)
+      (by decide:1033829971 ≡ 2107571795 [MOD 2^30]) (by decide:2107571795%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 30) (by decide:Odd 2107571795)
+      (by decide:2107571795%3=2) (by decide:2107571795 < 3*2^30) H hD h6
+      (cert199_30 _ hCap h h6)
   · have E:k=32:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 32) (by decide:Odd 4255055443)
-      (by decide:4255055443 < 2^32) hro hDy (by decide:2^32∣primCarrier178 4255055443) hD h6
-      (cert198_32 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 32) (by decide:Odd 4255055443)
+      (by decide:4255055443 < 2^32) hDy (by decide:2^32∣primCarrier178 4255055443)
+      (by decide:4255055443 ≡ 8550022739 [MOD 2^32]) (by decide:8550022739%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 32) (by decide:Odd 8550022739)
+      (by decide:8550022739%3=2) (by decide:8550022739 < 3*2^32) H hD h6
+      (cert199_32 _ hCap h h6)
   · have E:k=34:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 34) (by decide:Odd 12844990035)
-      (by decide:12844990035 < 2^34) hro hDy (by decide:2^34∣primCarrier178 12844990035) hD h6
-      (cert198_34 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 34) (by decide:Odd 12844990035)
+      (by decide:12844990035 < 2^34) hDy (by decide:2^34∣primCarrier178 12844990035)
+      (by decide:12844990035 ≡ 47204728403 [MOD 2^34]) (by decide:47204728403%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 34) (by decide:Odd 47204728403)
+      (by decide:47204728403%3=2) (by decide:47204728403 < 3*2^34) H hD h6
+      (cert199_34 _ hCap h h6)
   · have E:k=36:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 36) (by decide:Odd 30024859219)
-      (by decide:30024859219 < 2^36) hro hDy (by decide:2^36∣primCarrier178 30024859219) hD h6
-      (cert198_36 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 36) (by decide:Odd 30024859219)
+      (by decide:30024859219 < 2^36) hDy (by decide:2^36∣primCarrier178 30024859219)
+      (by decide:30024859219 ≡ 98744335955 [MOD 2^36]) (by decide:98744335955%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 36) (by decide:Odd 98744335955)
+      (by decide:98744335955%3=2) (by decide:98744335955 < 3*2^36) H hD h6
+      (cert199_36 _ hCap h h6)
   · have E:k=38:=by omega
     subst k
-    exact quotient_exclusion198 hrp (by decide:0 < 38) (by decide:Odd 30024859219)
-      (by decide:30024859219 < 2^38) hro hDy (by decide:2^38∣primCarrier178 30024859219) hD h6
-      (cert198_38 _ hCap h h6)
+    have H:=crt_root199 hro hr3 (by decide:0 < 38) (by decide:Odd 30024859219)
+      (by decide:30024859219 < 2^38) hDy (by decide:2^38∣primCarrier178 30024859219)
+      (by decide:30024859219 ≡ 304902766163 [MOD 2^38]) (by decide:304902766163%3=2)
+    exact quotient_exclusion199 hr hrPrime hpPrime hrp (by decide:0 < 38) (by decide:Odd 304902766163)
+      (by decide:304902766163%3=2) (by decide:304902766163 < 3*2^38) H hD h6
+      (cert199_38 _ hCap h h6)
 
 end OMA.Cert195
 
@@ -8938,10 +9268,11 @@ def H2 : Prop :=
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
       Pair78.MixedRules184 r p q m ∧
       Pair78.DepthRules185 r p q m ∧ Pair78.BalanceRules187 r p q m ∧ Pair78.SupportRules190 u r p q m ∧ Pair78.DefectRules192 u r m ∧ Pair78.TailRules193 r p q m ∧ Pair78.CubicDefectRules193 r p q m ∧
-      340*m.primeFactors.card ≤ r ∧ 2040 ≤ p-r ∧ 120*m.primeFactors.card ≤ p-r ∧ 60*m.primeFactors.card ≤ p-r ∧
+      340*m.primeFactors.card ≤ r ∧ 2040 ≤ p-r ∧ 240*m.primeFactors.card ≤ p-r ∧ 120*m.primeFactors.card ≤ p-r ∧ 60*m.primeFactors.card ≤ p-r ∧
       r*(p-1) < (p-r)*q ∧ 17*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧
       3*(p-r)*q < 4*r*(p-1) ∧ 45*m.primeFactors.card*q < r*(r-1)+60*m.primeFactors.card*r ∧
-      25*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧ 4*(p-r)*q < 5*r*(p-1)) → False
+      25*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧ 4*(p-r)*q < 5*r*(p-1) ∧
+      36*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧ 5*(p-r)*q < 6*r*(p-1)) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
   intro outside inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc
@@ -8982,12 +9313,14 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
     obtain ⟨_,_,_,_,hLow,_,_⟩ := Pair78.broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab' hphi hsig
     have hGap2040:=OMA.Cert195.gap_2040197 hR hr hrp hp hpq hq hQ3 h4 hr48 h6 hDy hDvd hBM hLow
     have hGap60:=OMA.Cert195.sixty_gap197 hR hrOdd hrp h4 hDvd hDy hGap2040
-    have hGap120:=OMA.Cert195.large_gap198 hR hrOdd hrp h4 hEven hDvd hDy hGap2040 h6
+    have hGap240:=OMA.Cert195.large_gap199 hR hr hp hrOdd hR3 hrp h4 hEven hDvd hDy hGap2040 h6
+    have hGap120:120*m.primeFactors.card ≤ p-r:=by omega
     have hSlope:=Pair78.gap_slope196 hR hrp hpq hCubicDefect.1 hCubicDefect.2.2.2.1
     have hWin:=Pair78.thin_window196 (show 0 < r by omega) hrp hpq h4 hGap60 hCard340 hLow hSlope
     have hWin2:=Pair78.thin_window198 (show 0 < r by omega) hrp hpq h4 hGap120 hCard340 hLow hSlope
+    have hWin3:=Pair78.thin_window199 (show 0 < r by omega) hrp hpq h4 hGap240 hCard340 hLow hSlope
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hR3,hP3,hQ3,hT,hEven,h4,hRules,hCubic,hPrim,hLinear,hNormal,hReflect,hMixed,hDepth,hBalance,hSupport,hDefect,hTail,hCubicDefect,hCard340,hGap2040,hGap120,hGap60,hWin.1,hWin.2.1,hWin.2.2.1,hWin.2.2.2,hWin2⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hR3,hP3,hQ3,hT,hEven,h4,hRules,hCubic,hPrim,hLinear,hNormal,hReflect,hMixed,hDepth,hBalance,hSupport,hDefect,hTail,hCubicDefect,hCard340,hGap2040,hGap240,hGap120,hGap60,hWin.1,hWin.2.1,hWin.2.2.1,hWin.2.2.2,hWin2.1,hWin2.2,hWin3⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R93
