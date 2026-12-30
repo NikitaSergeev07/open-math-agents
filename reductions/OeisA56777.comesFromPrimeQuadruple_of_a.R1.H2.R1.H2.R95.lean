@@ -2,7 +2,7 @@ import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
 Exact elimination of any two missing squarefree cofactor primes in the large ordered two-square sector of A056777. Credit: @para1lel PR #355576, @eruannaarte PR #400643 for the
 overlapping two-square shape and residue bounds. Prior local carrier and
-dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. The exact gcd of the linear content is removed from each determinant, giving primitive slope congruences, pairwise gcd gap divisibility, and a joint pair/triple Vandermonde divisibility at the reduced resultant. A common factor of the product coefficients is automatically squared in the linear content, so the upper base r removes at least r^4 from the resultant. No finite global cutoff or full proof is claimed.
+dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. The exact gcd of the linear content is removed from each determinant, giving primitive slope congruences, pairwise gcd gap divisibility, and a joint pair/triple Vandermonde divisibility at the reduced resultant. A common factor of the product coefficients is automatically squared in the linear content, so the upper base r removes at least r^4 from the resultant. Exact upper-prime content: the upper base r never divides lower u or its totient, so for each missing prime the linear content has r-adic exponent exactly two, the determinant and its gcd content exactly one, and the primitive determinant is coprime to r. Also (Q-U)/(r*g) is an r-unit, and the reduced resultant R0 has exactly the r-adic valuation of c; since its primitive divisors avoid r, at least an additional r³ can be removed from R0 (total r⁷). No finite global cutoff or full proof is claimed.
 Source: https://oeis.org/A056777
 -/
 open scoped BigOperators ArithmeticFunction.sigma
@@ -1085,6 +1085,405 @@ theorem triple_rules205 (S : Finset ℕ) (A β B D γ C : ℕ)
   · push_cast
     exact hSigN
 
+/-- If the quotient of a power of a nonzero base is not divisible by
+that base, there is no further power in the original integer. -/
+private theorem exact_power211 (r a b : ℤ) (k : ℕ) (hr : r≠0)
+    (hE : a=r^k*b) (hNo : ¬r∣b) : ¬r^(k+1)∣a := by
+  rintro ⟨j,hj⟩
+  rw [pow_succ] at hj
+  have E : r^k*(b-r*j)=0 := by linear_combination hj-hE
+  exact hNo ⟨j,sub_eq_zero.mp ((mul_eq_zero.mp E).resolve_left (pow_ne_zero _ hr))⟩
+
+/-- In the actual two-square sector b is exactly once divisible by
+the upper prime r, and g is at least twice divisible. When the
+remaining coefficients and the omitted prime avoid the indicated
+residues, this determines the exact r-adic content of U,Q,J and L. -/
+private def BaseContent211 (r : ℕ) (a b1 d g2 B C X : ℤ) : Prop :=
+  let w:ℤ:=r
+  let b:=w*b1
+  let g:=w^2*g2
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*B-b*C
+  let v:=b*C+g*B-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let J:ℤ:=Int.gcd U Q
+  let L:=e*X^2-h*X+c
+  let D:ℤ:=Int.gcd L J
+  (w∣e ∧ ¬w^2∣e) ∧ (w∣h ∧ ¬w^2∣h) ∧
+  (w^2∣U ∧ ¬w^3∣U) ∧ (w^2∣Q ∧ ¬w^3∣Q) ∧
+  (w^2∣J ∧ ¬w^3∣J) ∧ (w∣L ∧ ¬w^2∣L) ∧
+  (w∣D ∧ ¬w^2∣D) ∧
+  (∀ l : ℤ, L=D*l → ¬w∣l) ∧
+  (∃ K : ℤ, Q-U=w*g*K ∧ ¬w∣K)
+
+private theorem base_content211 (r : ℕ) (a b1 d g2 B C X : ℤ)
+    (hr : r.Prime) (hr3 : 3 < r)
+    (hb1 : ¬(r:ℤ)∣b1) (hd : ¬(r:ℤ)∣d)
+    (hB : ¬(r:ℤ)∣B) (hC : ¬(r:ℤ)∣C)
+    (hX : ¬(r:ℤ)∣X) (hXm : ¬(r:ℤ)∣X-1) :
+    BaseContent211 r a b1 d g2 B C X := by
+  letI : Fact r.Prime := ⟨hr⟩
+  let w:ℤ:=r
+  let b:=w*b1
+  let g:=w^2*g2
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*B-b*C
+  let v:=b*C+g*B-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let J:ℤ:=Int.gcd U Q
+  let L:=e*X^2-h*X+c
+  let D:ℤ:=Int.gcd L J
+  change (w∣e ∧ ¬w^2∣e) ∧ (w∣h ∧ ¬w^2∣h) ∧
+    (w^2∣U ∧ ¬w^3∣U) ∧ (w^2∣Q ∧ ¬w^3∣Q) ∧
+    (w^2∣J ∧ ¬w^3∣J) ∧ (w∣L ∧ ¬w^2∣L) ∧
+    (w∣D ∧ ¬w^2∣D) ∧
+    (∀ l : ℤ,L=D*l → ¬w∣l) ∧
+    (∃ K : ℤ,Q-U=w*g*K ∧ ¬w∣K)
+  let e0:=b1*d+w*g2*a-2*w^2*b1*g2
+  let h0:=b1*d-w*g2*a
+  let c0:=2*w^2*b1*g2
+  let t0:=w*g2*B-b1*C
+  let v0:=b1*C+w*g2*B-c0
+  let U0:=e0*t0+c0*h0
+  let Q0:=c0^2-e0*v0
+  let L0:=e0*X^2-h0*X+c0
+  let K0:=4*b1*g*a-2*e0*B
+  have hw : w≠0 := by dsimp [w];exact_mod_cast hr.ne_zero
+  have he : e=w*e0 := by dsimp [e,e0,b,g];ring
+  have hh : h=w*h0 := by dsimp [h,h0,b,g];ring
+  have hc : c=w*c0 := by dsimp [c,c0,b,g];ring
+  have ht : t=w*t0 := by dsimp [t,t0,b,g];ring
+  have hv : v=w*v0 := by dsimp [v,v0,b,g,c,c0];ring
+  have hUE : U=w^2*U0 := by dsimp only [U,U0];rw [he,ht,hc,hh];ring
+  have hQE : Q=w^2*Q0 := by dsimp only [Q,Q0];rw [hc,he,hv];ring
+  have hLE : L=w*L0 := by dsimp only [L,L0];rw [he,hh,hc];ring
+  have hK : Q-U=w*g*K0 := by dsimp [Q,U,c,h,e,t,v,K0,b,g,e0];ring
+  have zNonzero (n : ℤ) (hn : ¬(r:ℤ)∣n) : (n:ZMod r)≠0 :=
+    fun H=>hn ((ZMod.intCast_zmod_eq_zero_iff_dvd n r).mp H)
+  have noDiv (n : ℤ) (hn : (n:ZMod r)≠0) : ¬w∣n :=
+    fun H=>hn ((ZMod.intCast_zmod_eq_zero_iff_dvd n r).mpr H)
+  have zb:=zNonzero b1 hb1
+  have zd:=zNonzero d hd
+  have zB:=zNonzero B hB
+  have zC:=zNonzero C hC
+  have zX:=zNonzero X hX
+  have zXm:=zNonzero (X-1) hXm
+  push_cast at zXm
+  have ze : (e0:ZMod r)=(b1:ZMod r)*(d:ZMod r) := by simp [e0,w]
+  have zh : (h0:ZMod r)=(b1:ZMod r)*(d:ZMod r) := by simp [h0,w]
+  have zc : (c0:ZMod r)=0 := by simp [c0,w]
+  have zt : (t0:ZMod r)=-(b1:ZMod r)*(C:ZMod r) := by simp [t0,w]
+  have zv : (v0:ZMod r)=(b1:ZMod r)*(C:ZMod r) := by simp [v0,w,c0]
+  have zU : (U0:ZMod r)= -((b1:ZMod r)^2*(d:ZMod r)*(C:ZMod r)) := by
+    dsimp only [U0]
+    push_cast
+    rw [ze,zt,zc,zh]
+    ring
+  have zQ : (Q0:ZMod r)= -((b1:ZMod r)^2*(d:ZMod r)*(C:ZMod r)) := by
+    dsimp only [Q0]
+    push_cast
+    rw [zc,ze,zv]
+    ring
+  have zL : (L0:ZMod r)=(b1:ZMod r)*(d:ZMod r)*(X:ZMod r)*((X:ZMod r)-1) := by
+    dsimp only [L0]
+    push_cast
+    rw [ze,zh,zc]
+    ring
+  have zK : (K0:ZMod r)= -2*(b1:ZMod r)*(d:ZMod r)*(B:ZMod r) := by
+    have zg : (g:ZMod r)=0 := by simp [g,w]
+    dsimp only [K0]
+    push_cast
+    rw [ze,zg]
+    ring
+  have zr2 : (2:ZMod r)≠0 := by
+    intro H
+    have H' : r∣2 := (ZMod.natCast_eq_zero_iff 2 r).mp (by simpa using H)
+    have J' := Nat.le_of_dvd (by decide : 0 < 2) H'
+    omega
+  have hEN := noDiv e0 (by rw [ze];exact mul_ne_zero zb zd)
+  have hHN := noDiv h0 (by rw [zh];exact mul_ne_zero zb zd)
+  have hUN := noDiv U0 (by rw [zU];exact neg_ne_zero.mpr (mul_ne_zero (mul_ne_zero (pow_ne_zero _ zb) zd) zC))
+  have hQN := noDiv Q0 (by rw [zQ];exact neg_ne_zero.mpr (mul_ne_zero (mul_ne_zero (pow_ne_zero _ zb) zd) zC))
+  have hLN := noDiv L0 (by rw [zL];exact mul_ne_zero (mul_ne_zero (mul_ne_zero zb zd) zX) zXm)
+  have hKN := noDiv K0 (by rw [zK];exact mul_ne_zero (mul_ne_zero (mul_ne_zero (neg_ne_zero.mpr zr2) zb) zd) zB)
+  have hDVe : w∣e := ⟨e0,he⟩
+  have hDVh : w∣h := ⟨h0,hh⟩
+  have hDVU : w^2∣U := ⟨U0,hUE⟩
+  have hDVQ : w^2∣Q := ⟨Q0,hQE⟩
+  have hDVL : w∣L := ⟨L0,hLE⟩
+  have hNoE : ¬w^2∣e := by simpa using exact_power211 w e e0 1 hw (by simpa using he) hEN
+  have hNoH : ¬w^2∣h := by simpa using exact_power211 w h h0 1 hw (by simpa using hh) hHN
+  have hNoU : ¬w^3∣U := exact_power211 w U U0 2 hw hUE hUN
+  have hNoQ : ¬w^3∣Q := exact_power211 w Q Q0 2 hw hQE hQN
+  have hNoL : ¬w^2∣L := by simpa using exact_power211 w L L0 1 hw (by simpa using hLE) hLN
+  have hDVJ : w^2∣J := Int.dvd_coe_gcd hDVU hDVQ
+  have hNoJ : ¬w^3∣J := fun H=>hNoU (H.trans (Int.gcd_dvd_left U Q))
+  have hwJ : w∣J := (show w∣w^2 by exact ⟨w,by ring⟩).trans hDVJ
+  have hDVD : w∣D := Int.dvd_coe_gcd hDVL hwJ
+  have hNoD : ¬w^2∣D := fun H=>hNoL (H.trans (Int.gcd_dvd_left L J))
+  have hNoQuot (l : ℤ) (hl : L=D*l) : ¬w∣l := by
+    intro H
+    have h := mul_dvd_mul hDVD H
+    rw [←pow_two,←hl] at h
+    exact hNoL h
+  exact ⟨⟨hDVe,hNoE⟩,⟨hDVh,hNoH⟩,⟨hDVU,hNoU⟩,⟨hDVQ,hNoQ⟩,
+    ⟨hDVJ,hNoJ⟩,⟨hDVL,hNoL⟩,⟨hDVD,hNoD⟩,hNoQuot,⟨K0,hK,hKN⟩⟩
+
+
+/-- A prime-power divisibility test ignores a multiplier which is
+coprime to its base prime. -/
+private theorem prime_power_cancel211 (r : ℕ) (hr : r.Prime) (a b : ℤ)
+    (h : ¬(r:ℤ)∣a) (k : ℕ) :
+    (r:ℤ)^k∣a*b ↔ (r:ℤ)^k∣b := by
+  have H := Int.gcd_dvd_left (r:ℤ) a
+  have hd : Int.gcd (r:ℤ) a ∣ r := by exact_mod_cast H
+  have hG : Int.gcd (r:ℤ) a=1 := by
+    rcases (Nat.dvd_prime hr).mp hd with E|E
+    · exact E
+    · have hD := Int.gcd_dvd_right (r:ℤ) a
+      rw [E] at hD
+      exact (h hD).elim
+  have hC : IsCoprime (r:ℤ) a := Int.isCoprime_iff_gcd_eq_one.mpr hG
+  exact ⟨hC.pow_left.dvd_of_dvd_mul_left, fun H=>dvd_mul_of_dvd_right H _⟩
+
+private theorem exact_factor_exists211 (r a : ℤ) (k : ℕ)
+    (hD : r^k∣a) (hN : ¬r^(k+1)∣a) :
+    ∃ b : ℤ, a=r^k*b ∧ ¬r∣b := by
+  obtain ⟨b,hb⟩:=hD
+  refine ⟨b,hb,?_⟩
+  rintro ⟨j,hj⟩
+  apply hN
+  exact ⟨j,by rw [hb,hj,pow_succ];ring⟩
+
+/-- If a divisor avoids the base prime, arbitrary base powers can be
+stripped from a multiple without losing that divisor. -/
+private theorem strip_base211 (r : ℕ) (hr : r.Prime) (l R0 : ℤ)
+    (hl : ¬(r:ℤ)∣l) (k : ℕ) (hD : l∣(r:ℤ)^k*R0) : l∣R0 := by
+  have H := Int.gcd_dvd_left (r:ℤ) l
+  have hd : Int.gcd (r:ℤ) l ∣ r := by exact_mod_cast H
+  have hG : Int.gcd (r:ℤ) l=1 := by
+    rcases (Nat.dvd_prime hr).mp hd with E|E
+    · exact E
+    · have hD' := Int.gcd_dvd_right (r:ℤ) l
+      rw [E] at hD'
+      exact (hl hD').elim
+  have hC : IsCoprime (r:ℤ) l := Int.isCoprime_iff_gcd_eq_one.mpr hG
+  exact hC.symm.pow_right.dvd_of_dvd_mul_left hD
+
+/-- After removal of the exact square content J², the reduced
+resultant has precisely the r-adic valuation of the coefficient c.
+No upper bound on the valuation of g or c is needed. -/
+private def BaseResultant211 (r : ℕ) (a b1 d g2 B C x y z : ℤ) : Prop :=
+  let w:ℤ:=r
+  let b:=w*b1
+  let g:=w^2*g2
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*B-b*C
+  let v:=b*C+g*B-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let J:ℤ:=Int.gcd U Q
+  ∀ R0 : ℤ, J^2*R0=e*c*(e*x^2-h*x+c)*(e*y^2-h*y+c)*(e*z^2-h*z+c) →
+    (∀ k : ℕ, w^k∣R0 ↔ w^k∣c) ∧ w^7∣J^2*R0 ∧
+    ∃ R1 : ℤ,R0=w^3*R1 ∧ ∀ l : ℤ, ¬w∣l → l∣R0 → l∣R1
+
+private theorem base_resultant211 (r : ℕ) (hr : r.Prime) (a b1 d g2 B C x y z : ℤ)
+    (hx : BaseContent211 r a b1 d g2 B C x)
+    (hy : BaseContent211 r a b1 d g2 B C y)
+    (hz : BaseContent211 r a b1 d g2 B C z) :
+    BaseResultant211 r a b1 d g2 B C x y z := by
+  letI : Fact r.Prime := ⟨hr⟩
+  let w:ℤ:=r
+  let b:=w*b1
+  let g:=w^2*g2
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let t:=g*B-b*C
+  let v:=b*C+g*B-c
+  let U:=e*t+c*h
+  let Q:=c^2-e*v
+  let J:ℤ:=Int.gcd U Q
+  let L (X : ℤ):=e*X^2-h*X+c
+  change ∀ R0 : ℤ,J^2*R0=e*c*L x*L y*L z →
+    (∀ k:ℕ,w^k∣R0 ↔ w^k∣c) ∧ w^7∣J^2*R0 ∧
+      ∃ R1 : ℤ,R0=w^3*R1 ∧ ∀ l : ℤ, ¬w∣l → l∣R0 → l∣R1
+  intro R0 hR
+  change (w∣e ∧ ¬w^2∣e) ∧ (w∣h ∧ ¬w^2∣h) ∧
+    (w^2∣U ∧ ¬w^3∣U) ∧ (w^2∣Q ∧ ¬w^3∣Q) ∧
+    (w^2∣J ∧ ¬w^3∣J) ∧ (w∣L x ∧ ¬w^2∣L x) ∧ _ at hx
+  have hY : w∣L y ∧ ¬w^2∣L y := hy.2.2.2.2.2.1
+  have hZ : w∣L z ∧ ¬w^2∣L z := hz.2.2.2.2.2.1
+  obtain ⟨e0,he,heN⟩:=exact_factor_exists211 w e 1 (by simpa using hx.1.1) hx.1.2
+  obtain ⟨j0,hJ,hJN⟩:=exact_factor_exists211 w J 2 hx.2.2.2.2.1.1 hx.2.2.2.2.1.2
+  obtain ⟨lx,hLX,hLXN⟩:=exact_factor_exists211 w (L x) 1 (by simpa using hx.2.2.2.2.2.1.1) hx.2.2.2.2.2.1.2
+  obtain ⟨ly,hLY,hLYN⟩:=exact_factor_exists211 w (L y) 1 (by simpa using hY.1) hY.2
+  obtain ⟨lz,hLZ,hLZN⟩:=exact_factor_exists211 w (L z) 1 (by simpa using hZ.1) hZ.2
+  have hw : w≠0 := by dsimp [w];exact_mod_cast hr.ne_zero
+  have hd : w^4*(j0^2*R0-(e0*lx*ly*lz)*c)=0 := by
+    rw [hJ,he,hLX,hLY,hLZ] at hR
+    linear_combination hR
+  have hEq : j0^2*R0=(e0*lx*ly*lz)*c :=
+    sub_eq_zero.mp ((mul_eq_zero.mp hd).resolve_left (pow_ne_zero _ hw))
+  have zNonzero (n : ℤ) (hn : ¬(r:ℤ)∣n) : (n:ZMod r)≠0 :=
+    fun H=>hn ((ZMod.intCast_zmod_eq_zero_iff_dvd n r).mp H)
+  have noDiv (n : ℤ) (hn : (n:ZMod r)≠0) : ¬(r:ℤ)∣n :=
+    fun H=>hn ((ZMod.intCast_zmod_eq_zero_iff_dvd n r).mpr H)
+  have hJ2 : ¬(r:ℤ)∣j0^2 := by
+    apply noDiv
+    push_cast
+    exact pow_ne_zero _ (zNonzero j0 hJN)
+  have hL4 : ¬(r:ℤ)∣e0*lx*ly*lz := by
+    apply noDiv
+    push_cast
+    exact mul_ne_zero (mul_ne_zero (mul_ne_zero (zNonzero e0 heN) (zNonzero lx hLXN))
+      (zNonzero ly hLYN)) (zNonzero lz hLZN)
+  have hVal (k : ℕ) : w^k∣R0 ↔ w^k∣c := by
+    change (r:ℤ)^k∣R0 ↔ (r:ℤ)^k∣c
+    rw [←prime_power_cancel211 r hr (j0^2) R0 hJ2 k,hEq,
+      prime_power_cancel211 r hr (e0*lx*ly*lz) c hL4 k]
+  have hC3 : w^3∣c := ⟨2*b1*g2,by dsimp [c,b,g];ring⟩
+  obtain ⟨R1,hR1⟩:=(hVal 3).mpr hC3
+  refine ⟨hVal,⟨j0^2*R1,?_⟩,R1,hR1,?_⟩
+  · rw [hJ,hR1];ring
+  · intro l hl hD
+    rw [hR1] at hD
+    exact strip_base211 r hr l R1 hl 3 hD
+
+/-- For every prefix and every place in an omitted triple, the
+upper prime has the exact valuation certificate. Coefficients
+are the original moments with the forced r and r² removed. -/
+private def BaseRules211 (S : Finset ℕ) (r p q B : ℕ) : Prop :=
+  ∀ (V : Finset ℕ) (x y z : ℕ), V⊆S → 3 ≤ x → x < y → y < z →
+    S\V={x,y,z} →
+    let A : ℤ := ((r-1)*(p*q)*pProd174 V : ℕ)
+    let b1 : ℤ := ((p-1)*(q-1)*pMinus174 V : ℕ)
+    let D : ℤ := ((r^2+r+1)*(p*q)^2*pProd174 V : ℕ)
+    let g2 : ℤ := ((p^2+p+1)*(q^2+q+1)*pPlus174 V : ℕ)
+    (∀ X∈({x,y,z}:Finset ℕ), BaseContent211 r A b1 D g2 B (sigmaCarrier154 r) X) ∧
+    BaseResultant211 r A b1 D g2 B (sigmaCarrier154 r) x y z
+
+private theorem upper_prime_avoids211 {u r s : ℕ} (hr : r.Prime) (hs : s.Prime)
+    (hrs : r≠s) (hR : 4096 ≤ r) (hab : u+6=r^2*s)
+    (hPhi : (u+6).totient=u.totient+12) :
+    ¬r∣u ∧ ¬r∣u.totient := by
+  have hU : r∣u+6 := ⟨r*s,by rw [hab];ring⟩
+  have hPhiE : u.totient+12=r*(r-1)*(s-1) := by
+    rw [←hPhi,hab,Nat.totient_mul (((Nat.coprime_primes hr hs).mpr hrs).pow_left _),
+      Nat.totient_prime_pow hr (by decide : 0 < 2),Nat.totient_prime hs,pow_one]
+  have hP : r∣u.totient+12 := ⟨(r-1)*(s-1),by rw [hPhiE];ring⟩
+  constructor
+  · intro H
+    have I : r∣6 := by simpa using Nat.dvd_sub hU H
+    have J := Nat.le_of_dvd (by decide : 0 < 6) I
+    omega
+  · intro H
+    have I : r∣12 := by simpa using Nat.dvd_sub hP H
+    have J := Nat.le_of_dvd (by decide : 0 < 12) I
+    omega
+
+private theorem base_rules211 {u r s p q m B : ℕ}
+    (hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
+    (hp:p.Prime)(hq:q.Prime)(hpq:p≠q)(hR:4096 ≤ r)
+    (hm: m≠0)(he:∀ t∈m.primeFactors,m.factorization t=1)
+    (hcp:p.Coprime m)(hcq:q.Coprime m)(hU:u=p^2*q^2*m)
+    (hab:u+6=r^2*s)(hPhi:(u+6).totient=u.totient+12)
+    (hB:0 < B)(hBr:B < r) :
+    BaseRules211 m.primeFactors r p q B := by
+  letI : Fact r.Prime := ⟨hr⟩
+  obtain ⟨hNotU,hNotPhi⟩:=upper_prime_avoids211 hr hs hrs hR hab hPhi
+  have hPQ:Nat.Coprime (p^2) (q^2):=(((Nat.coprime_primes hp hq).mpr hpq).pow_left 2).pow_right 2
+  have hCM:Nat.Coprime (p^2*q^2) m:=Nat.Coprime.mul_left (hcp.pow_left _) (hcq.pow_left _)
+  have hPh:u.totient=(p*q)*((p-1)*(q-1)*m.totient):=by
+    rw[hU,Nat.totient_mul hCM,Nat.totient_mul hPQ,
+      Nat.totient_prime_pow hp (by decide:0 < 2),Nat.totient_prime_pow hq (by decide:0 < 2)]
+    ring
+  obtain ⟨hMP,hMS⟩:=squarefree_moments154 hm he
+  have hProd:pProd174 m.primeFactors=m:=product156 hm he
+  have hNotFull : ¬r∣(p-1)*(q-1)*m.totient := by
+    intro H
+    exact hNotPhi (by rw [hPh];exact dvd_mul_of_dvd_right H _)
+  have hNotM : ¬r∣m := by
+    intro H
+    exact hNotU (by rw [hU];exact dvd_mul_of_dvd_right H _)
+  have hNotPM : ¬r∣m.totient := by
+    intro H
+    exact hNotFull (dvd_mul_of_dvd_right H _)
+  have hNotR2 : ¬r∣r^2+r+1 := by
+    intro H
+    have E := (ZMod.natCast_eq_zero_iff (r^2+r+1) r).mpr H
+    push_cast at E
+    simpa using E
+  have hNotB : ¬r∣B := by
+    intro H
+    have J := Nat.le_of_dvd hB H
+    omega
+  have hNotC : ¬r∣sigmaCarrier154 r := by
+    intro H
+    have E := (ZMod.natCast_eq_zero_iff (sigmaCarrier154 r) r).mpr H
+    dsimp [sigmaCarrier154] at E
+    push_cast at E
+    have E' : (6:ZMod r)=0 := by simpa using E
+    have I := (ZMod.natCast_eq_zero_iff 6 r).mp (by simpa using E')
+    have J:=Nat.le_of_dvd (by decide : 0 < 6) I
+    omega
+  intro V x y z hV hx hxy hyz hXYZ
+  let A : ℤ := ((r-1)*(p*q)*pProd174 V : ℕ)
+  let b1 : ℤ := ((p-1)*(q-1)*pMinus174 V : ℕ)
+  let D : ℤ := ((r^2+r+1)*(p*q)^2*pProd174 V : ℕ)
+  let g2 : ℤ := ((p^2+p+1)*(q^2+q+1)*pPlus174 V : ℕ)
+  change (∀ X∈({x,y,z}:Finset ℕ), BaseContent211 r A b1 D g2 B (sigmaCarrier154 r) X) ∧
+    BaseResultant211 r A b1 D g2 B (sigmaCarrier154 r) x y z
+  have hEach : ∀ X∈({x,y,z}:Finset ℕ), BaseContent211 r A b1 D g2 B (sigmaCarrier154 r) X := by
+    intro X hX
+    have hXW : X ∈ m.primeFactors\V := by rwa [hXYZ]
+    have hXS : X∈m.primeFactors := (Finset.mem_sdiff.mp hXW).1
+    have hXp := Nat.prime_of_mem_primeFactors hXS
+    have hMX : pMinus174 V∣m.totient := by
+      rw [hMP]
+      exact Finset.prod_dvd_prod_of_subset V m.primeFactors (fun t=>t-1) hV
+    have hMV : pProd174 V∣m := by
+      rw [←hProd]
+      exact Finset.prod_dvd_prod_of_subset V m.primeFactors (fun t=>t) hV
+    have hNotB1 : ¬r∣(p-1)*(q-1)*pMinus174 V := by
+      intro H
+      exact hNotFull (H.trans (mul_dvd_mul_left _ hMX))
+    have hNotD : ¬r∣(r^2+r+1)*(p*q)^2*pProd174 V := by
+      intro H
+      have HE : (r^2+r+1)*(p*q)^2*pProd174 V=
+          (r^2+r+1)*((p*q)^2*pProd174 V) := by ring
+      rw [HE] at H
+      rcases hr.dvd_mul.mp H with H|H
+      · exact hNotR2 H
+      · have hD : ((p*q)^2*pProd174 V)∣u := by
+          rw [hU,show p^2*q^2=(p*q)^2 by ring]
+          exact mul_dvd_mul_left _ hMV
+        exact hNotU (H.trans hD)
+    have hNotX : ¬r∣X := fun H=>hNotM (H.trans (Nat.dvd_of_mem_primeFactors hXS))
+    have hNotXm : ¬r∣X-1 := by
+      intro H
+      exact hNotPM (H.trans (by rw [hMP];exact Finset.dvd_prod_of_mem (fun t=>t-1) hXS))
+    apply base_content211 r _ _ _ _ _ _ _ hr (by omega)
+    · dsimp [b1];exact_mod_cast hNotB1
+    · dsimp [D];exact_mod_cast hNotD
+    · exact_mod_cast hNotB
+    · exact_mod_cast hNotC
+    · exact_mod_cast hNotX
+    · have hX1 := hXp.one_le
+      have E : ((X-1:ℕ):ℤ)=(X:ℤ)-1 := by simpa using Int.natCast_sub hX1
+      rw [←E]
+      exact_mod_cast hNotXm
+  exact ⟨hEach,base_resultant211 r hr A b1 D g2 B (sigmaCarrier154 r) x y z
+    (hEach x (by simp)) (hEach y (by simp)) (hEach z (by simp))⟩
+
 /-- All two-prime tails satisfy the exact reconstruction certificate. -/
 theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     (hp:p.Prime)(hq:q.Prime)(hrp:r < p)(hpq:p < q)(hR:4096≤r)
@@ -1095,7 +1494,8 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
       TailRules175 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
       TripleRules205 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
-        ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) := by
+        ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
+      BaseRules211 m.primeFactors r p q B := by
   obtain ⟨B,hB,hBr,hBM,_,hP,hS⟩:=broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab hPhi hSig
   have hm0:m≠0:=by omega
   have hβr:r≤beta154 r p q:=by
@@ -1124,7 +1524,8 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     rw[hProd,hMS'];exact hS
   exact ⟨B,hB,hBr,hBM,tail_rules175 _ _ _ _ _ _ _ hTwo hB (hBr.trans_le hβr) (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
     triple_rules205 _ _ _ _ _ _ _ hTwo (Nat.mul_pos (by omega) (Nat.mul_pos hp.pos hq.pos)) hB (hBr.trans_le hβr)
-      (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq⟩
+      (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
+    base_rules211 hr hs hrs hp hq hpq.ne hR hm0 he hcp hcq hU hab hPhi hB hBr⟩
 
 end Pair78
 namespace OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
@@ -1159,7 +1560,8 @@ def H2 : Prop :=
       Pair78.TailRules175 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
       Pair78.TripleRules205 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
-        ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r)) → False
+        ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
+      Pair78.BaseRules211 m.primeFactors r p q B) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
   intro outside inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc
@@ -1170,9 +1572,9 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
     have hm8:=Pair78.cofactor_size158 hm0 he hCard
     have hm:1 < m:=by omega
     have hab':u+6=r^2*s:=by simpa[hj1,hd1] using hab
-    obtain ⟨B,hB,hBr,hBM,hRules,hTriple⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
+    obtain ⟨B,hB,hBr,hBM,hRules,hTriple,hBase⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hTriple⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hTriple,hBase⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
