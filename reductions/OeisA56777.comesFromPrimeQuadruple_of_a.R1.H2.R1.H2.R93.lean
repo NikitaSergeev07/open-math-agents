@@ -20,6 +20,8 @@ in-range positive quotients either fail divisibility or yield
 r<4096 or a multiple of eleven. Thus d>=240k. The cubic-corrected
 Cauchy inequality now gives 36A^2<(dq)^2 for A=pq-r(p+q-1)
 and the strict six-fifths hyperbola window.
+New: fixed positive quotient B gives finite height for both repeated
+primes and r (p<2B³, q<4B⁵), with B<d<6B, B>750 and B>40k.
 No oracle or native_decide. Other sectors open.
 Credit @eruannaarte #400643 for earlier shape and weaker gap.
 -/
@@ -9226,6 +9228,168 @@ theorem large_gap199 {r p k:ℕ}(hr:4096 ≤ r)(hrPrime:r.Prime)(hpPrime:p.Prime
       (by decide:304902766163%3=2) (by decide:304902766163 < 3*2^38) H hD h6
       (cert199_38 _ hCap h h6)
 
+
+/-- Rational comparison for the hyperbola and exact cubic quotient.
+The constants are independent of support size or the primes. -/
+private theorem quotient_ratio202 {r p d B a b c e : ℕ}
+    (hr:0 < r)(hB:0 < B)(ha:0 < a)(hc:0 < c)
+    (hP:a*p ≤ b*r)
+    (hL:5*d*r*(r-1) < 6*p*(p-1)*B)
+    (hCoef:6*c*b^2*r ≤ 5*e*a^2*(r-1)) :
+    c*d < e*B := by
+  have hP2:=Nat.pow_le_pow_left hP 2
+  simp only [mul_pow] at hP2
+  have hSq:p*(p-1) ≤ p^2 := by
+    simpa [pow_two] using Nat.mul_le_mul_left p (Nat.sub_le p 1)
+  have hSq2:=Nat.mul_le_mul_left (a^2) hSq
+  have hSq3:a^2*(p*(p-1)) ≤ b^2*r^2 := by omega
+  have hScale:=Nat.mul_lt_mul_of_pos_left hL (Nat.mul_pos hc (pow_pos ha 2))
+  have hUp:=Nat.mul_le_mul_left (6*c*B) hSq3
+  by_contra! h
+  have hDn:=Nat.mul_le_mul_left (5*a^2*r*(r-1)) h
+  have hCoef2:=Nat.mul_le_mul_right (B*r) hCoef
+  nlinarith only[hScale,hUp,hDn,hCoef2]
+
+private def QuotientHeight202 (r p q k B:ℕ):Prop :=
+    B < p-r ∧ p-r < 6*B ∧ 750 < B ∧ 40*k < B ∧
+      (100*B ≤ r → 4*(p-r) < 5*B) ∧
+      r < 2*B^3 ∧ p < 2*B^3 ∧ q < 4*B^5 ∧
+      2^k < 32*B^12
+
+/-- Joint finite height in the quotient B of the cubic moment. Unlike
+a bound on a fixed gap or fixed support count, this bounds BOTH
+repeated lower primes and the upper repeated base from B alone. -/
+theorem carrier_height202 {r p q k B:ℕ}
+    (hr:4096 ≤ r)(hrp:r < p)(hpq:p < q)(hB:0 < B)
+    (hBM:B*(p*q)=Pair78.carrier152 r)
+    (hLow:r*(p-1) < (p-r)*q)
+    (hHigh:5*(p-r)*q < 6*r*(p-1))
+    (hGap:2040 ≤ p-r)(hK:240*k ≤ p-r)
+    (hD:p∣Pair78.gapCarrier194 (p-r))
+    (hDy:2^k∣Pair78.primCarrier178 r):
+    QuotientHeight202 r p q k B := by
+  let d:=p-r
+  let F:=Pair78.carrier152 r
+  have hd:0 < d:=by dsimp[d];omega
+  have hEq:p=r+d:=by dsimp[d];omega
+  have hr0:0 < r:=by omega
+  have hp0:0 < p:=by omega
+  have hFhi:F < r^3:=(Pair78.carrier_bound158 hr).2
+  have hFlo:r^2*(r-1) < F:=by dsimp[F,Pair78.carrier152];omega
+  change B*(p*q)=F at hBM
+  change r*(p-1)<d*q at hLow
+  change 5*d*q<6*r*(p-1) at hHigh
+  have L:=Nat.mul_lt_mul_of_pos_left hLow (Nat.mul_pos hB hp0)
+  have U:=Nat.mul_lt_mul_of_pos_left hHigh (Nat.mul_pos hB hp0)
+  have hLo:r*p*(p-1)*B < d*F := by
+    rw[←hBM]
+    nlinarith only[L]
+  have hHi:5*d*F < 6*r*p*(p-1)*B := by
+    rw[←hBM]
+    nlinarith only[U]
+  have hPbig:r^2 ≤ p*(p-1) := by
+    have H:=Nat.mul_le_mul hrp.le (show r ≤ p-1 by omega)
+    simpa [pow_two] using H
+  have hPu:=Nat.mul_le_mul_left (r*B) hPbig
+  have hFu:=Nat.mul_lt_mul_of_pos_left hFhi hd
+  have hBd:B < d := by
+    by_contra! H
+    have E:=Nat.mul_le_mul_left (r^3) H
+    nlinarith only[hLo,hPu,hFu,E]
+  have hFl:=Nat.mul_lt_mul_of_pos_left hFlo (show 0 < 5*d by omega)
+  have hNL:r*(5*d*r*(r-1)) < r*(6*p*(p-1)*B) := by
+    nlinarith only[hHi,hFl]
+  have hL:5*d*r*(r-1) < 6*p*(p-1)*B := by
+    exact Nat.lt_of_mul_lt_mul_left hNL
+  have hD6:5*d < 6*r := by
+    by_contra! H
+    have E:=Nat.mul_le_mul_right q H
+    have J:=Nat.mul_le_mul_left (6*r) (show p-1 ≤ q by omega)
+    nlinarith only[hHigh,E,J]
+  have hP11:5*p ≤ 11*r:=by omega
+  have hDcap:d < 6*B:=by
+    simpa using (quotient_ratio202 (e:=6) hr0 hB (by decide:0 < 5) (by decide:0 < 1)
+      hP11 hL (by omega))
+  change 2040 ≤ d at hGap
+  change 240*k ≤ d at hK
+  have hB750:750 < B:=by
+    have H:=Nat.mul_le_mul_right (2040:ℕ) hD6.le
+    have J:=Nat.mul_le_mul_right (5*r) (show (2448:ℕ) ≤ r by omega)
+    have hRd:2040*d ≤ r^2:=by nlinarith only[H,J]
+    have hPoly:(r^2-2040*d)*(d-2040)+2040*p^2=d*(r+2040)^2:=by
+      rw[hEq]
+      zify[hRd,hGap]
+      ring
+    have hSimple:2040*p^2 ≤ d*(r+2040)^2:=by omega
+    have hR2:2*(r+2040) ≤ 3*r:=by nlinarith only[hr]
+    have hSq:=Nat.pow_le_pow_left hR2 2
+    norm_num [mul_pow] at hSq
+    have hS:=Nat.mul_le_mul_left d hSq
+    have hSP:8160*p^2 ≤ 9*d*r^2:=by nlinarith only[hS,hSimple]
+    by_contra! h
+    have hPS:p*(p-1) ≤ p^2:=by
+      simpa [pow_two] using Nat.mul_le_mul_left p (Nat.sub_le p 1)
+    have hU:=Nat.mul_le_mul hPS h
+    have hBig:=Nat.mul_lt_mul_of_pos_left hL (by decide:0 < (8160:ℕ))
+    have hLim:=Nat.mul_le_mul_left 4500 hSP
+    have hCoef:40500*r ≤ 40800*(r-1):=by omega
+    have hBad:=Nat.mul_le_mul_right (d*r) hCoef
+    nlinarith only[hU,hBig,hLim,hBad]
+  have hB340:340 < B:=by omega
+  have hBk:40*k < B:=by omega
+  have hBetter:100*B ≤ r → 4*d < 5*B:=by
+    intro hR
+    have hP53:50*p ≤ 53*r:=by omega
+    have hD3:2*d < 3*B:=quotient_ratio202 hr0 hB
+      (by decide:0 < 50) (by decide:0 < 2) hP53 hL (by omega)
+    have hP203:200*p ≤ 203*r:=by omega
+    exact quotient_ratio202 hr0 hB (by decide:0 < 200) (by decide:0 < 4)
+      hP203 hL (by omega)
+  have hPheight:p < 2*B^3:=by
+    by_cases hR:100*B ≤ r
+    · have hD54:=hBetter hR
+      change p∣Pair78.gapCarrier194 d at hD
+      have hPos:0 < Pair78.gapCarrier194 d:=by
+        unfold Pair78.gapCarrier194
+        have I:1 ≤ d^3:=by simpa using Nat.pow_le_pow_left hd 3
+        have J:1 ≤ d^2:=by simpa using Nat.pow_le_pow_left hd 2
+        omega
+      have hP:=Nat.le_of_dvd hPos hD
+      have hG:Pair78.gapCarrier194 d < (d+2)^3:=by
+        unfold Pair78.gapCarrier194
+        have H:6 ≤ d^3+d^2+6*d:=by nlinarith only[hd,Nat.zero_le (d^3),Nat.zero_le (d^2)]
+        zify[H]
+        nlinarith
+      have hSmall:1000*(d+2) ≤ 1256*B:=by omega
+      have hPow:=Nat.pow_le_pow_left hSmall 3
+      norm_num [mul_pow] at hPow
+      nlinarith only[hPow,hG,hP,Nat.zero_le (B^3)]
+    · have h106:p < 106*B:=by omega
+      have H:53 ≤ B^2:=by
+        have E:=Nat.pow_le_pow_left (show 8 ≤ B by omega) 2
+        norm_num at E
+        omega
+      have J:=Nat.mul_le_mul_right (2*B) H
+      nlinarith only[h106,J]
+  have hRheight:=hrp.trans hPheight
+  have hQprod:r*(B*q) ≤ F:=by
+    have J:=Nat.mul_le_mul_right (B*q) hrp.le
+    rw[←hBM]
+    nlinarith only[J]
+  have hQh:r*(B*q)<r*r^2:=by nlinarith only[hQprod,hFhi]
+  have hQ2:B*q < r^2:=Nat.lt_of_mul_lt_mul_left hQh
+  have hR2:=Nat.pow_lt_pow_left hRheight (by decide:2≠0)
+  have hQ5:B*q < B*(4*B^5):=by nlinarith only[hQ2,hR2]
+  have hQheight:=Nat.lt_of_mul_lt_mul_left hQ5
+  have hR4:=Nat.pow_lt_pow_left hRheight (by decide:4≠0)
+  norm_num [mul_pow,←pow_mul] at hR4
+  have hPrim:=prim_bound196 hr
+  change Pair78.primCarrier178 r < 2*r^4 at hPrim
+  have hPrim0:0 < Pair78.primCarrier178 r:=by unfold Pair78.primCarrier178;omega
+  have hDyBound:=Nat.le_of_dvd hPrim0 hDy
+  have hKheight:2^k < 32*B^12:=by nlinarith only[hDyBound,hPrim,hR4]
+  exact ⟨hBd,hDcap,hB750,hBk,hBetter,hRheight,hPheight,hQheight,hKheight⟩
+
 end OMA.Cert195
 
 
@@ -9238,6 +9402,13 @@ private def DepthSector178 (u r j d:ℕ):Prop :=
     p.Prime ∧ q.Prime ∧ r < p ∧ p < q ∧ m≠0 ∧
     p.Coprime m ∧ q.Coprime m ∧ u=p^2*q^2*m ∧
     (∀ t∈m.primeFactors,m.factorization t=1)
+
+private def GapBundle202 (r p q k:ℕ):Prop :=
+  340*k ≤ r ∧ 2040 ≤ p-r ∧ 240*k ≤ p-r ∧ 120*k ≤ p-r ∧ 60*k ≤ p-r ∧
+      r*(p-1) < (p-r)*q ∧ 17*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧
+      3*(p-r)*q < 4*r*(p-1) ∧ 45*k*q < r*(r-1)+60*k*r ∧
+      25*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧ 4*(p-r)*q < 5*r*(p-1) ∧
+      36*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧ 5*(p-r)*q < 6*r*(p-1)
 
 def H1 : Prop :=
   ∀ u r s j d : ℕ, Odd u → 1 < u →
@@ -9268,11 +9439,8 @@ def H2 : Prop :=
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
       Pair78.MixedRules184 r p q m ∧
       Pair78.DepthRules185 r p q m ∧ Pair78.BalanceRules187 r p q m ∧ Pair78.SupportRules190 u r p q m ∧ Pair78.DefectRules192 u r m ∧ Pair78.TailRules193 r p q m ∧ Pair78.CubicDefectRules193 r p q m ∧
-      340*m.primeFactors.card ≤ r ∧ 2040 ≤ p-r ∧ 240*m.primeFactors.card ≤ p-r ∧ 120*m.primeFactors.card ≤ p-r ∧ 60*m.primeFactors.card ≤ p-r ∧
-      r*(p-1) < (p-r)*q ∧ 17*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧
-      3*(p-r)*q < 4*r*(p-1) ∧ 45*m.primeFactors.card*q < r*(r-1)+60*m.primeFactors.card*r ∧
-      25*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧ 4*(p-r)*q < 5*r*(p-1) ∧
-      36*(p*q-r*(p+q-1))^2 < ((p-r)*q)^2 ∧ 5*(p-r)*q < 6*r*(p-1)) → False
+      GapBundle202 r p q m.primeFactors.card ∧
+      OMA.Cert195.QuotientHeight202 r p q m.primeFactors.card B) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
   intro outside inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc
@@ -9319,8 +9487,9 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
     have hWin:=Pair78.thin_window196 (show 0 < r by omega) hrp hpq h4 hGap60 hCard340 hLow hSlope
     have hWin2:=Pair78.thin_window198 (show 0 < r by omega) hrp hpq h4 hGap120 hCard340 hLow hSlope
     have hWin3:=Pair78.thin_window199 (show 0 < r by omega) hrp hpq h4 hGap240 hCard340 hLow hSlope
+    have hHeight:=OMA.Cert195.carrier_height202 hR hrp hpq hB hBM hWin.1 hWin3.2 hGap2040 hGap240 hDvd hDy
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hR3,hP3,hQ3,hT,hEven,h4,hRules,hCubic,hPrim,hLinear,hNormal,hReflect,hMixed,hDepth,hBalance,hSupport,hDefect,hTail,hCubicDefect,hCard340,hGap2040,hGap240,hGap120,hGap60,hWin.1,hWin.2.1,hWin.2.2.1,hWin.2.2.2,hWin2.1,hWin2.2,hWin3⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hR3,hP3,hQ3,hT,hEven,h4,hRules,hCubic,hPrim,hLinear,hNormal,hReflect,hMixed,hDepth,hBalance,hSupport,hDefect,hTail,hCubicDefect,⟨hCard340,hGap2040,hGap240,hGap120,hGap60,hWin.1,hWin.2.1,hWin.2.2.1,hWin.2.2.2,hWin2.1,hWin2.2,hWin3⟩,hHeight⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R93
