@@ -36,6 +36,11 @@ large nonterminal pair supported on {2,p} requires a Mersenne prime p,
 input p times a power of two, output a power of two. Two such sparse
 pairs cannot be consecutive; every two consecutive late adjacent
 pairs in an injective orbit contain a pair with two distinct odd primes.
+New: the sharp uniform growth cap 5g(x) <= 12x, explicit least
+predecessor of any positive prime power, and strict return whenever
+a first image is a prime power. Except image 2, the second iterate is
+also strictly below the predecessor. The remaining counterexample
+start cannot have a prime-power first image. Sparse Mersenne returns descend in both one and two steps; thus consecutive dense pairs occur arbitrarily late in every injective orbit (otherwise alternating sparse returns would strictly decrease indefinitely).
 -/
 namespace OMA.R_oeis_a219960_R1_H2_R3
 open OMA.S_oeis_a219960
@@ -1733,19 +1738,322 @@ theorem height_escape204 {n : ℕ}
   have J : (2*C)^2 ≤ (2*H)^2 := Nat.pow_le_pow_left (by omega) 2
   exact (not_lt_of_ge (le_of_lt (hC.trans_le J))) (hT t ht)
 
+/-- Uniform sharp multiplicative growth bound. The quadratic
+difference from the lower shell is 2(m-3)(m-4), nonnegative for
+integer m. Equality occurs at x=5 and x=10. -/
+theorem growth_cap210 (x : ℕ) : 5*g x ≤ 12*x := by
+  by_cases hx : x=0
+  · simp [hx,g_zero]
+  · let m:=csqrt x
+    let b:=m^2-x
+    have hhi : x ≤ m^2 := (csqrt_bounds x).1
+    have hlo : (m-1)^2 < x := (csqrt_bounds x).2 (by omega)
+    have hm : 0 < m := by
+      by_contra! h
+      have E : m=0 := by omega
+      rw [E] at hhi
+      norm_num at hhi
+      omega
+    have hgap : m^2=(m-1)^2+(2*m-1) := by
+      zify [show 1 ≤ m by omega,show 1 ≤ 2*m by omega]
+      ring
+    have hb : b ≤ 2*m-2 := by dsimp [b];omega
+    have hG : g x=m*b := rfl
+    have h1 := Nat.mul_le_mul_left m hb
+    have h2 : 10*m*(m-1) ≤ 12*((m-1)^2+1) := by
+      zify [show 1 ≤ m by omega]
+      by_cases h : m ≤ 3
+      · nlinarith only[mul_nonneg_of_nonpos_of_nonpos (show (m:ℤ)-3 ≤ 0 by omega) (show (m:ℤ)-4 ≤ 0 by omega)]
+      · have h4 : 4 ≤ m := by omega
+        nlinarith only[mul_nonneg (show 0 ≤ (m:ℤ)-3 by omega) (show 0 ≤ (m:ℤ)-4 by omega)]
+    have h3 : 5*g x ≤ 10*m*(m-1) := by
+      rw [hG]
+      have hB : 2*m-2=2*(m-1) := by omega
+      rw [hB] at h1
+      nlinarith only[h1]
+    exact h3.trans (h2.trans (Nat.mul_le_mul_left 12 (by omega)))
+
+/-- Every eligible factorization of a positive prime power has
+both factors powers of the same prime, with root exponent at least
+the deficit exponent. -/
+private theorem prime_power_factor210 (p k a b : ℕ) (hp : p.Prime)
+    (hb : 0 < b) (hcap : b ≤ 2*a-2) (hEq : p^k=a*b) :
+    ∃ i j : ℕ, a=p^i ∧ b=p^j ∧ i+j=k ∧ j ≤ i := by
+  have haD : a∣p^k := by rw [hEq];exact dvd_mul_right _ _
+  have hbD : b∣p^k := by rw [hEq];exact dvd_mul_left _ _
+  obtain ⟨i,hi,hA⟩ := (Nat.dvd_prime_pow hp).mp haD
+  obtain ⟨j,hj,hB⟩ := (Nat.dvd_prime_pow hp).mp hbD
+  have hK : i+j=k := by
+    have H : p^k=p^(i+j) := by rw [hEq,hA,hB,pow_add]
+    exact (Nat.pow_right_injective hp.two_le H).symm
+  have hji : j ≤ i := by
+    by_contra! H
+    have J : p^(i+1) ≤ p^j := Nat.pow_le_pow_right hp.pos (by omega)
+    rw [pow_succ,←hA,←hB] at J
+    have h2 := Nat.mul_le_mul_left a hp.two_le
+    omega
+  exact ⟨i,j,hA,hB,hK,hji⟩
+
+/-- The least predecessor of p^k is explicit for every k>0,
+attained at the balanced split ceil(k/2),floor(k/2). -/
+theorem prime_power_min_inverse210 (p k : ℕ) (hp : p.Prime) (hk : 0 < k) :
+    let a:=p^((k+1)/2)
+    let b:=p^(k/2)
+    g (a^2-b)=p^k ∧ ∀ x : ℕ, g x=p^k → a^2-b ≤ x := by
+  let i:=(k+1)/2
+  let j:=k/2
+  let a:=p^i
+  let b:=p^j
+  change g (a^2-b)=p^k ∧ ∀ x : ℕ, g x=p^k → a^2-b ≤ x
+  have hi : 1 ≤ i := by dsimp [i];omega
+  have hji : j ≤ i := by dsimp [i,j];omega
+  have hs : i+j=k := by dsimp [i,j];omega
+  have ha2 : 2 ≤ a := hp.two_le.trans (by dsimp [a];simpa using Nat.pow_le_pow_right hp.pos hi)
+  have hb : 0 < b := by dsimp [b];exact pow_pos hp.pos _
+  have hab : b ≤ a := by dsimp [a,b];exact Nat.pow_le_pow_right hp.pos hji
+  have hcap : b ≤ 2*a-2 := by omega
+  have hEq : a*b=p^k := by dsimp [a,b];rw [←pow_add,hs]
+  refine ⟨by rw [inverse_product200 a b hb hcap,hEq],?_⟩
+  intro x hx
+  obtain ⟨c,d,hd,hcd,hX,hxE⟩ := (inverse_iff200 (p^k) x (pow_pos hp.pos _)).mp hx
+  obtain ⟨I,J,hCE,hDE,hIJ,hJI⟩:=prime_power_factor210 p k c d hp hd hcd hX
+  have hiI : i ≤ I := by dsimp [i];omega
+  have hAC : a ≤ c := by
+    rw [hCE]
+    dsimp [a]
+    exact Nat.pow_le_pow_right hp.pos hiI
+  have hMul : a*b=c*d := hEq.trans hX
+  rcases hAC.eq_or_lt with E|hlt
+  · have hbd : b=d := by
+      rw [←E] at hMul
+      exact Nat.eq_of_mul_eq_mul_left (by omega) hMul
+    rw [E,hbd,hxE]
+  · rw [hxE]
+    exact (inverse_order200 hb hd hcap hcd hMul hlt).le
+
+/-- A positive first image which is a prime power either is a square
+and reaches zero on the next step, or is an odd power and is already
+strictly below its predecessor. -/
+theorem prime_power_return210 {x p k : ℕ} (hx : 0 < x) (hp : p.Prime) (hG : g x=p^k) :
+    (g x < x) ∨ (g (g x)=0) := by
+  by_cases hk : k%2=0
+  · right
+    have E : k=(k/2)*2 := by omega
+    rw [hG,E,pow_mul,g_sq]
+  · left
+    obtain ⟨a,b,hb,hcap,hEq,hX⟩ := (inverse_iff200 (p^k) x (pow_pos hp.pos _)).mp hG
+    obtain ⟨i,j,ha,hbE,hK,hji⟩:=prime_power_factor210 p k a b hp hb hcap hEq
+    have hj : j < i := by omega
+    have H : p^(j+1) ≤ p^i := Nat.pow_le_pow_right hp.pos (by omega)
+    rw [pow_succ,←hbE,←ha] at H
+    have h2' : 2*b ≤ p*b := Nat.mul_le_mul_right b hp.two_le
+    have h2 : 2*b ≤ a := h2'.trans (by simpa [Nat.mul_comm] using H)
+    have hA2 : 2 ≤ a := by omega
+    have hI := Nat.mul_le_mul_left a h2
+    have hB := Nat.mul_le_mul_right b hA2
+    have hSum : a*b+b < a^2 := by nlinarith only[hI,hB,hb]
+    rw [hG,hEq,hX]
+    omega
+
+/-- Any square modulo eight is 0,1 or 4. -/
+private theorem square_mod8_210 (s : ℕ) :
+    s^2%8=0 ∨ s^2%8=1 ∨ s^2%8=4 := by
+  rw [Nat.pow_mod]
+  let r:=s%8
+  change r^2%8=0 ∨ r^2%8=1 ∨ r^2%8=4
+  have H : r<8 := Nat.mod_lt s (by decide : 0<8)
+  interval_cases r <;> decide
+
+/-- In a dyadic odd power >=8 the lower square is separated by at
+least four. This prohibits a near-maximal second expansion. -/
+private theorem dyadic_return210 {x k : ℕ} (hk : 3 ≤ k) (ho : k%2=1)
+    (hG : g x=2^k) : g (g x) < x := by
+  let y:=2^k
+  obtain ⟨a,b,hb,hcap,hEq,hX⟩ := (inverse_iff200 y x (by dsimp [y];positivity)).mp hG
+  obtain ⟨i,j,ha,hbE,hK,hji⟩:=prime_power_factor210 2 k a b (by decide) hb hcap hEq
+  have hj : j < i := by omega
+  have H : 2^(j+1) ≤ 2^i := Nat.pow_le_pow_right (by decide : 0 < 2) (by omega)
+  rw [pow_succ,←hbE,←ha] at H
+  have h2 : 2*b ≤ a := by simpa [Nat.mul_comm] using H
+  have hY : 2*y ≤ a^2 := by rw [hEq];nlinarith only[Nat.mul_le_mul_left a h2]
+  let m:=csqrt y
+  have hhi : y ≤ m^2 := (csqrt_bounds y).1
+  have hlo : (m-1)^2 < y := (csqrt_bounds y).2 (by dsimp [y];positivity)
+  have hm : 0 < m := by
+    have hy : 0 < y := by dsimp [y];positivity
+    by_contra! h
+    have E : m=0 := by omega
+    rw [E] at hhi
+    norm_num at hhi
+    omega
+  have hg : g y=m*(m^2-y) := rfl
+  have h8 : 8∣y := by dsimp[y];simpa using Nat.pow_dvd_pow 2 hk
+  have hMod := Nat.mod_eq_zero_of_dvd h8
+  have hGap : (m-1)^2+4 ≤ y := by
+    have hS := square_mod8_210 (m-1)
+    omega
+  have hB : b < m := by
+    by_contra! H
+    have J := Nat.pow_le_pow_left H 2
+    have K := Nat.mul_le_mul_left b h2
+    rw [hEq] at hhi
+    nlinarith only[J,K,hhi,pow_pos hb 2]
+  have hgapEq : m^2=(m-1)^2+(2*m-1) := by
+    zify [show 1 ≤ m by omega,show 1 ≤ 2*m by omega]
+    ring
+  have hm3 : 3 ≤ m := by
+    have h8y : 8 ≤ y := by dsimp[y];simpa using Nat.pow_le_pow_right (by decide : 0 < 2) hk
+    by_contra! H
+    have J : m^2 ≤ 4 := Nat.pow_le_pow_left (by omega : m ≤ 2) 2
+    omega
+  have hCap : m^2-y ≤ 2*m-5 := by omega
+  have hZ := Nat.mul_le_mul_left m hCap
+  have hB2 : 5 ≤ 2*m := by omega
+  have hZg : g y ≤ m*(2*m-5) := by rw [hg];exact hZ
+  have E : m*(2*m-5)+5*m=2*m^2 := by zify [hB2];ring
+  have hBelow : g y+b < 2*y := by omega
+  rw [hG]
+  change g y < x
+  rw [hX]
+  omega
+
+/-- In fact every prime-power image other than 2 has a strictly
+smaller second iterate. For odd primes this follows from the sharp
+growth cap and the larger factor gap; for odd dyadic powers it is
+the modulo-eight obstruction. -/
+theorem prime_power_second_return210 {x p k : ℕ} (hx : 0 < x) (hp : p.Prime)
+    (hG : g x=p^k) (hNot : p^k≠2) : g (g x) < x := by
+  by_cases hk : k%2=0
+  · have E : k=(k/2)*2 := by omega
+    rw [hG,E,pow_mul,g_sq]
+    exact hx
+  · by_cases hp2 : p=2
+    · subst p
+      have hk3 : 3 ≤ k := by
+        by_contra! H
+        interval_cases k <;> norm_num at *
+      exact dyadic_return210 hk3 (by omega) hG
+    · obtain ⟨a,b,hb,hcap,hEq,hX⟩ := (inverse_iff200 (p^k) x (pow_pos hp.pos _)).mp hG
+      obtain ⟨i,j,ha,hbE,hK,hji⟩:=prime_power_factor210 p k a b hp hb hcap hEq
+      have hj : j < i := by omega
+      have H : p^(j+1) ≤ p^i := Nat.pow_le_pow_right hp.pos (by omega)
+      rw [pow_succ,←hbE,←ha] at H
+      have hp3 : 3 ≤ p := by have := hp.two_le;omega
+      have h3' : 3*b ≤ p*b := Nat.mul_le_mul_right b hp3
+      have h3 : 3*b ≤ a := h3'.trans (by simpa [Nat.mul_comm] using H)
+      have ha3 : 3 ≤ a := by omega
+      have hA := Nat.mul_le_mul_left a h3
+      have hB := Nat.mul_le_mul_right b ha3
+      have hcapG := growth_cap210 (g x)
+      have hSX : x+b=a^2 := by
+        have hbb : b≤a^2 := by nlinarith only[h3,hb,ha3]
+        omega
+      have h3X : 8*(a*b)≤3*x := by nlinarith only[hA,hB,hSX]
+      rw [hG,hEq] at hcapG ⊢
+      have hPos := Nat.mul_pos (by omega : 0<a) hb
+      nlinarith only[hcapG,h3X,hPos]
+
+/-- A least unbounded start cannot have a positive prime-power
+first image. This excludes every sparse Mersenne first step as well. -/
+private def NoPrimePowerImage210 (n : ℕ) : Prop :=
+  ∀ p k : ℕ, p.Prime → g n≠p^k
+
+private theorem no_prime_power_image210 (n : ℕ) (hn : 0 < n)
+    (hAbove : OrbitAbove200 n) : NoPrimePowerImage210 n := by
+  intro p k hp h
+  rcases prime_power_return210 hn hp h with hDesc|hZero
+  · have J := hAbove 1 (by decide)
+    simp at J
+    omega
+  · have J := hAbove 2 (by decide)
+    have E : g^[2] n=0 := by simpa [Function.iterate_succ_apply'] using hZero
+    omega
+
+/-- Every sufficiently late sparse Mersenne pair in an injective orbit
+is strictly descending both in one step and in two steps. -/
+private def SparseDescent210 (n : ℕ) : Prop :=
+  ∃ T : ℕ, ∀ t ≥ T, SparsePair208 (g^[t] n) →
+    g^[t+1] n < g^[t] n ∧ g^[t+2] n < g^[t] n
+
+private theorem sparse_descent210 {n : ℕ}
+    (hinj : Function.Injective (fun t:ℕ=>g^[t] n)) : SparseDescent210 n := by
+  obtain ⟨T,hT⟩:=injective_eventually_above204 hinj 324
+  refine ⟨T,fun t ht hS=>?_⟩
+  let x:=g^[t] n
+  have h0 : 324 < x := hT t ht
+  have h1 := hT (t+1) (by omega)
+  rw [Function.iterate_succ_apply'] at h1
+  change 324 < g x at h1
+  have h2 := hT (t+2) (by omega)
+  rw [show t+2=(t+1)+1 by omega,Function.iterate_succ_apply',Function.iterate_succ_apply'] at h2
+  change 324 < g (g x) at h2
+  obtain ⟨p,i,j,k,hp,hp3,hi,hx,hg,hbound⟩:=hS
+  have hG : g x=2^k := hg
+  have hOne := (prime_power_return210 (show 0 < x by omega) (by decide : Nat.Prime 2) hG).resolve_right (by omega)
+  have hTwo := prime_power_second_return210 (show 0 < x by omega) (by decide : Nat.Prime 2) hG (by omega)
+  rw [Function.iterate_succ_apply']
+  rw [show t+2=(t+1)+1 by omega,Function.iterate_succ_apply',Function.iterate_succ_apply']
+  exact ⟨hOne,hTwo⟩
+
+/-- Two consecutive dense pairs occur arbitrarily late in any
+hypothetical injective trajectory. Otherwise the late classifications
+force sparse/dense alternation; the sparse subsequence then strictly
+decreases every two steps, impossible in natural numbers. -/
+private def DenseRuns210 (n : ℕ) : Prop :=
+  ∀ K : ℕ, ∃ t ≥ K, DensePair208 (g^[t] n) ∧ DensePair208 (g^[t+1] n)
+
+theorem dense_runs210 {n : ℕ}
+    (hinj : Function.Injective (fun t:ℕ=>g^[t] n)) : DenseRuns210 n := by
+  obtain ⟨T,hT⟩:=arithmetic_escape208 hinj
+  obtain ⟨S,hS⟩:=sparse_descent210 hinj
+  intro K
+  by_contra! H
+  let N:=max T (max S K)
+  have hNT : T ≤ N := le_max_left _ _
+  have hNS : S ≤ N := (le_max_left S K).trans (le_max_right T _)
+  have hNK : K ≤ N := (le_max_right S K).trans (le_max_right T _)
+  have hExists : ∃ t≥N,SparsePair208 (g^[t] n) := by
+    rcases (hT N hNT).1 with hD|hSp
+    · have hNo : ¬DensePair208 (g^[N+1] n) := fun h=>H N hNK hD h
+      exact ⟨N+1,by omega,((hT (N+1) (by omega)).1).resolve_left hNo⟩
+    · exact ⟨N,le_rfl,hSp⟩
+  obtain ⟨t,ht,hSp⟩:=hExists
+  have hStep (v : ℕ) (hv : N ≤ v) (hV : SparsePair208 (g^[v] n)) :
+      SparsePair208 (g^[v+2] n) ∧ g^[v+2] n < g^[v] n := by
+    have hNoS : ¬SparsePair208 (g^[v+1] n) := by
+      rw [Function.iterate_succ_apply']
+      exact sparse_not_follow208 hV
+    have hD := ((hT (v+1) (by omega)).1).resolve_right hNoS
+    have hNoD : ¬DensePair208 (g^[v+2] n) := by
+      intro h
+      exact H (v+1) (by omega) hD (by simpa only [show v+1+1=v+2 by omega] using h)
+    exact ⟨((hT (v+2) (by omega)).1).resolve_left hNoD,(hS v (by omega) hV).2⟩
+  have hInd : ∀ k : ℕ, SparsePair208 (g^[t+2*k] n) ∧
+      g^[t+2*k] n+k ≤ g^[t] n := by
+    intro k
+    induction k with
+    | zero => simpa
+    | succ k ih =>
+      have hStep' := hStep (t+2*k) (by omega) ih.1
+      have E : t+2*(k+1)=t+2*k+2 := by omega
+      rw [E]
+      exact ⟨hStep'.1,by omega⟩
+  have J := (hInd (g^[t] n+1)).2
+  omega
+
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
 def H1 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2 * d ≤ m →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 def H2 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2 * d →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 theorem all_bounded191 (h1 : H1) (h2 : H2) :
     ∀ n : ℕ, ∃ B : ℕ, ∀ k : ℕ, g^[k] n ≤ B := by
@@ -1829,8 +2137,8 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
           apply bad
           rw[En]
           by_cases hB:2 * d ≤ m
-          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (height_escape204 hInj) (smooth_escape_family204 hInj)
-          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
 
 theorem main : H1 → H2 → OMA.R_oeis_a219960_R1.H2 :=
   fun h1 h2 n _ => all_bounded191 h1 h2 n
