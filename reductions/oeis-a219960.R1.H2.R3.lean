@@ -41,6 +41,15 @@ predecessor of any positive prime power, and strict return whenever
 a first image is a prime power. Except image 2, the second iterate is
 also strictly below the predecessor. The remaining counterexample
 start cannot have a prime-power first image. Sparse Mersenne returns descend in both one and two steps; thus consecutive dense pairs occur arbitrarily late in every injective orbit (otherwise alternating sparse returns would strictly decrease indefinitely).
+New: exact prime support transport (new primes are the symmetric
+difference of the root and deficit prime sets), radical divisibility,
+and the exact gcd identity gcd(x,g(x))=gcd(x,csqrt(x)^3), extended
+to arbitrary windows. A nonterminal step with no new prime must
+have nonsquarefree root and nonsquarefree primitive C; in an
+expanding step both factors share a radical R and their reduced
+parts T,U satisfy T<U<2T. Equal prime support with squarefree
+primitive A forces exactly x=2, with image 4 and then zero. These necessary restrictions are now
+available along every hypothetical injective trajectory.
 -/
 namespace OMA.R_oeis_a219960_R1_H2_R3
 open OMA.S_oeis_a219960
@@ -2041,19 +2050,431 @@ theorem dense_runs210 {n : ℕ}
   have J := (hInd (g^[t] n+1)).2
   omega
 
+/-- Exact transport of prime support across one step. A prime of the
+image is new precisely when it divides exactly one of the ceiling
+root and the square deficit. A common prime divides both. -/
+theorem prime_flow212 {x m b p : ℕ} (hSum : x+b=m^2)
+    (hG : g x=m*b) (hp : p.Prime) :
+    (p ∣ g x ∧ p ∣ x ↔ p ∣ m ∧ p ∣ b) ∧
+    (p ∣ g x ∧ ¬p ∣ x ↔ (p ∣ m ∧ ¬p ∣ b) ∨ (p ∣ b ∧ ¬p ∣ m)) := by
+  have hM : p ∣ m ↔ p ∣ m^2 :=
+    ⟨fun h=>h.trans (dvd_pow_self _ (by decide)), hp.dvd_of_dvd_pow⟩
+  have hMB : p ∣ m → p ∣ b → p ∣ x := by
+    intro hm hb
+    have H := hM.mp hm
+    rw [←hSum] at H
+    exact (Nat.dvd_add_iff_left hb).mpr H
+  have hMX : p ∣ m → p ∣ x → p ∣ b := by
+    intro hm hx
+    have H := hM.mp hm
+    rw [←hSum] at H
+    exact (Nat.dvd_add_iff_right hx).mpr H
+  have hBX : p ∣ b → p ∣ x → p ∣ m := by
+    intro hb hx
+    apply hM.mpr
+    rw [←hSum]
+    exact Nat.dvd_add hx hb
+  have hProd : p ∣ g x ↔ p ∣ m ∨ p ∣ b := by rw [hG];exact hp.dvd_mul
+  constructor
+  · constructor
+    · rintro ⟨h,hx⟩
+      rcases hProd.mp h with hm|hb
+      · exact ⟨hm,hMX hm hx⟩
+      · exact ⟨hBX hb hx,hb⟩
+    · rintro ⟨hm,hb⟩
+      exact ⟨hProd.mpr (Or.inl hm),hMB hm hb⟩
+  · constructor
+    · rintro ⟨h,hx⟩
+      rcases hProd.mp h with hm|hb
+      · exact Or.inl ⟨hm,fun hb=>hx (hMB hm hb)⟩
+      · exact Or.inr ⟨hb,fun hm=>hx (hMB hm hb)⟩
+    · rintro (⟨hm,hb⟩|⟨hb,hm⟩)
+      · exact ⟨hProd.mpr (Or.inl hm),fun hx=>hb (hMX hm hx)⟩
+      · exact ⟨hProd.mpr (Or.inr hb),fun hx=>hm (hBX hb hx)⟩
+
+private def NoNewPrime212 (x : ℕ) : Prop :=
+  ∀ p : ℕ, p.Prime → p ∣ g x → p ∣ x
+
+private def SamePrimeSupport212 (x : ℕ) : Prop :=
+  ∀ p : ℕ, p.Prime → (p ∣ g x ↔ p ∣ x)
+
+/-- A positive step introduces no prime exactly when the two factors
+of its image have identical prime supports. -/
+theorem no_new_prime_iff212 {x m b : ℕ} (hSum : x+b=m^2)
+    (hG : g x=m*b) :
+    NoNewPrime212 x ↔ ∀ p : ℕ, p.Prime → (p ∣ m ↔ p ∣ b) := by
+  constructor
+  · intro h p hp
+    have hFlow := (prime_flow212 hSum hG hp).1
+    constructor
+    · intro hm
+      have hY : p ∣ g x := by rw [hG];exact dvd_mul_of_dvd_left hm _
+      exact (hFlow.mp ⟨hY,h p hp hY⟩).2
+    · intro hb
+      have hY : p ∣ g x := by rw [hG];exact dvd_mul_of_dvd_right hb _
+      exact (hFlow.mp ⟨hY,h p hp hY⟩).1
+  · intro h p hp hy
+    by_contra hx
+    rcases (prime_flow212 hSum hG hp).2.mp ⟨hy,hx⟩ with ⟨hm,hb⟩|⟨hb,hm⟩
+    · exact hb ((h p hp).mp hm)
+    · exact hm ((h p hp).mpr hb)
+
+/-- If no new prime enters, the radical of the ceiling root
+divides the square deficit. In the reduced primitive triple the same
+radical divides the normalization gcd D. -/
+theorem no_new_radical212 {x m b : ℕ} (hb : 0 < b)
+    (hSum : x+b=m^2) (hG : g x=m*b) (hNo : NoNewPrime212 x) :
+    UniqueFactorizationMonoid.radical m ∣ b := by
+  apply (Nat.radical_dvd_iff (by omega : b ≠ 0)).mpr
+  intro p hP
+  obtain ⟨hp,hdvd,_⟩ := Nat.mem_primeFactors.mp hP
+  exact Nat.mem_primeFactors.mpr ⟨hp,((no_new_prime_iff212 hSum hG).mp hNo p hp).mp hdvd,by omega⟩
+
+/-- A squarefree ceiling root, unless followed immediately by a
+square and then zero, must introduce a new prime. -/
+theorem squarefree_root_new_prime212 {x m b : ℕ} (hm : 0 < m)
+    (hb : 0 < b) (hCap : b ≤ 2*m-2)
+    (hSum : x+b=m^2) (hG : g x=m*b) (hsf : Squarefree m)
+    (hNo : NoNewPrime212 x) : b=m ∧ g (g x)=0 := by
+  have hR := no_new_radical212 hb hSum hG hNo
+  rw [Nat.radical_eq_prod_primeFactors,Nat.prod_primeFactors_of_squarefree hsf] at hR
+  obtain ⟨k,hk⟩ := hR
+  have hk1 : k=1 := by
+    by_contra H
+    have hk2 : 2 ≤ k := by
+      by_contra! h
+      interval_cases k <;> simp_all
+    have J := Nat.mul_le_mul_left m hk2
+    omega
+  have hEq : b=m := by simp [hk,hk1]
+  refine ⟨hEq,?_⟩
+  rw [hG,hEq,←pow_two,g_sq]
+
+/-- Exact universal obstruction on a no-new-prime expanding step:
+after stripping the common squarefree radical, both repeated parts
+lie in a strict multiplicative interval. -/
+theorem radical_gap212 {x m b : ℕ} (hm : 0 < m) (hb : 0 < b)
+    (hCap : b ≤ 2*m-2) (hSum : x+b=m^2) (hG : g x=m*b)
+    (hGrow : m < b) (hNo : NoNewPrime212 x) :
+    ∃ R T U : ℕ, R=UniqueFactorizationMonoid.radical m ∧
+      0 < R ∧ m=R*T ∧ b=R*U ∧ T < U ∧ U < 2*T ∧
+      (∀ p : ℕ, p.Prime → p ∣ U → p ∣ m) := by
+  let R := UniqueFactorizationMonoid.radical m
+  have hR : 0 < R := Nat.radical_pos m
+  have hRM : R ∣ m := UniqueFactorizationMonoid.radical_dvd_self
+  have hRB : R ∣ b := no_new_radical212 hb hSum hG hNo
+  obtain ⟨T,hT⟩ := hRM
+  obtain ⟨U,hU⟩ := hRB
+  refine ⟨R,T,U,rfl,hR,hT,hU,?_,?_,?_⟩
+  · by_contra! H
+    have J := Nat.mul_le_mul_left R H
+    omega
+  · by_contra! H
+    have J := Nat.mul_le_mul_left R H
+    have E : R*(2*T)=2*(R*T) := by ring
+    omega
+  · intro p hp hP
+    have hPb : p ∣ b := hP.trans (by rw [hU];exact dvd_mul_left _ _)
+    exact ((no_new_prime_iff212 hSum hG).mp hNo p hp).mpr hPb
+
+/-- For a no-new-prime first image in the primitive additive triple,
+every prime of C (and hence C itself when squarefree) divides the
+normalizing divisor D. -/
+theorem primitive_C_radical212 {x m D A B C : ℕ}
+    (hD : 0 < D) (hA : 0 < A) (hB : 0 < B) (hcop : A.Coprime B)
+    (hABC : A+B=C) (hX : x=D*A) (hM : m^2=D*C)
+    (hG : g x=m*(D*B)) (hNo : NoNewPrime212 x) :
+    UniqueFactorizationMonoid.radical C ∣ D := by
+  have hSum : x+D*B=m^2 := by rw [hX,←Nat.mul_add,hABC,hM]
+  apply (Nat.radical_dvd_iff (by omega : D ≠ 0)).mpr
+  intro p hP
+  obtain ⟨hp,hdvd,_⟩ := Nat.mem_primeFactors.mp hP
+  have hPC : p ∣ m^2 := hdvd.trans (by rw [hM];exact dvd_mul_left _ _)
+  have hPm := hp.dvd_of_dvd_pow hPC
+  have hPg : p ∣ g x := by rw [hG];exact dvd_mul_of_dvd_left hPm _
+  have hPx := hNo p hp hPg
+  have hPb := ((no_new_prime_iff212 hSum hG).mp hNo p hp).mp hPm
+  have hPD : p ∣ D := by
+    by_contra hNot
+    rw [hX] at hPx
+    have hPA := (hp.dvd_mul.mp hPx).resolve_left hNot
+    have hPB := (hp.dvd_mul.mp hPb).resolve_left hNot
+    have hh := Nat.dvd_gcd hPA hPB
+    rw [hcop.gcd_eq_one] at hh
+    exact hp.not_dvd_one hh
+  exact Nat.mem_primeFactors.mpr ⟨hp,hPD,by omega⟩
+
+/-- If the reduced C is squarefree, no-new-prime transport forces
+D=C, B=1 and a square image. This works even for a nonsquarefree root. -/
+theorem primitive_C_squarefree212 {x m D A B C : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hA : 0 < A) (hB : 0 < B)
+    (hcop : A.Coprime B) (hABC : A+B=C) (hX : x=D*A)
+    (hM : m^2=D*C) (hG : g x=m*(D*B))
+    (hCap : D*B ≤ 2*m-2) (hNo : NoNewPrime212 x) (hSf : Squarefree C) :
+    D=C ∧ B=1 ∧ g (g x)=0 := by
+  have hR := primitive_C_radical212 hD hA hB hcop hABC hX hM hG hNo
+  rw [Nat.radical_eq_prod_primeFactors,Nat.prod_primeFactors_of_squarefree hSf] at hR
+  have hCm2 : C ∣ m^2 := by rw [hM];exact dvd_mul_left _ _
+  have hCm : C ∣ m := hSf.isRadical 2 m hCm2
+  obtain ⟨t,ht⟩ := hCm
+  have hC : 0 < C := by omega
+  have htpos : 0 < t := by
+    by_contra! h
+    have E : t=0 := by omega
+    rw [E,mul_zero] at ht
+    omega
+  have hD' : D=C*t^2 := by
+    have E : D*C=(C*t^2)*C := by rw [←hM,ht];ring
+    exact Nat.eq_of_mul_eq_mul_right hC E
+  have hTB : t*B < 2 := by
+    by_contra! H
+    have J := Nat.mul_le_mul_left (C*t) H
+    have E : (C*t)*(t*B)=D*B := by rw [hD'];ring
+    have E' : (C*t)*2=2*m := by rw [ht];ring
+    omega
+  have ht1 : t=1 := by
+    have J := Nat.mul_le_mul_left t (show 1 ≤ B by omega)
+    rw [mul_one] at J
+    omega
+  have hB1 : B=1 := by simpa [ht1] using show t*B=1 by have := Nat.mul_pos htpos hB; omega
+  have hD1 : D=C := by simp [hD',ht1]
+  have hM1 : m=C := by simp [ht,ht1]
+  refine ⟨hD1,hB1,?_⟩
+  rw [hG,hM1,hD1,hB1,mul_one,←pow_two,g_sq]
+
+/-- Equal prime support and a squarefree reduced A force exactly
+x=2. A divides m, A² divides D since A is coprime to C, and
+D B² < 4C by the shell. Since A>=B, B=1 and A<=4. All primes of C
+divide D, which excludes A=2,3,4 by the strict shell inequality.
+For A=1 we have C=2 squarefree and the exact terminal pair. -/
+theorem primitive_A_squarefree212 {x m D A B C : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hA : 0 < A) (hB : 0 < B)
+    (hcop : A.Coprime B) (hABC : A+B=C) (hX : x=D*A)
+    (hM : m^2=D*C) (hG : g x=m*(D*B))
+    (hCap : D*B ≤ 2*m-2)
+    (hSame : SamePrimeSupport212 x) (hSf : Squarefree A) :
+    x=2 ∧ g (g x)=0 := by
+  have hSum : x+D*B=m^2 := by rw [hX,←Nat.mul_add,hABC,hM]
+  have hRadAm : UniqueFactorizationMonoid.radical A ∣ m := by
+    apply (Nat.radical_dvd_iff (by omega : m ≠ 0)).mpr
+    intro p hP
+    obtain ⟨hp,hPA,_⟩ := Nat.mem_primeFactors.mp hP
+    have hPx : p ∣ x := hPA.trans (by rw [hX];exact dvd_mul_left _ _)
+    have hPg := (hSame p hp).mpr hPx
+    have hPm := ((prime_flow212 hSum hG hp).1.mp ⟨hPg,hPx⟩).1
+    exact Nat.mem_primeFactors.mpr ⟨hp,hPm,by omega⟩
+  rw [Nat.radical_eq_prod_primeFactors,Nat.prod_primeFactors_of_squarefree hSf] at hRadAm
+  have hAc : A.Coprime C := by rw [←hABC,add_comm];exact Nat.coprime_add_self_right.mpr hcop
+  have hAD : A^2 ∣ D := by
+    have H : A^2 ∣ m^2 := pow_dvd_pow_of_dvd hRadAm 2
+    rw [hM] at H
+    exact (hAc.pow_left 2).dvd_of_dvd_mul_right H
+  have hADle := Nat.le_of_dvd hD hAD
+  have hDB : D*B^2 < 4*C := by
+    have E : (D*B)^2 = D*(D*B^2) := by ring
+    have J : D*B < 2*m := by omega
+    have K := Nat.pow_lt_pow_left J (by decide : 2 ≠ 0)
+    have M : (2*m)^2=D*(4*C) := by calc
+      _ = 4*m^2 := by ring
+      _ = D*(4*C) := by rw [hM];ring
+    rw [E,M] at K
+    exact Nat.lt_of_mul_lt_mul_left K
+  have hA2B : A^2*B^2 < 4*C := (Nat.mul_le_mul_right _ hADle).trans_lt hDB
+  have hAB : B ≤ A := by
+    by_contra! H
+    have J := Nat.mul_lt_mul_of_pos_left H hD
+    rw [←hX] at J
+    have h4m : 4*m ≤ m^2+4 := by
+      zify
+      nlinarith [sq_nonneg ((m:ℤ)-2)]
+    omega
+  have hB1 : B=1 := by
+    by_contra! H
+    have hB2 : 2 ≤ B := by omega
+    have hA2 : 2 ≤ A := by omega
+    have J : 4 ≤ B^2 := Nat.pow_le_pow_left hB2 2
+    have K : 4*A^2 ≤ A^2*B^2 := by simpa [mul_comm] using Nat.mul_le_mul_left (A^2) J
+    have L : 2*A ≤ A^2 := by simpa [pow_two,mul_comm] using Nat.mul_le_mul_left A hA2
+    omega
+  have hAle : A ≤ 4 := by
+    rw [hB1] at hA2B hABC
+    norm_num at hA2B
+    by_contra! H
+    have J : 5*A ≤ A^2 := by simpa [mul_comm,pow_two] using Nat.mul_le_mul_left A H
+    omega
+  have hNo : NoNewPrime212 x := fun p hp=> (hSame p hp).mp
+  have hRad := primitive_C_radical212 hD hA hB hcop hABC hX hM hG hNo
+  have hPD (p : ℕ) (hp : p.Prime) (hPC : p ∣ C) : p ∣ D := by
+    have hIncl := (Nat.radical_dvd_iff (by omega : D ≠ 0)).mp hRad
+    exact (Nat.mem_primeFactors.mp (hIncl (Nat.mem_primeFactors.mpr ⟨hp,hPC,by omega⟩))).2.1
+  have hA1 : A=1 := by
+    by_contra H
+    have hA2 : 2 ≤ A := by omega
+    interval_cases A
+    · have hC3 : C=3 := by omega
+      have hThree : 3 ∣ D := hPD 3 (by decide) (by simp [hC3])
+      have hTwelve : 12 ∣ D := (by decide : Nat.Coprime 4 3).mul_dvd_of_dvd_of_dvd (by simpa using hAD) hThree
+      have hL := Nat.le_of_dvd hD hTwelve
+      rw [hB1,hC3] at hDB
+      norm_num at hDB
+      omega
+    · have hC4 : C=4 := by omega
+      have hTwo : 2 ∣ D := hPD 2 (by decide) (by simp [hC4])
+      have hEighteen : 18 ∣ D := (by decide : Nat.Coprime 9 2).mul_dvd_of_dvd_of_dvd (by simpa using hAD) hTwo
+      have hL := Nat.le_of_dvd hD hEighteen
+      rw [hB1,hC4] at hDB
+      norm_num at hDB
+      omega
+    · have hC5 : C=5 := by omega
+      have hFive : 5 ∣ D := hPD 5 (by decide) (by simp [hC5])
+      have hEighty : 80 ∣ D := (by decide : Nat.Coprime 16 5).mul_dvd_of_dvd_of_dvd (by simpa using hAD) hFive
+      have hL := Nat.le_of_dvd hD hEighty
+      rw [hB1,hC5] at hDB
+      norm_num at hDB
+      omega
+  have hC2 : C=2 := by omega
+  have hSfC : Squarefree C := by rw [hC2];exact (by decide : Nat.Prime 2).squarefree
+  obtain ⟨hDC,_,hZero⟩ := primitive_C_squarefree212 hm hD hA hB hcop hABC hX hM hG hCap hNo hSfC
+  exact ⟨by simpa [hA1,hDC,hC2] using hX,hZero⟩
+
+
+/-- The congruence g(x) ≡ m³ (mod x) controls not only the common
+primes, but every common prime power, and indeed every divisor. -/
+theorem common_power_divisibility212 {x m b d : ℕ}
+    (hSum : x+b=m^2) (hG : g x=m*b) (hd : d ∣ x) :
+    d ∣ g x ↔ d ∣ m^3 := by
+  have E : m*x+g x=m^3 := by rw [hG,←Nat.mul_add,hSum];ring
+  have H : d ∣ m*x := dvd_mul_of_dvd_right hd _
+  rw [←E]
+  exact Nat.dvd_add_iff_right H
+
+theorem common_gcd212 (x : ℕ) :
+    Nat.gcd x (g x)=Nat.gcd x (csqrt x ^ 3) := by
+  let m:=csqrt x
+  let b:=m^2-x
+  have hSum : x+b=m^2 := by dsimp [b,m];have := (csqrt_bounds x).1;omega
+  have hG : g x=m*b := rfl
+  apply Nat.dvd_antisymm
+  · have H := Nat.gcd_dvd_left x (g x)
+    exact Nat.dvd_gcd H ((common_power_divisibility212 hSum hG H).mp (Nat.gcd_dvd_right _ _))
+  · have H := Nat.gcd_dvd_left x (m^3)
+    exact Nat.dvd_gcd H ((common_power_divisibility212 hSum hG H).mpr (Nat.gcd_dvd_right _ _))
+
+/-- A common divisor across an entire orbit window can be tested
+using only the first entry and the cubes of all intervening roots. -/
+theorem common_divisor_window212 (n d len : ℕ) :
+    (∀ i ≤ len, d ∣ g^[i] n) ↔
+      d ∣ n ∧ ∀ i < len,d ∣ csqrt (g^[i] n)^3 := by
+  induction len with
+  | zero =>
+    simp
+  | succ len ih =>
+    constructor
+    · intro h
+      have hh := ih.mp (fun i hi=>h i (by omega))
+      refine ⟨hh.1,fun i hi=>?_⟩
+      by_cases hlt : i < len
+      · exact hh.2 i hlt
+      · have hD := h i (by omega)
+        have hN := h (i+1) (by omega)
+        rw [Function.iterate_succ_apply'] at hN
+        have hBoth := Nat.dvd_gcd hD hN
+        rw [common_gcd212] at hBoth
+        exact hBoth.trans (Nat.gcd_dvd_right _ _)
+    · rintro ⟨h0,hroot⟩ i hi
+      have hh := ih.mpr ⟨h0,fun j hj=>hroot j (by omega)⟩
+      by_cases hlt : i ≤ len
+      · exact hh i hlt
+      · have hE : i=len+1 := by omega
+        have H := Nat.dvd_gcd (hh len le_rfl) (hroot len (by omega))
+        rw [←common_gcd212] at H
+        rw [hE,Function.iterate_succ_apply']
+        exact H.trans (Nat.gcd_dvd_right _ _)
+
+private def PrimeTransport212 (n : ℕ) : Prop :=
+  ∀ t : ℕ, let x:=g^[t] n
+    let m:=csqrt x
+    let b:=m^2-x
+    (Squarefree m → ¬NoNewPrime212 x) ∧
+    (∀ D A B C : ℕ, 0 < D → 0 < A → 0 < B → A.Coprime B →
+      A+B=C → x=D*A → m^2=D*C → b=D*B →
+      Squarefree C → ¬NoNewPrime212 x) ∧
+    (∀ D A B C : ℕ, 0 < D → 0 < A → 0 < B → A.Coprime B →
+      A+B=C → x=D*A → m^2=D*C → b=D*B →
+      Squarefree A → ¬SamePrimeSupport212 x)
+
+private theorem injective_prime_transport212 {n : ℕ}
+    (hinj : Function.Injective (fun t:ℕ=>g^[t] n)) : PrimeTransport212 n := by
+  have hPos (t : ℕ) : 0 < g^[t] n := by
+    by_contra! h
+    have E : g^[t] n=0 := by omega
+    have E' : g^[t+1] n=0 := by rw [Function.iterate_succ_apply',E,g_zero]
+    have K:=hinj (E.trans E'.symm)
+    omega
+  intro t
+  dsimp only
+  let x:=g^[t] n
+  let m:=csqrt x
+  let b:=m^2-x
+  have hx : 0 < x := hPos t
+  have hhi : x ≤ m^2 := (csqrt_bounds x).1
+  have hlo : (m-1)^2 < x := (csqrt_bounds x).2 hx
+  have hm : 0 < m := by
+    by_contra! h
+    have E : m=0 := by omega
+    rw [E] at hhi
+    omega
+  have hG : g x=m*b := rfl
+  have hg : 0 < g x := by simpa [x,Function.iterate_succ_apply'] using hPos (t+1)
+  have hgg : 0 < g (g x) := by
+    simpa [x,show t+2=(t+1)+1 by omega,Function.iterate_succ_apply'] using hPos (t+2)
+  have hb : 0 < b := by
+    by_contra! H
+    have E : b=0 := by omega
+    rw [hG,E,mul_zero] at hg
+    omega
+  have hSum : x+b=m^2 := by dsimp [b];omega
+  have E : m^2=(m-1)^2+(2*m-1) := by
+    zify [show 1 ≤ m by omega,show 1 ≤ 2*m by omega]
+    ring
+  have hCap : b ≤ 2*m-2 := by omega
+  refine ⟨?_,?_,?_⟩
+  · intro hsf hNo
+    have H := (squarefree_root_new_prime212 hm hb hCap hSum hG hsf hNo).2
+    omega
+  · intro D A B C hD hA hB hcop hABC hX hM hBB hSf hNo
+    change x=D*A at hX
+    change m^2=D*C at hM
+    change b=D*B at hBB
+    change NoNewPrime212 x at hNo
+    have hg' : g x=m*(D*B) := by rw [hG,hBB]
+    have hCap' : D*B ≤ 2*m-2 := by rwa [←hBB]
+    have H := (primitive_C_squarefree212 hm hD hA hB hcop hABC hX hM hg' hCap' hNo hSf).2.2
+    exact (Nat.ne_of_gt hgg) H
+  · intro D A B C hD hA hB hcop hABC hX hM hBB hSf hSame
+    change x=D*A at hX
+    change m^2=D*C at hM
+    change b=D*B at hBB
+    change SamePrimeSupport212 x at hSame
+    have hg' : g x=m*(D*B) := by rw [hG,hBB]
+    have hCap' : D*B ≤ 2*m-2 := by rwa [←hBB]
+    have H := (primitive_A_squarefree212 hm hD hA hB hcop hABC hX hM hg' hCap' hSame hSf).2
+    exact (Nat.ne_of_gt hgg) H
+
+
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
 def H1 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2 * d ≤ m →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 def H2 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2 * d →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 theorem all_bounded191 (h1 : H1) (h2 : H2) :
     ∀ n : ℕ, ∃ B : ℕ, ∀ k : ℕ, g^[k] n ≤ B := by
@@ -2137,8 +2558,8 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
           apply bad
           rw[En]
           by_cases hB:2 * d ≤ m
-          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
-          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
 
 theorem main : H1 → H2 → OMA.R_oeis_a219960_R1.H2 :=
   fun h1 h2 n _ => all_bounded191 h1 h2 n
