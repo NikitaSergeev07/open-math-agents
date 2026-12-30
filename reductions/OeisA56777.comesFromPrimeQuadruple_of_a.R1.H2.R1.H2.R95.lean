@@ -2,7 +2,7 @@ import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
 Exact elimination of any two missing squarefree cofactor primes in the large ordered two-square sector of A056777. Credit: @para1lel PR #355576, @eruannaarte PR #400643 for the
 overlapping two-square shape and residue bounds. Prior local carrier and
-dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). No finite global cutoff or full proof is claimed.
+dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. No finite global cutoff or full proof is claimed.
 Source: https://oeis.org/A056777
 -/
 open scoped BigOperators ArithmeticFunction.sigma
@@ -488,6 +488,37 @@ theorem triple_det_strict205 (e h c w v x y z : ℤ)
   have h2 := mul_pos (sub_pos.mpr hyz) (bound y z (by omega) (by omega) EYZ)
   exact ⟨by nlinarith only[h1],by nlinarith only[h2]⟩
 
+/-- The three complementary determinants multiply to a fixed value.
+This exact product strengthens their individual divisibility: the
+normalised resultant is partitioned into three strictly ordered factors. -/
+private theorem triple_product207 (e h c t v x y z : ℤ)
+    (hc : 0 < c)
+    (hSum : c*(x+y+z)=e*(x*y*z)-t)
+    (hPair : c*(x*y+x*z+y*z)=h*(x*y*z)+v) :
+    e*(c^2-e*v)^2-h*(c^2-e*v)*(e*t+c*h)+c*(e*t+c*h)^2 =
+      e*c*(e*x^2-h*x+c)*(e*y^2-h*y+c)*(e*z^2-h*z+c) := by
+  let P := x*y*z
+  let l := (e*x^2-h*x+c)*(e*y^2-h*y+c)*(e*z^2-h*z+c)
+  let G := c^4-2*c^2*e*v+c^2*h*t+c*e*t^2+c*h^2*v+e^2*v^2+e*h*t*v
+  have E : c^2*l =
+      c^5+c^2*e*(c*(x+y+z))^2-c^3*h*(c*(x+y+z))+
+      c*e^2*(c*(x*y+x*z+y*z))^2-c*e*h*(c*(x+y+z))*(c*(x*y+x*z+y*z))+
+      c^2*e^3*P^2-c*e^2*h*(c*(x*y+x*z+y*z))*P+
+      c*(c*(x+y+z))*P*(-2*c*e^2+e*h^2)+
+      c*(c*(x*y+x*z+y*z))*(-2*c^2*e+c*h^2)+c^2*P*(3*c*e*h-h^3) := by
+    dsimp [l,P]
+    ring
+  rw [hSum,hPair] at E
+  have E2 : c*(c*l-G)=0 := by
+    dsimp [G]
+    change c^2*l = _ at E
+    linear_combination E
+  have E3 : c*l=G := sub_eq_zero.mp ((mul_eq_zero.mp E2).resolve_left hc.ne')
+  calc
+    _ = e*G := by dsimp [G];ring
+    _ = e*(c*l) := by rw [E3]
+    _ = _ := by dsimp [l];ring
+
 /-- For an omitted ordered triple, the determinant of the last pair
 is a positive quadratic in its first member. Its value divides a
 strictly positive resultant depending only on the prefix coefficients.
@@ -506,6 +537,8 @@ private def TripleCert205 (a b d g B C x y z : ℤ) : Prop :=
   0 < e ∧ 0 < U ∧ U < Q ∧ 0 < R ∧ 0 < L ∧ L ∣ R ∧ L ∣ U*x-Q ∧
   (e*y^2-h*y+c) ∣ R ∧ (e*z^2-h*z+c) ∣ R ∧
   L < e*y^2-h*y+c ∧ e*y^2-h*y+c < e*z^2-h*z+c ∧
+  R=e*c*L*(e*y^2-h*y+c)*(e*z^2-h*z+c) ∧
+  e*c*L^3<R ∧ R<e*c*(e*z^2-h*z+c)^3 ∧
   L*(y*z)=N ∧
   c*(x+y+z)=e*(x*y*z)+b*C-g*B ∧
   c*(x*y+x*z+y*z)=h*(x*y*z)+v
@@ -534,6 +567,8 @@ theorem triple_tail205 (a b d g B C x y z : ℤ)
   change 0 < e ∧ 0 < U ∧ U < Q ∧ 0 < R ∧ 0 < L ∧ L ∣ R ∧ L ∣ U*x-Q ∧
     (e*y^2-h*y+c) ∣ R ∧ (e*z^2-h*z+c) ∣ R ∧
     L < e*y^2-h*y+c ∧ e*y^2-h*y+c < e*z^2-h*z+c ∧
+    R=e*c*L*(e*y^2-h*y+c)*(e*z^2-h*z+c) ∧
+    e*c*L^3<R ∧ R<e*c*(e*z^2-h*z+c)^3 ∧
     L*(y*z)=N ∧ c*(x+y+z)=e*(x*y*z)+b*C-g*B ∧
     c*(x*y+x*z+y*z)=h*(x*y*z)+v
   have hb : 0 < b := by omega
@@ -667,8 +702,28 @@ theorem triple_tail205 (a b d g B C x y z : ℤ)
   have hVL : -c < v := by dsimp [v,c];linarith only[hBC0,hGB0]
   have hSum' : c*(x+y+z)=e*(x*y*z)+(b*C-g*B) := by linarith only[hsum]
   obtain ⟨hOrder1,hOrder2⟩ := triple_det_strict205 e h c (b*C-g*B) v x y z hc hW hVL hx hxy hyz hSum' hpair
+  have hSum207 : c*(x+y+z)=e*(x*y*z)-t := by dsimp [t];linarith only[hsum]
+  have hProduct : R=e*c*L*(e*y^2-h*y+c)*(e*z^2-h*z+c) := by
+    exact triple_product207 e h c t v x y z hc hSum207 hpair
+  have hYpos : 0 < e*y^2-h*y+c := hL.trans hOrder1
+  have hZpos : 0 < e*z^2-h*z+c := hYpos.trans hOrder2
+  have hLower1 := mul_lt_mul_of_pos_left hOrder1 hL
+  have hLower2 := mul_lt_mul_of_pos_left (hOrder1.trans hOrder2) (mul_pos hL hL)
+  have hLower3 := mul_lt_mul_of_pos_right hLower1 hZpos
+  have hLower : L^3 < L*(e*y^2-h*y+c)*(e*z^2-h*z+c) := by
+    simpa only [L,pow_succ,pow_zero,one_mul,mul_assoc] using (hLower2.trans hLower3)
+  have hUpper1 := mul_lt_mul_of_pos_right (hOrder1.trans hOrder2) hYpos
+  have hUpper2 := mul_lt_mul_of_pos_left hOrder2 hZpos
+  have hUpper3 := mul_lt_mul_of_pos_right (hUpper1.trans hUpper2) hZpos
+  have hUpper : L*(e*y^2-h*y+c)*(e*z^2-h*z+c) < (e*z^2-h*z+c)^3 := by
+    simpa only [L,pow_succ,pow_zero,one_mul,mul_assoc] using hUpper3
+  have hLo := mul_lt_mul_of_pos_left hLower (mul_pos hE hc)
+  have hHi := mul_lt_mul_of_pos_left hUpper (mul_pos hE hc)
   exact ⟨hE,hU,hQU,hR,hL,hDiv,hXDiv,div_common y x z hYeq,div_common z x y hZeq,
-    hOrder1,hOrder2,hLN,hsum,hpair⟩
+    hOrder1,hOrder2,hProduct,
+    by rw [hProduct];simpa only [mul_assoc] using hLo,
+    by rw [hProduct];simpa only [mul_assoc] using hHi,
+    hLN,hsum,hpair⟩
 
 /-- For a fixed value of the determinant, at most two possible first
 members of the triple survive (their sum is forced by the coefficients). -/
