@@ -3,7 +3,7 @@ import OMAStatements.S_sierpinski_pentagon_cycle_entry_conjecture
 Quantitative all-depth descent obstruction for the Sierpinski pentagon map.
 Source Ilakkuvaselvi Manoharan, Twelve Fractal-Inspired Collatz-Type Maps (2026), DOI 10.5281/zenodo.25028717.
 Credit @PaulClark4AWC for R1 #355088 and its seventeen residue classes; @NikitaSergeev07 for the exact coefficient first moment and quantitative bound.
-The finite stopping-time argument is in the spirit of Terras/Everett; no claim to a new general Collatz density theorem. Universal cycle entry remains open.
+The finite stopping-time argument is in the spirit of Terras/Everett; no claim to a new general Collatz density theorem. New: exact additive intercept and per-branch integer budget (0,7,20,8,82), a linear finite-prefix cutoff n>29k+74 rather than the earlier exponential cutoff, an improved finite stopping-time count with linear additive term, and sharper adaptive/linear exact-ratio descent certificates with a bounded witness index. Universal cycle entry remains open.
 -/
 open scoped BigOperators
 open Function
@@ -532,6 +532,273 @@ theorem small_hits (n : ℕ) (hn : 0 < n) (hle : n ≤ 40) : ∃ k : ℕ, T^[k] 
   obtain ⟨j,hj⟩ := small_table ⟨n,by omega⟩ hn
   exact ⟨j.val,hj⟩
 
+/-- Exact per-branch additive intercept, base-three slope exponent,
+and a cost paying for twice the offset divided by the slope. -/
+private def offset206 (n : ℕ) : ℕ := (![0,31,29,11,41] : Fin 5 → ℕ) ⟨n%5,Nat.mod_lt n (by decide)⟩
+private def weight206 (n : ℕ) : ℕ := (![0,2,1,1,0] : Fin 5 → ℕ) ⟨n%5,Nat.mod_lt n (by decide)⟩
+private def cost206 (n : ℕ) : ℕ := (![0,7,20,8,82] : Fin 5 → ℕ) ⟨n%5,Nat.mod_lt n (by decide)⟩
+
+private theorem step_data206 (n : ℕ) :
+    slope n=3^weight206 n ∧ offset206 n ≤ 41 ∧ cost206 n ≤ 82 ∧
+    2*offset206 n ≤ slope n*cost206 n ∧ cost206 n+37*weight206 n ≤ 82 := by
+  let i : Fin 5 := ⟨n%5,Nat.mod_lt n (by decide)⟩
+  have H : ∀ i : Fin 5,
+      a i=3^((![0,2,1,1,0]:Fin 5→ℕ) i) ∧
+      (![0,31,29,11,41]:Fin 5→ℕ) i ≤ 41 ∧
+      (![0,7,20,8,82]:Fin 5→ℕ) i ≤ 82 ∧
+      2*((![0,31,29,11,41]:Fin 5→ℕ) i) ≤ a i*((![0,7,20,8,82]:Fin 5→ℕ) i) ∧
+      ((![0,7,20,8,82]:Fin 5→ℕ) i)+37*((![0,2,1,1,0]:Fin 5→ℕ) i) ≤ 82 := by decide
+  exact H i
+
+private theorem exact_step206 (n : ℕ) : 5*T n=slope n*n+offset206 n := by
+  let i : Fin 5 := ⟨n%5,Nat.mod_lt n (by decide)⟩
+  have H : ∀ i : Fin 5,
+      a i*i.val+((![0,31,29,11,41]:Fin 5→ℕ) i)=5*b i := by decide
+  have E : n%5+5*(n/5)=n := Nat.mod_add_div n 5
+  have h := H i
+  change slope n*(n%5)+offset206 n=5*b i at h
+  change 5*(slope n*(n/5)+b i)=slope n*n+offset206 n
+  nlinarith only[h,congrArg (fun q:ℕ=>slope n*q) E]
+
+private def exponent206 : ℕ → ℕ → ℕ
+  | 0,_ => 0
+  | k+1,n => exponent206 k n+weight206 (T^[k] n)
+
+private def budget206 : ℕ → ℕ → ℕ
+  | 0,_ => 0
+  | k+1,n => budget206 k n+cost206 (T^[k] n)
+
+private def intercept206 : ℕ → ℕ → ℕ
+  | 0,_ => 0
+  | k+1,n => slope (T^[k] n)*intercept206 k n+offset206 (T^[k] n)*5^k
+
+theorem coeff_exponent206 (k n : ℕ) : coeff k n=3^exponent206 k n := by
+  induction k with
+  | zero=>simp [coeff,exponent206]
+  | succ k ih =>
+    rw [coeff_last,ih,(step_data206 (T^[k] n)).1,exponent206,pow_add]
+
+theorem budget_exponent206 (k n : ℕ) :
+    budget206 k n+37*exponent206 k n ≤ 82*k := by
+  induction k with
+  | zero => simp [budget206,exponent206]
+  | succ k ih =>
+    rw [budget206,exponent206]
+    have H := (step_data206 (T^[k] n)).2.2.2.2
+    omega
+
+/-- Exact affine intercept, including all additive terms. -/
+theorem affine_exact206 (k n : ℕ) :
+    5^k*T^[k] n=coeff k n*n+intercept206 k n := by
+  induction k with
+  | zero=>simp [coeff,intercept206]
+  | succ k ih =>
+    rw [pow_succ,Function.iterate_succ_apply',coeff_last,intercept206]
+    have H := congrArg (fun z:ℕ=>5^k*z) (exact_step206 (T^[k] n))
+    have J := congrArg (fun z:ℕ=>slope (T^[k] n)*z) ih
+    nlinarith only[H,J]
+
+/-- Provided the previous slope has not fallen below half the modulus,
+the next intercept costs at most the exact branch charge. -/
+private theorem intercept_step206 (k n : ℕ)
+    (hI : intercept206 k n ≤ budget206 k n*coeff k n)
+    (hS : 5^k ≤ 2*coeff k n) :
+    intercept206 (k+1) n ≤ budget206 (k+1) n*coeff (k+1) n := by
+  have H := Nat.mul_le_mul_left (slope (T^[k] n)) hI
+  have J := Nat.mul_le_mul_left (offset206 (T^[k] n)) hS
+  have M := (step_data206 (T^[k] n)).2.2.2.1
+  have K := Nat.mul_le_mul_right (coeff k n) M
+  rw [intercept206,budget206,coeff_last]
+  nlinarith only[H,J,K]
+
+private theorem slope_from_budget206 (k n : ℕ)
+    (hI : intercept206 k n ≤ budget206 k n*coeff k n)
+    (hB : budget206 k n < n) (hNo : n ≤ T^[k] n) :
+    5^k < 2*coeff k n := by
+  have hA : 0 < coeff k n := by rw [coeff_exponent206];positivity
+  have E := affine_exact206 k n
+  have J := Nat.mul_le_mul_left (5^k) hNo
+  have K := Nat.mul_lt_mul_of_pos_left (show n+budget206 k n < 2*n by omega) hA
+  have L : 5^k*n < (2*coeff k n)*n := by nlinarith only[E,J,K,hI]
+  exact Nat.lt_of_mul_lt_mul_right L
+
+/-- Adaptive finite-prefix bound: only the accumulated charge has to
+stay below the start. In particular every start above 82k obeys the
+strict half-slope threshold if its entire first k steps avoid descent. -/
+theorem adaptive_budget206 (k n : ℕ)
+    (hB : budget206 k n < n)
+    (hNo : ∀ j ≤ k, n ≤ T^[j] n) :
+    intercept206 k n ≤ budget206 k n*coeff k n ∧ 5^k < 2*coeff k n := by
+  induction k with
+  | zero => simp [intercept206,budget206,coeff]
+  | succ k ih =>
+    have hB' : budget206 k n < n := by rw [budget206] at hB;omega
+    obtain ⟨hI,hS⟩ := ih hB' (fun j hj => hNo j (by omega))
+    have hI' := intercept_step206 k n hI hS.le
+    exact ⟨hI',slope_from_budget206 (k+1) n hI' hB (hNo _ le_rfl)⟩
+
+/-- The slope threshold implies a high cumulative exponent. The
+integer certificate 3^16 < 5^11 and 2^11 < 3^7 avoids real logarithms. -/
+theorem exponent_lower206 (k n : ℕ) (hS : 5^k ≤ 2*coeff k n) :
+    16*k ≤ 11*exponent206 k n+6 := by
+  have h1 : (3:ℕ)^(16*k) ≤ (5:ℕ)^(11*k) := by
+    rw [pow_mul,pow_mul]
+    exact Nat.pow_le_pow_left (by decide : (3:ℕ)^16 ≤ 5^11) k
+  have h2 := Nat.pow_le_pow_left hS 11
+  rw [coeff_exponent206,mul_pow,←pow_mul,←pow_mul] at h2
+  rw [Nat.mul_comm k 11,Nat.mul_comm (exponent206 k n) 11] at h2
+  have h3 : 2^11*3^(11*exponent206 k n) < 3^(11*exponent206 k n+7) := by
+    rw [pow_add,mul_comm (3^(11*exponent206 k n)) (3^7)]
+    exact Nat.mul_lt_mul_of_pos_right (by decide : (2:ℕ)^11 < 3^7) (by positivity)
+  have he : (3:ℕ)^(16*k) < 3^(11*exponent206 k n+7) := h1.trans_lt (h2.trans_lt h3)
+  have H : 16*k < 11*exponent206 k n+7 := (Nat.pow_lt_pow_iff_right (by decide : 1 < (3:ℕ))).mp he
+  omega
+
+/-- The high-exponent trajectory necessarily spends much less than
+the worst-case branch budget: at most 29k+21. -/
+theorem budget_from_slope206 (k n : ℕ) (hS : 5^k ≤ 2*coeff k n) :
+    budget206 k n ≤ 29*k+21 := by
+  have H := budget_exponent206 k n
+  have J := exponent_lower206 k n hS
+  omega
+
+/-- A linear, rather than exponential, size threshold. If all of the
+first k images stay at least n and n>29k+74, the exact intercept is
+bounded by its adaptive budget and the strict slope test must hold. -/
+theorem linear_prefix206 (k n : ℕ) (hn : 29*k+74 < n)
+    (hNo : ∀ j ≤ k, n ≤ T^[j] n) :
+    intercept206 k n ≤ budget206 k n*coeff k n ∧
+    5^k < 2*coeff k n ∧ budget206 k n ≤ 29*k+21 := by
+  induction k with
+  | zero => simp [intercept206,budget206,coeff]
+  | succ k ih =>
+    obtain ⟨hI,hS,hB⟩ := ih (by omega) (fun j hj => hNo j (by omega))
+    have hStep := (step_data206 (T^[k] n)).2.2.1
+    have hB' : budget206 (k+1) n < n := by rw [budget206];omega
+    have hI' := intercept_step206 k n hI hS.le
+    have hS' := slope_from_budget206 (k+1) n hI' hB' (hNo _ le_rfl)
+    exact ⟨hI',hS',budget_from_slope206 _ _ hS'.le⟩
+
+/-- All prefix slope tests simultaneously under the same linear cutoff. -/
+theorem all_prefix_slopes206 (k n : ℕ) (hn : 29*k+74 < n)
+    (hNo : ∀ j ≤ k, n ≤ T^[j] n) :
+    ∀ j ≤ k, 5^j < 2*coeff j n ∧ budget206 j n ≤ 29*j+21 := by
+  intro j hj
+  obtain ⟨_,hS,hB⟩ := linear_prefix206 j n (by omega) (fun i hi=>hNo i (hi.trans hj))
+  exact ⟨hS,hB⟩
+
+/-- The budget estimate yields a sharper integer ratio than the
+half-slope test: the entire accumulated offset appears on the right. -/
+theorem adaptive_ratio206 (k n : ℕ) (hB : budget206 k n < n)
+    (hNo : ∀ j ≤ k, n ≤ T^[j] n) :
+    5^k*n ≤ coeff k n*(n+budget206 k n) := by
+  obtain ⟨hI,_⟩ := adaptive_budget206 k n hB hNo
+  have E := affine_exact206 k n
+  have H := Nat.mul_le_mul_left (5^k) (hNo k le_rfl)
+  nlinarith only[E,H,hI]
+
+/-- Every failed budget ratio yields a strict return in the observed
+prefix, rather than merely an eventual unspecified descent. -/
+theorem adaptive_ratio_descent206 (k n : ℕ) (hB : budget206 k n < n)
+    (hFail : coeff k n*(n+budget206 k n) < 5^k*n) :
+    ∃ j ≤ k, T^[j] n < n := by
+  by_contra! h
+  exact hFail.not_ge (adaptive_ratio206 k n hB h)
+
+theorem linear_ratio206 (k n : ℕ) (hn : 29*k+74 < n)
+    (hNo : ∀ j ≤ k, n ≤ T^[j] n) :
+    5^k*n ≤ coeff k n*(n+29*k+21) := by
+  obtain ⟨hI,_,hB⟩ := linear_prefix206 k n hn hNo
+  have E := affine_exact206 k n
+  have H := Nat.mul_le_mul_left (5^k) (hNo k le_rfl)
+  have J := Nat.mul_le_mul_right (coeff k n) hB
+  nlinarith only[E,H,hI,J]
+
+theorem linear_ratio_descent206 (k n : ℕ) (hn : 29*k+74 < n)
+    (hFail : coeff k n*(n+29*k+21) < 5^k*n) :
+    ∃ j ≤ k, T^[j] n < n := by
+  by_contra! h
+  exact hFail.not_ge (linear_ratio206 k n hn h)
+
+private def LinearSlope206 (n : ℕ) : Prop :=
+  ∀ k : ℕ, 29*k+74 < n →
+    5^k < 2*coeff k n ∧ 5^k*n ≤ coeff k n*(n+29*k+21)
+
+private def AdaptiveSlope206 (n : ℕ) : Prop :=
+  ∀ k : ℕ, budget206 k n < n →
+    5^k < 2*coeff k n ∧ 5^k*n ≤ coeff k n*(n+budget206 k n)
+
+theorem no_descent_linear206 (n : ℕ) (h : ∀ k : ℕ, n ≤ T^[k] n) :
+    LinearSlope206 n := by
+  intro k hk
+  exact ⟨(linear_prefix206 k n hk (fun i _=>h i)).2.1,linear_ratio206 k n hk (fun i _=>h i)⟩
+
+theorem no_descent_adaptive206 (n : ℕ) (h : ∀ k : ℕ, n ≤ T^[k] n) :
+    AdaptiveSlope206 n := by
+  intro k hk
+  exact ⟨(adaptive_budget206 k n hk (fun i _=>h i)).2,adaptive_ratio206 k n hk (fun i _=>h i)⟩
+
+/-- Above 74, the linear screen can be checked over exactly the
+bounded index interval 0..floor((n-75)/29). -/
+theorem linear_screen_finite206 (n : ℕ) (hn : 75 ≤ n) :
+    LinearSlope206 n ↔ ∀ k ≤ (n-75)/29,
+      5^k < 2*coeff k n ∧ 5^k*n ≤ coeff k n*(n+29*k+21) := by
+  constructor
+  · intro h k hk
+    have H := (Nat.le_div_iff_mul_le (by decide : 0 < 29)).mp hk
+    exact h k (by omega)
+  · intro h k hk
+    apply h k
+    exact (Nat.le_div_iff_mul_le (by decide : 0 < 29)).mpr (by omega)
+
+/-- Generic counting bound with the new linear cutoff, applicable to
+the finite first-descent set and the global never-descending candidates. -/
+theorem linear_filter206 (k : ℕ) (P : ℕ → Prop) [DecidablePred P]
+    (hP : ∀ n : ℕ, P n → 29*k+74 < n → 5^k ≤ 2*coeff k n) :
+    5^k * ((Finset.range (5^k)).filter P).card ≤ 5^k*(29*k+75)+2*17^k := by
+  let U := Finset.range (5^k)
+  let B := U.filter P
+  let L := B.filter (fun n => 29*k+74 < n)
+  let S := B.filter (fun n => ¬29*k+74 < n)
+  have hSL : S.card ≤ 29*k+75 := by
+    calc
+      S.card ≤ (Finset.range (29*k+75)).card := by
+        apply Finset.card_le_card
+        intro n hn
+        exact Finset.mem_range.mpr (by have H := (Finset.mem_filter.mp hn).2;omega)
+      _ = _ := Finset.card_range _
+  have hL : 5^k*L.card ≤ 2*17^k := by
+    have hSub : L⊆U := fun n hn=>(Finset.mem_filter.mp (Finset.mem_filter.mp hn).1).1
+    calc
+      _ = ∑ n ∈ L, 5^k := by simp [Nat.mul_comm]
+      _ ≤ ∑ n ∈ L, 2*coeff k n := by
+        apply Finset.sum_le_sum
+        intro n hn
+        have h1 := (Finset.mem_filter.mp hn).2
+        have h2 := (Finset.mem_filter.mp (Finset.mem_filter.mp hn).1).2
+        exact hP n h2 h1
+      _ ≤ ∑ n ∈ U, 2*coeff k n :=
+        Finset.sum_le_sum_of_subset_of_nonneg hSub (by intro n hn hnot;exact Nat.zero_le _)
+      _ = _ := by rw [←Finset.mul_sum];dsimp [U];rw [sum_coeff]
+  have hSplit := Finset.card_filter_add_card_filter_not (s:=B) (fun n=>29*k+74<n)
+  change L.card+S.card=B.card at hSplit
+  change 5^k*B.card≤_
+  have hS := Nat.mul_le_mul_left (5^k) hSL
+  nlinarith only[hL,hS,congrArg (fun x:ℕ=>5^k*x) hSplit]
+
+open Classical in
+private noncomputable def prefixBadCount206 (k : ℕ) : ℕ :=
+  ((Finset.range (5^k)).filter (fun n=>∀ j≤k,n≤T^[j] n)).card
+
+/-- A power-saving bound for actual finite stopping times with a linear
+additive term, uniform at every depth. -/
+theorem prefix_bad_count206 (k : ℕ) :
+    5^k*prefixBadCount206 k ≤ 5^k*(29*k+75)+2*17^k := by
+  classical
+  exact linear_filter206 k (fun n=>∀ j≤k,n≤T^[j] n)
+    (fun n h hn=>(linear_prefix206 k n hn h).2.1.le)
+
+
 end Pentagon189
 
 namespace OMA.R_sierpinski_pentagon_cycle_entry_conjecture_R2
@@ -542,15 +809,15 @@ open Pentagon189
 all-depth high-slope test (a zero-density set), remain. -/
 def H1 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({51,301,551} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → ∃ k : ℕ, T^[k] n < n
 
 def H2 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({131,256,506} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → ∃ k : ℕ, T^[k] n < n
 
 def H3 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({86,111,136,211,336,361,386,461,486,511,586} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → ∃ k : ℕ, T^[k] n < n
 
 theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_entry_conjecture.main := by
   intro h1 h2 h3 n
@@ -562,14 +829,16 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_en
         by_contra! h
         have hH := no_descent_high n h
         have hP := no_descent_persistent n hn h
+        have hLinear := no_descent_linear206 n h
+        have hAdaptive := no_descent_adaptive206 n h
         by_cases c1 : n%625 ∈ ({51,301,551} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP
+        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP hLinear hAdaptive
           exact (h k).not_gt hk
         by_cases c2 : n%625 ∈ ({131,256,506} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP
+        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP hLinear hAdaptive
           exact (h k).not_gt hk
         by_cases c3 : n%625 ∈ ({86,111,136,211,336,361,386,461,486,511,586} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP
+        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP hLinear hAdaptive
           exact (h k).not_gt hk
         have hR : ¬ OpenResidue (n%625) := by
           unfold OpenResidue
