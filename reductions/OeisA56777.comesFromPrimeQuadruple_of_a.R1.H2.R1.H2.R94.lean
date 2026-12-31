@@ -466,6 +466,211 @@ theorem quad_rules176 (S:Finset ℕ)(A β B D γ C:ℕ)
   have hC':C<γ*pPlus174 U:=hC.trans_le (by simpa using Nat.mul_le_mul_left γ hG)
   exact determinant176 V _ _ _ _ B C t ht hMin hCard hB' hC' hPhi' hSig'
 
+
+/-- The even reciprocal-product defect with the two least factors
+peeled simultaneously. This retains both factors, instead of
+substituting the smaller factor twice. If a third factor exists,
+the pair deficit L*x*y-2*b*g is strictly positive and bounds the
+least factor of the residual tail. -/
+theorem ordered_pair_det221 (T : Finset ℕ) (a b d g B C x y : ℕ)
+    (hx : 2 ≤ x) (hxy : x < y) (hT : ∀ v∈T,y ≤ v)
+    (hB : B < b) (hC : C < g)
+    (hPhi : a*(x*y*pProd174 T)=b*((x-1)*(y-1)*pMinus174 T)+B)
+    (hSig : g*((x+1)*(y+1)*pPlus174 T)=d*(x*y*pProd174 T)+C) :
+    let L:=b*d+g*a-2*b*g
+    let J:=L*x*y-2*b*g
+    0 < L ∧ b*g < L*x*y ∧ L*x*y < b*g*(4*(2^T.card-1)+3) ∧
+    (T.card ≤ y → L*x*y < b*g*(2*T.card*(T.card-1)+8*T.card+3)) ∧
+    (T.Nonempty → 2*b*g < L*x*y ∧
+      ∀ z : ℕ, y ≤ z → (∀ v∈T,z ≤ v) →
+        J*z < b*g*((x+y)*2*(2^T.card-1)+1) ∧
+        (T.card ≤ z → J*z < b*g*((x+1)*2*T.card*(T.card-1)+(x+y)*4*T.card+1))) := by
+  dsimp only
+  let L:=b*d+g*a-2*b*g
+  let J:=L*x*y-2*b*g
+  change 0 < L ∧ b*g < L*x*y ∧ L*x*y < b*g*(4*(2^T.card-1)+3) ∧
+    (T.card ≤ y → L*x*y < b*g*(2*T.card*(T.card-1)+8*T.card+3)) ∧
+    (T.Nonempty → 2*b*g < L*x*y ∧
+      ∀ z : ℕ, y ≤ z → (∀ v∈T,z ≤ v) →
+        J*z < b*g*((x+y)*2*(2^T.card-1)+1) ∧
+        (T.card ≤ z → J*z < b*g*((x+1)*2*T.card*(T.card-1)+(x+y)*4*T.card+1)))
+  let P:=pProd174 T
+  let F:=pMinus174 T
+  let G:=pPlus174 T
+  have hP : 0 < P := (prod_pos174 T (fun v hv=>by have := hT v hv;omega)).1
+  obtain ⟨E,O,hEven,hOdd,hBound,hO,_,hPoly⟩:=even_odd176 T y (by omega) hT
+  change G+F=2*P+E at hEven
+  change G=F+O at hOdd
+  change a*(x*y*P)=b*((x-1)*(y-1)*F)+B at hPhi
+  change g*((x+1)*(y+1)*G)=d*(x*y*P)+C at hSig
+  let W:=(x*y+1)*E+(x+y)*O
+  -- The full identity includes the contribution of the distinguished pair.
+  have hS : (x+1)*(y+1)*G+(x-1)*(y-1)*F=2*x*y*P+W+2*P := by
+    dsimp [W]
+    zify [show 1 ≤ x by omega,show 1 ≤ y by omega] at hEven hOdd ⊢
+    linear_combination ((x:ℤ)*y+1)*hEven+((x:ℤ)+y)*hOdd
+  have hI : (b*d+g*a)*(x*y*P)+b*C=2*b*g*(x*y*P)+b*g*(W+2*P)+g*B := by
+    linear_combination g*hPhi-b*hSig+(b*g)*hS
+  have hb : 0 < b := by omega
+  have hg : 0 < g := by omega
+  have hbg : 0 < b*g := Nat.mul_pos hb hg
+  have hBC : b*C < b*g := Nat.mul_lt_mul_of_pos_left hC hb
+  have hGB : g*B < b*g := by simpa [mul_comm] using Nat.mul_lt_mul_of_pos_left hB hg
+  have hBCP : b*C < b*g*P := hBC.trans_le (by simpa using Nat.mul_le_mul_left (b*g) (show 1 ≤ P by omega))
+  have hGBP : g*B < b*g*P := hGB.trans_le (by simpa using Nat.mul_le_mul_left (b*g) (show 1 ≤ P by omega))
+  have hDet : 2*b*g < b*d+g*a := by
+    by_contra! H
+    have I := Nat.mul_le_mul_right (x*y*P) H
+    have K := Nat.mul_le_mul_left (b*g) (show 2*P ≤ W+2*P by omega)
+    nlinarith only[hI,I,K,hBCP]
+  have hL : 0 < L := by dsimp [L];omega
+  have hEq : L*x*y*P+b*C=b*g*(W+2*P)+g*B := by
+    have HL : L+2*b*g=b*d+g*a := by dsimp [L];omega
+    rw [←HL] at hI
+    nlinarith only[hI]
+  have hLow : b*g < L*x*y := by
+    by_contra! H
+    have I := Nat.mul_le_mul_right P H
+    have K := Nat.mul_le_mul_left (b*g) (show 2*P ≤ W+2*P by omega)
+    nlinarith only[hEq,I,K,hBCP]
+  have hxY : x*y+1 ≤ y^2 := by
+    have I := Nat.mul_le_mul_right y (show x+1 ≤ y by omega)
+    nlinarith only[I,show 1 ≤ y by omega]
+  have hWE : W ≤ E*y^2+2*(O*y) := by
+    have I := Nat.mul_le_mul_right E hxY
+    have K := Nat.mul_le_mul_right O (show x+y ≤ 2*y by omega)
+    dsimp [W]
+    nlinarith only[I,K]
+  have upper {K : ℕ} (hW : W ≤ K*P) : L*x*y < b*g*(K+3) := by
+    have I := Nat.mul_le_mul_left (b*g) hW
+    have II : L*x*y*P < b*g*(K+3)*P := by nlinarith only[hEq,I,hGBP,Nat.zero_le (b*C)]
+    exact Nat.lt_of_mul_lt_mul_right II
+  have hExp : W ≤ (4*(2^T.card-1))*P := by
+    change E*y^2+O*y ≤ 2*(2^T.card-1)*P at hBound
+    nlinarith only[hWE,hBound,show 0 ≤ E*y^2 by omega]
+  have hPol : T.card ≤ y → W ≤ (2*T.card*(T.card-1)+8*T.card)*P := by
+    intro hn
+    obtain ⟨I,K⟩:=hPoly hn
+    change E*y^2≤2*T.card*(T.card-1)*P at I
+    change O*y≤4*T.card*P at K
+    nlinarith only[hWE,I,K]
+  refine ⟨hL,hLow,upper hExp,fun hn=>upper (hPol hn),?_⟩
+  intro hNon
+  have hO2 : 2 ≤ O := hO hNon
+  have hW1 : 1 ≤ W := by
+    have H := Nat.mul_le_mul_left (x+y) hO2
+    have H1 : 1 ≤ (x+y)*2 := by omega
+    have H2 : 1 ≤ (x+y)*O := H1.trans H
+    dsimp [W]
+    omega
+  have hLow2 : 2*b*g < L*x*y := by
+    by_contra! H
+    have I := Nat.mul_le_mul_right P H
+    have K := Nat.mul_le_mul_left (b*g) hW1
+    nlinarith only[hEq,I,K,hBC,hbg]
+  refine ⟨hLow2,?_⟩
+  intro z hyz hZ
+  have hz : 2 ≤ z := by omega
+  have hJ : 0 < J := by dsimp [J];omega
+  have hJE : J+2*b*g=L*x*y := by dsimp [J];omega
+  have hJEq : J*P+b*C=b*g*W+g*B := by
+    nlinarith only[hEq,congrArg (fun n:ℕ=>n*P) hJE]
+  obtain ⟨v,hv⟩:=hNon
+  have hV : v ∣ P := Finset.dvd_prod_of_mem _ hv
+  have hZP : z ≤ P := (hZ v hv).trans (Nat.le_of_dvd hP hV)
+  obtain ⟨E',O',hEven',hOdd',hBZ,_,_,hPZ⟩:=even_odd176 T z hz hZ
+  change G+F=2*P+E' at hEven'
+  change G=F+O' at hOdd'
+  have hEE : E'=E := by omega
+  have hOO : O'=O := by omega
+  subst E'
+  subst O'
+  change E*z^2+O*z ≤ 2*(2^T.card-1)*P at hBZ
+  have hXZ : x*y+1 ≤ (x+1)*z := by
+    have I := Nat.mul_le_mul_left x hyz
+    nlinarith only[I,show 1 ≤ z by omega]
+  have hWZ : W*z ≤ (x+1)*(E*z^2)+(x+y)*(O*z) := by
+    have I := Nat.mul_le_mul_right (E*z) hXZ
+    dsimp [W]
+    nlinarith only[I]
+  have hWZ' : W*z ≤ (x+y)*(E*z^2+O*z) := by
+    have I := Nat.mul_le_mul_right (E*z^2) (show x+1 ≤ x+y by omega)
+    nlinarith only[hWZ,I]
+  have hGBZ : (g*B)*z < b*g*P := by
+    have I := Nat.mul_lt_mul_of_pos_right hGB (show 0 < z by omega)
+    exact I.trans_le (Nat.mul_le_mul_left (b*g) hZP)
+  have upperZ {K : ℕ} (hW : W*z ≤ K*P) : J*z < b*g*(K+1) := by
+    have I := Nat.mul_le_mul_left (b*g) hW
+    have EQ := congrArg (fun n:ℕ=>n*z) hJEq
+    have Q : J*z*P < b*g*(K+1)*P := by
+      nlinarith only[I,EQ,hGBZ,Nat.zero_le (b*C*z)]
+    exact Nat.lt_of_mul_lt_mul_right Q
+  constructor
+  · have K := Nat.mul_le_mul_left (x+y) hBZ
+    apply upperZ
+    nlinarith only[hWZ',K]
+  · intro hn
+    obtain ⟨I,K⟩:=hPZ hn
+    change E*z^2 ≤ 2*T.card*(T.card-1)*P at I
+    change O*z ≤ 4*T.card*P at K
+    have H1 := Nat.mul_le_mul_left (x+1) I
+    have H2 := Nat.mul_le_mul_left (x+y) K
+    apply upperZ
+    nlinarith only[hWZ,H1,H2]
+
+/-- Joint least-pair and third-factor constraints for every omitted tail. -/
+private def PairRules221 (S : Finset ℕ) (A β B D γ C : ℕ) : Prop :=
+  ∀ (U T : Finset ℕ) (x y : ℕ), U⊆S → S\U=insert x (insert y T) →
+    x∉T → y∉T → 2 ≤ x → x < y → (∀ v∈T,y ≤ v) →
+    let a:=A*pProd174 U
+    let b:=β*pMinus174 U
+    let d:=D*pProd174 U
+    let g:=γ*pPlus174 U
+    let L:=b*d+g*a-2*b*g
+    let J:=L*x*y-2*b*g
+    0 < L ∧ b*g < L*x*y ∧ L*x*y < b*g*(4*(2^T.card-1)+3) ∧
+    (T.card ≤ y → L*x*y < b*g*(2*T.card*(T.card-1)+8*T.card+3)) ∧
+    (T.Nonempty → 2*b*g < L*x*y ∧
+      ∀ z : ℕ, y ≤ z → (∀ v∈T,z ≤ v) →
+        J*z < b*g*((x+y)*2*(2^T.card-1)+1) ∧
+        (T.card ≤ z → J*z < b*g*((x+1)*2*T.card*(T.card-1)+(x+y)*4*T.card+1)))
+
+theorem pair_rules221 (S : Finset ℕ) (A β B D γ C : ℕ)
+    (h : ∀ v∈S,2 ≤ v) (hB : B < β) (hC : C < γ)
+    (hPhi : A*pProd174 S=β*pMinus174 S+B)
+    (hSig : γ*pPlus174 S=D*pProd174 S+C) :
+    PairRules221 S A β B D γ C := by
+  intro U T x y hU hXY hxT hyT hx hxy hT
+  dsimp only
+  let V:=S\U
+  have hUnion:U∪V=S:=Finset.union_sdiff_of_subset hU
+  have hDis:Disjoint U V:=Finset.disjoint_sdiff
+  obtain ⟨_,hF,hG,_,_⟩:=prod_pos174 U (fun v hv=>h v (hU hv))
+  have hProd:pProd174 S=pProd174 U*pProd174 V:=by
+    calc
+      _=pProd174 (U∪V):=congrArg pProd174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hMinus:pMinus174 S=pMinus174 U*pMinus174 V:=by
+    calc
+      _=pMinus174 (U∪V):=congrArg pMinus174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hPlus:pPlus174 S=pPlus174 U*pPlus174 V:=by
+    calc
+      _=pPlus174 (U∪V):=congrArg pPlus174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hxIns : x∉insert y T := by simp [hxy.ne,hxT]
+  change V=insert x (insert y T) at hXY
+  rw [hProd,hMinus,hXY] at hPhi
+  rw [hProd,hPlus,hXY] at hSig
+  simp only [pProd174,pMinus174,pPlus174,Finset.prod_insert hxIns,Finset.prod_insert hyT] at hPhi hSig
+  have hPhi' : (A*pProd174 U)*(x*y*pProd174 T)=(β*pMinus174 U)*((x-1)*(y-1)*pMinus174 T)+B := by
+    simpa only [pProd174,pMinus174,mul_assoc] using hPhi
+  have hSig' : (γ*pPlus174 U)*((x+1)*(y+1)*pPlus174 T)=(D*pProd174 U)*(x*y*pProd174 T)+C := by
+    simpa only [pProd174,pPlus174,mul_assoc] using hSig
+  have hB' : B < β*pMinus174 U := hB.trans_le (by simpa using Nat.mul_le_mul_left β hF)
+  have hC' : C < γ*pPlus174 U := hC.trans_le (by simpa using Nat.mul_le_mul_left γ hG)
+  exact ordered_pair_det221 T _ _ _ _ B C x y hx hxy hT hB' hC' hPhi' hSig'
+
 /-- Every tail of size at least two satisfies the quadratic determinant certificate. -/
 theorem reconstruct176 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     (hp:p.Prime)(hq:q.Prime)(hrp:r < p)(hpq:p < q)(hR:4096≤r)
@@ -474,6 +679,8 @@ theorem reconstruct176 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     (hab:u+6=r^2*s)(hPhi:(u+6).totient=u.totient+12)(hSig:σ 1 (u+6)=σ 1 u+4):
     ∃ B:ℕ,0 < B ∧ B < r ∧ B*(p*q)=carrier152 r ∧
       QuadRules176 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
+      PairRules221 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) := by
   obtain ⟨B,hB,hBr,hBM,_,hP,hS⟩:=broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab hPhi hSig
   have hm0:m≠0:=by omega
@@ -501,7 +708,8 @@ theorem reconstruct176 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
   have hSigmaEq:gamma154 r p q*pPlus174 m.primeFactors=(r^2+r+1)*(p*q)^2*pProd174 m.primeFactors+sigmaCarrier154 r:=by
     have hMS' : pPlus174 m.primeFactors=σ 1 m:=hMS.symm
     rw[hProd,hMS'];exact hS
-  exact ⟨B,hB,hBr,hBM,quad_rules176 _ _ _ _ _ _ _ hTwo hB (hBr.trans_le hβr) (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq⟩
+  exact ⟨B,hB,hBr,hBM,quad_rules176 _ _ _ _ _ _ _ hTwo hB (hBr.trans_le hβr) (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
+    pair_rules221 _ _ _ _ _ _ _ hTwo (hBr.trans_le hβr) hCγ hPhiEq hSigmaEq⟩
 
 end Pair78
 namespace OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R94
@@ -534,6 +742,8 @@ def H2 : Prop :=
       (∀ t∈m.primeFactors,m.factorization t=1) ∧
       0 < B ∧ B < r ∧ B*(p*q)=Pair78.carrier152 r ∧
       Pair78.QuadRules176 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
+      Pair78.PairRules221 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r)) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
@@ -545,9 +755,9 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
     have hm8:=Pair78.cofactor_size158 hm0 he hCard
     have hm:1 < m:=by omega
     have hab':u+6=r^2*s:=by simpa[hj1,hd1] using hab
-    obtain ⟨B,hB,hBr,hBM,hRules⟩:=Pair78.reconstruct176 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
+    obtain ⟨B,hB,hBr,hBM,hRules,hPair⟩:=Pair78.reconstruct176 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hPair⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R94
