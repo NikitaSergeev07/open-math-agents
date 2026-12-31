@@ -50,7 +50,16 @@ expanding step both factors share a radical R and their reduced
 parts T,U satisfy T<U<2T. Equal prime support with squarefree
 primitive A forces exactly x=2, with image 4 and then zero. These necessary restrictions are now
 available along every hypothetical injective trajectory. New: joint radical divisibility in the primitive triple for no-new and equal-support steps. Equal support with cube-free primitive A forces exactly 2→4→0. If a positive deficit is at least one full integer below half its root, the second iterate is strictly smaller; retaining prime support resolves both boundary gaps as well. If the root repeated part is a prime power and all other root primes are large, a no-new step strictly returns in two iterates.
- R217: if the reduced C divides D, the shell forces D=C, B=1 and a square image. Every nonterminal no-new-prime step therefore has a prime p with positive D valuation, C valuation greater by at least two and an even valuation difference; in particular p³ divides C. This excludes the entire cube-free denominator branch without equal support. At the deficient prime the actual next iterate has valuation at least twice the current valuation plus one; the universal growth cap then forces a distinct prime with strictly decreasing valuation. -/
+ R217: if the reduced C divides D, the shell forces D=C, B=1 and a square image. Every nonterminal no-new-prime step therefore has a prime p with positive D valuation, C valuation greater by at least two and an even valuation difference; in particular p³ divides C. This excludes the entire cube-free denominator branch without equal support. At the deficient prime the actual next iterate has valuation at least twice the current valuation plus one; the universal growth cap then forces a distinct prime with strictly decreasing valuation. R226: a uniform state-space sparsity bound for steps with no
+new prime. Write the ceiling root m=c²*s with s squarefree. The deficit
+is a positive multiple rad(m)*v, and v≤2*c² since s≤rad(m). When m≤M≤T²,
+the pair (s,v) is encoded by j=(s-1)*2*c²+(v-1)<2*M, and c≤T.
+The explicit decoding rectangle has at most 2*M*T entries. Consequently
+at fourth-power height k^4 there are at most 2*k³ such positive steps.
+This proves their natural density is zero over all starting integers,
+in rational-threshold form. Injectivity transports the count to visits
+of a hypothetical unbounded orbit below any fixed height, not to a
+density statement in orbit time. The boundedness conjecture is open. -/
 namespace OMA.R_oeis_a219960_R1_H2_R3
 open OMA.S_oeis_a219960
 private lemma g_zero : g 0 = 0 := by decide
@@ -3527,19 +3536,246 @@ private theorem injective_exact_scale220 {n : ℕ}
     rw [show m^2-x=D*B from hb]
   exact primitive_scale_exact220 hm hD hA hB hcop hABC hX hM hG hCap
 
+private noncomputable def noNewSet226 (N : ℕ) : Finset ℕ := by
+  classical
+  exact (Finset.range (N+1)).filter (fun x => 0 < g x ∧ NoNewPrime212 x)
+
+private noncomputable def noNewCount226 (N : ℕ) : ℕ := (noNewSet226 N).card
+
+private theorem no_new_mem226 {N x : ℕ} :
+    x∈noNewSet226 N ↔ x ≤ N ∧ 0 < g x ∧ NoNewPrime212 x := by
+  classical
+  simp [noNewSet226,Nat.lt_succ_iff]
+
+private theorem no_new_mono226 {N M : ℕ} (h : N ≤ M) :
+    noNewCount226 N ≤ noNewCount226 M := by
+  apply Finset.card_le_card
+  intro x hx
+  obtain ⟨hX,hg,hNo⟩:=no_new_mem226.mp hx
+  exact no_new_mem226.mpr ⟨hX.trans h,hg,hNo⟩
+
+private theorem shell_count_data226 {M x : ℕ}
+    (hx : x ≤ M^2) (hg : 0 < g x) :
+    let m:=csqrt x
+    let b:=m^2-x
+    0 < m ∧ 0 < b ∧ m ≤ M ∧ b ≤ 2*m ∧ x+b=m^2 ∧ g x=m*b := by
+  dsimp only
+  let m:=csqrt x
+  let b:=m^2-x
+  have hx0 : 0 < x := by
+    by_contra! h
+    have E:x=0:=by omega
+    rw[E,g_zero] at hg
+    omega
+  have hHi:x ≤ m^2:=(csqrt_bounds x).1
+  have hLo:(m-1)^2 < x:=(csqrt_bounds x).2 hx0
+  have hG:g x=m*b:=rfl
+  have hm:0 < m:=by
+    by_contra! h
+    have E:m=0:=by omega
+    rw[E,zero_mul] at hG
+    omega
+  have hb:0 < b:=by
+    by_contra! h
+    have E:b=0:=by omega
+    rw[E,mul_zero] at hG
+    omega
+  have hmM:m ≤ M:=by
+    by_contra! H
+    have I:=Nat.pow_le_pow_left (show M ≤ m-1 by omega) 2
+    omega
+  have hShell:m^2=(m-1)^2+(2*m-1):=by
+    zify[show 1 ≤ m by omega,show 1 ≤ 2*m by omega]
+    ring
+  have hB:b ≤ 2*m:=by dsimp[b];omega
+  exact ⟨hm,hb,hmM,hB,Nat.add_sub_of_le hHi,hG⟩
+
+/-- A root m=c²*s with s squarefree has radical at least s.
+If its deficit b is a multiple of that radical, writing
+b=rad(m)*v gives v ≤ 2*c². The two positive integers s,v can
+therefore be packed into one integer j < 2*M when m ≤ M. -/
+private noncomputable def decode226 (c j : ℕ) : ℕ :=
+  let m:=c^2*(j/(2*c^2)+1)
+  m^2-UniqueFactorizationMonoid.radical m*(j%(2*c^2)+1)
+
+private noncomputable def codingBox226 (M T : ℕ) : Finset ℕ :=
+  (Finset.range T ×ˢ Finset.range (2*M)).image
+    (fun z=>decode226 (z.1+1) z.2)
+
+private theorem coding_member226 {M T x : ℕ} (hT:M ≤ T^2)
+    (hx:x ≤ M^2) (hg:0 < g x) (hNo:NoNewPrime212 x) :
+    x∈codingBox226 M T := by
+  obtain ⟨hm,hb,hmM,hcap,hSum,hG⟩:=shell_count_data226 hx hg
+  let m:=csqrt x
+  let b:=m^2-x
+  let R:=UniqueFactorizationMonoid.radical m
+  change 0 < m at hm
+  change 0 < b at hb
+  change m ≤ M at hmM
+  change b ≤ 2*m at hcap
+  change x+b=m^2 at hSum
+  change g x=m*b at hG
+  obtain ⟨s,c,hs,hc,hSC,hSf⟩:=Nat.sq_mul_squarefree_of_pos hm
+  change c^2*s=m at hSC
+  have hsD:s∣m:=by rw[←hSC];exact dvd_mul_left _ _
+  have hsR: s∣R:=(UniqueFactorizationMonoid.dvd_radical_iff hSf.isRadical hm.ne').mpr hsD
+  have hsLe:s ≤ R:=Nat.le_of_dvd (Nat.radical_pos m) hsR
+  have hcM:c^2 ≤ m:=by
+    rw[←hSC]
+    simpa using Nat.mul_le_mul_left (c^2) (show 1 ≤ s by omega)
+  have hcT:c ≤ T:=by
+    by_contra! h
+    have H:=Nat.pow_lt_pow_left h (by decide : 2≠0)
+    have I:=hcM.trans (hmM.trans hT)
+    omega
+  have hD:R∣b:=no_new_radical212 hb hSum hG hNo
+  obtain ⟨v,hbd⟩:=hD
+  have hv:0 < v:=by
+    by_contra! H
+    have E:v=0:=by omega
+    rw[E,mul_zero] at hbd
+    omega
+  let w:=2*c^2
+  have hw:0 < w:=by dsimp[w];positivity
+  have hvw:v ≤ w:=by
+    apply Nat.le_of_mul_le_mul_left _ hs
+    calc
+      s*v ≤ R*v:=Nat.mul_le_mul_right v hsLe
+      _=b:=hbd.symm
+      _ ≤ 2*m:=hcap
+      _=s*w:=by rw[←hSC];dsimp[w];ring
+  have hvlt:v-1 < w:=by omega
+  let j:=(s-1)*w+(v-1)
+  have hj: j < 2*M:=by
+    calc
+      j < (s-1)*w+w:=Nat.add_lt_add_left hvlt _
+      _=(s-1+1)*w:=by ring
+      _=s*w:=by rw[Nat.sub_add_cancel (show 1 ≤ s by omega)]
+      _=2*m:=by rw[←hSC];dsimp[w];ring
+      _ ≤ 2*M:=Nat.mul_le_mul_left 2 hmM
+  have hJdiv:j/w=s-1:=by
+    dsimp[j]
+    rw[show (s-1)*w+(v-1)=w*(s-1)+(v-1) by ring,
+      Nat.mul_add_div hw,Nat.div_eq_of_lt hvlt,add_zero]
+  have hJmod:j%w=v-1:=Nat.mul_add_mod_of_lt hvlt
+  apply Finset.mem_image.mpr
+  refine ⟨(c-1,j),Finset.mem_product.mpr
+    ⟨Finset.mem_range.mpr (by omega),Finset.mem_range.mpr hj⟩,?_⟩
+  change decode226 (c-1+1) j=x
+  rw[Nat.sub_add_cancel (show 1 ≤ c by omega),decode226]
+  change (c^2*(j/w+1))^2-
+    UniqueFactorizationMonoid.radical (c^2*(j/w+1))*(j%w+1)=x
+  rw[hJdiv,hJmod,Nat.sub_add_cancel (show 1 ≤ s by omega),
+    Nat.sub_add_cancel (show 1 ≤ v by omega),hSC]
+  change m^2-R*v=x
+  rw[←hbd]
+  omega
+
+/-- Uniform explicit count: at most 2*M*T no-new-prime positive
+steps start below M² whenever M ≤ T². The entire argument is by
+a finite coding rectangle, not enumeration at a fixed cutoff. -/
+theorem no_new_count_generic226 (M T : ℕ) (hT:M ≤ T^2) :
+    noNewCount226 (M^2) ≤ 2*M*T := by
+  classical
+  calc
+    noNewCount226 (M^2) ≤ (codingBox226 M T).card:=by
+      apply Finset.card_le_card
+      intro x hx
+      obtain ⟨hX,hg,hNo⟩:=no_new_mem226.mp hx
+      exact coding_member226 hT hX hg hNo
+    _ ≤ (Finset.range T ×ˢ Finset.range (2*M)).card:=Finset.card_image_le
+    _=2*M*T:=by rw[Finset.card_product,Finset.card_range,Finset.card_range];ring
+
+/-- The state-space count at fourth-power height grows at most
+cubically. In particular this is a genuine sublinear bound. -/
+theorem no_new_count_power226 (k : ℕ) :
+    noNewCount226 (k^4) ≤ 2*k^3 := by
+  have H:=no_new_count_generic226 (k^2) k le_rfl
+  calc
+    _=noNewCount226 ((k^2)^2):=by rw[show (k^2)^2=k^4 by ring]
+    _ ≤ 2*k^2*k:=H
+    _=2*k^3:=by ring
+
+/-- For every positive integer q, all sufficiently large N satisfy
+q*count(N) ≤ N. This elementary density-zero conclusion is over
+starting integers, not over time along a particular orbit. -/
+theorem no_new_density226 (q : ℕ) (hq:0 < q) :
+    ∃ N0 : ℕ, ∀ N ≥ N0, q*noNewCount226 N ≤ N := by
+  let B:=16*q+1
+  refine ⟨B^4,?_⟩
+  intro N hN
+  have hex : ∃ t:ℕ,N < t^4:=by
+    refine ⟨N+1,?_⟩
+    have H:=Nat.pow_le_pow_right (show 0 < N+1 by omega) (show 1 ≤ 4 by decide)
+    rw[pow_one] at H
+    omega
+  let t:=Nat.find hex
+  have ht:N < t^4:=Nat.find_spec hex
+  have ht0:0 < t:=by
+    by_contra! H
+    have E:t=0:=by omega
+    rw[E] at ht
+    norm_num at ht
+  let k:=t-1
+  have htk:k+1=t:=by dsimp[k];omega
+  have hLo:k^4 ≤ N:=by
+    by_contra! H
+    have I:=Nat.find_min' hex H
+    change t ≤ k at I
+    omega
+  have hBk:B ≤ k:=by
+    by_contra! H
+    have J:=Nat.pow_le_pow_left (show t ≤ B by omega) 4
+    exact (not_lt_of_ge (J.trans hN)) ht
+  have hk:0 < k:=by dsimp[B] at hBk;omega
+  have hHi:N ≤ (k+1)^4:=by rw[htk];exact ht.le
+  have C:=no_new_count_power226 (k+1)
+  have hK:16*q ≤ k:=by dsimp[B] at hBk;omega
+  calc
+    q*noNewCount226 N ≤ q*noNewCount226 ((k+1)^4):=
+      Nat.mul_le_mul_left _ (no_new_mono226 hHi)
+    _ ≤ q*(2*(k+1)^3):=Nat.mul_le_mul_left _ C
+    _ ≤ q*(2*(2*k)^3):=Nat.mul_le_mul_left q
+      (Nat.mul_le_mul_left 2 (Nat.pow_le_pow_left (by omega) 3))
+    _=(16*q)*k^3:=by ring
+    _ ≤ k*k^3:=Nat.mul_le_mul_right _ hK
+    _=k^4:=by ring
+    _ ≤ N:=hLo
+
+private noncomputable def visitSet226 (n N k : ℕ) : Finset ℕ := by
+  classical
+  exact (Finset.range k).filter (fun i =>
+    g^[i] n ≤ N ∧ 0 < g (g^[i] n) ∧ NoNewPrime212 (g^[i] n))
+
+private def OrbitScarcity226 (n : ℕ) : Prop :=
+  ∀ N k, (visitSet226 n N k).card ≤ noNewCount226 N
+
+/-- The state-space sparsity bound transfers to the number of
+distinct visits below a prescribed height in any injective orbit. -/
+theorem injective_orbit_scarcity226 {n : ℕ}
+    (hinj : Function.Injective (fun i:ℕ=>g^[i] n)) : OrbitScarcity226 n := by
+  classical
+  intro N k
+  apply Finset.card_le_card_of_injOn (fun i=>g^[i] n)
+  · intro i hi
+    have H := (Finset.mem_filter.mp hi).2
+    exact no_new_mem226.mpr H
+  · exact hinj.injOn
+
+
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
 def H1 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2 * d ≤ m →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 def H2 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2 * d →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 theorem all_bounded191 (h1 : H1) (h2 : H2) :
     ∀ n : ℕ, ∃ B : ℕ, ∀ k : ℕ, g^[k] n ≤ B := by
@@ -3623,8 +3859,8 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
           apply bad
           rw[En]
           by_cases hB:2 * d ≤ m
-          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
-          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
 
 theorem main : H1 → H2 → OMA.R_oeis_a219960_R1.H2 :=
   fun h1 h2 n _ => all_bounded191 h1 h2 n
