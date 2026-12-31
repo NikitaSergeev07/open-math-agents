@@ -2,7 +2,7 @@ import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
 Exact elimination of any two missing squarefree cofactor primes in the large ordered two-square sector of A056777. Credit: @para1lel PR #355576, @eruannaarte PR #400643 for the
 overlapping two-square shape and residue bounds. Prior local carrier and
-dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. The exact gcd of the linear content is removed from each determinant, giving primitive slope congruences, pairwise gcd gap divisibility, and a joint pair/triple Vandermonde divisibility at the reduced resultant. A common factor of the product coefficients is automatically squared in the linear content, so the upper base r removes at least r^4 from the resultant. Exact upper-prime content: the upper base r never divides lower u or its totient, so for each missing prime the linear content has r-adic exponent exactly two, the determinant and its gcd content exactly one, and the primitive determinant is coprime to r. Also (Q-U)/(r*g) is an r-unit, and the reduced resultant R0 has exactly the r-adic valuation of c; since its primitive divisors avoid r, at least an additional r³ can be removed from R0 (total r⁷). New: exact prime support of the triple resultant and common linear content at every selected prefix prime, including the two repeated primes p,q. Nonzero quadratic residue tests at all prefix primes not dividing the sigma carrier filter complementary determinant candidates. Exactly (k−3)/2 distinct residue classes survive the prime sieve; for p and q the Chinese remainder count is the product of those counts. At selected primes dividing g, the second valuation reduces to a unique affine residue because d/k is a unit. If k² divides g, the exact content and reduced resultant have valuations as above, and at least k⁶ can be stripped from the raw resultant. The original large-support and carrier gcd prerequisites are rederived from R190, not claimed as new. New: exact J valuation two for every selected prime dividing g, including the first-power case. The exact quotient power test shifts valuation by four; a shared factor k always strips from R0 without losing any of the three primitive determinants, even if a primitive divisor still carries k. An extra prime factor in any of e,c,L(x),L(y),L(z) permits stripping k² jointly. The exact iff test characterizes every common removable exponent, not merely one or two. Arbitrarily weighted distinct-prime factors combine into one common quotient, with the converse proved. The maximal common removable factor for any normalized triple is a scaled gcd of its complementary pair products divided by J². No finite global cutoff or full proof is claimed.
+dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. The exact gcd of the linear content is removed from each determinant, giving primitive slope congruences, pairwise gcd gap divisibility, and a joint pair/triple Vandermonde divisibility at the reduced resultant. A common factor of the product coefficients is automatically squared in the linear content, so the upper base r removes at least r^4 from the resultant. Exact upper-prime content: the upper base r never divides lower u or its totient, so for each missing prime the linear content has r-adic exponent exactly two, the determinant and its gcd content exactly one, and the primitive determinant is coprime to r. Also (Q-U)/(r*g) is an r-unit, and the reduced resultant R0 has exactly the r-adic valuation of c; since its primitive divisors avoid r, at least an additional r³ can be removed from R0 (total r⁷). New: exact prime support of the triple resultant and common linear content at every selected prefix prime, including the two repeated primes p,q. Nonzero quadratic residue tests at all prefix primes not dividing the sigma carrier filter complementary determinant candidates. Exactly (k−3)/2 distinct residue classes survive the prime sieve; for p and q the Chinese remainder count is the product of those counts. At selected primes dividing g, the second valuation reduces to a unique affine residue because d/k is a unit. If k² divides g, the exact content and reduced resultant have valuations as above, and at least k⁶ can be stripped from the raw resultant. The original large-support and carrier gcd prerequisites are rederived from R190, not claimed as new. New: exact J valuation two for every selected prime dividing g, including the first-power case. The exact quotient power test shifts valuation by four; a shared factor k always strips from R0 without losing any of the three primitive determinants, even if a primitive divisor still carries k. An extra prime factor in any of e,c,L(x),L(y),L(z) permits stripping k² jointly. The exact iff test characterizes every common removable exponent, not merely one or two. Arbitrarily weighted distinct-prime factors combine into one common quotient, with the converse proved. The maximal common removable factor for any normalized triple is a scaled gcd of its complementary pair products divided by J². The maximal common content is now subject to a stronger joint gap certificate: the scaled gcd of complementary products, multiplied by the gcd of all three root differences, divides their Vandermonde product. Thus J² times the maximal removable factor times the actual gap gcd divides the scaled Vandermonde, improving the earlier condition J² alone. No finite global cutoff or full proof is claimed.
 Source: https://oeis.org/A056777
 -/
 open scoped BigOperators ArithmeticFunction.sigma
@@ -3079,6 +3079,54 @@ private theorem prefix_rules213 {r p q m B : ℕ}
 /-- Every actual triple has a maximal common content certificate
 even when no selected prime divides g. The formula determines
 the greatest removable factor of the primitive resultant exactly. -/
+private theorem gcd_gap216 (a b c X Y Z : ℕ)
+    (ha : a ≠ 0) (hb : b ≠ 0) (hc : c ≠ 0)
+    (hX : X ≠ 0) (hY : Y ≠ 0) (hZ : Z ≠ 0)
+    (hXY : a.gcd b ∣ X) (hXZ : a.gcd c ∣ Y) (hYZ : b.gcd c ∣ Z) :
+    (Nat.gcd (b*c) (Nat.gcd (a*c) (a*b)))*Nat.gcd X (Nat.gcd Y Z) ∣ X*Y*Z := by
+  have ga : a.gcd b ≠ 0 := (Nat.gcd_pos_of_pos_left b (Nat.pos_of_ne_zero ha)).ne'
+  have gb : a.gcd c ≠ 0 := (Nat.gcd_pos_of_pos_left c (Nat.pos_of_ne_zero ha)).ne'
+  have gc : b.gcd c ≠ 0 := (Nat.gcd_pos_of_pos_left c (Nat.pos_of_ne_zero hb)).ne'
+  have gd : Nat.gcd (a*c) (a*b) ≠ 0 :=
+    (Nat.gcd_pos_of_pos_left _ (Nat.mul_pos (Nat.pos_of_ne_zero ha) (Nat.pos_of_ne_zero hc))).ne'
+  have ge : Nat.gcd (b*c) (Nat.gcd (a*c) (a*b)) ≠ 0 :=
+    (Nat.gcd_pos_of_pos_left _ (Nat.mul_pos (Nat.pos_of_ne_zero hb) (Nat.pos_of_ne_zero hc))).ne'
+  have gf : Y.gcd Z ≠ 0 := (Nat.gcd_pos_of_pos_left Z (Nat.pos_of_ne_zero hY)).ne'
+  have gg : X.gcd (Y.gcd Z) ≠ 0 := (Nat.gcd_pos_of_pos_left _ (Nat.pos_of_ne_zero hX)).ne'
+  apply (Nat.factorization_le_iff_dvd (mul_ne_zero ge gg) (mul_ne_zero (mul_ne_zero hX hY) hZ)).mp
+  intro p
+  have h1 := (Nat.factorization_le_iff_dvd ga hX).mpr hXY p
+  have h2 := (Nat.factorization_le_iff_dvd gb hY).mpr hXZ p
+  have h3 := (Nat.factorization_le_iff_dvd gc hZ).mpr hYZ p
+  rw [Nat.factorization_gcd ha hb] at h1
+  rw [Nat.factorization_gcd ha hc] at h2
+  rw [Nat.factorization_gcd hb hc] at h3
+  rw [Nat.factorization_mul ge gg, Nat.factorization_gcd (mul_ne_zero hb hc) gd,
+    Nat.factorization_gcd (mul_ne_zero ha hc) (mul_ne_zero ha hb), Nat.factorization_gcd hX gf,
+    Nat.factorization_gcd hY hZ, Nat.factorization_mul hb hc, Nat.factorization_mul ha hc,
+    Nat.factorization_mul ha hb, Nat.factorization_mul (mul_ne_zero hX hY) hZ,
+    Nat.factorization_mul hX hY]
+  simp only [Finsupp.add_apply,Finsupp.inf_apply] at *
+  omega
+
+private theorem int_gcd_gap216 (a b c X Y Z : ℤ)
+    (ha : 0 < a) (hb : 0 < b) (hc : 0 < c)
+    (hX : 0 < X) (hY : 0 < Y) (hZ : 0 < Z)
+    (hXY : (Int.gcd a b : ℤ) ∣ X) (hXZ : (Int.gcd a c : ℤ) ∣ Y)
+    (hYZ : (Int.gcd b c : ℤ) ∣ Z) :
+    (Int.gcd (b*c) (Int.gcd (a*c) (a*b):ℤ):ℤ)*(Int.gcd X (Int.gcd Y Z:ℤ):ℤ) ∣ X*Y*Z := by
+  lift a to ℕ using ha.le
+  lift b to ℕ using hb.le
+  lift c to ℕ using hc.le
+  lift X to ℕ using hX.le
+  lift Y to ℕ using hY.le
+  lift Z to ℕ using hZ.le
+  simp only [Int.gcd_natCast_natCast, ← Int.natCast_mul] at *
+  exact_mod_cast gcd_gap216 a b c X Y Z (by omega) (by omega) (by omega)
+    (by omega) (by omega) (by omega) (by exact_mod_cast hXY)
+    (by exact_mod_cast hXZ) (by exact_mod_cast hYZ)
+
+
 private def MaximalCertificate215 (e h c U Q R x y z : ℤ) : Prop :=
   let L (X : ℤ):=e*X^2-h*X+c
   ∃ J R0 dx dy dz lx ly lz K : ℤ,
@@ -3087,16 +3135,18 @@ private def MaximalCertificate215 (e h c U Q R x y z : ℤ) : Prop :=
     L x=dx*lx ∧ L y=dy*ly ∧ L z=dz*lz ∧ 0 < lx ∧ 0 < ly ∧ 0 < lz ∧
     0 < K ∧ J^2*K=e*c*dx*dy*dz*(Int.gcd (ly*lz) (Int.gcd (lx*lz) (lx*ly):ℤ):ℤ) ∧
     (∃ R1 : ℤ,R0=K*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ∧
-    ∀ w : ℤ,w ≠ 0 → ((∃ R1 : ℤ,R0=w*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔ w∣K)
+    (∀ w : ℤ,w ≠ 0 → ((∃ R1 : ℤ,R0=w*R1 ∧ lx∣R1 ∧ ly∣R1 ∧ lz∣R1) ↔ w∣K)) ∧
+    J^2*K*(Int.gcd (y-x) (Int.gcd (z-x) (z-y):ℤ):ℤ) ∣ e*c*dx*dy*dz*(y-x)*(z-x)*(z-y)
 
 private theorem maximal_certificate215 (e h c U Q R x y z : ℤ)
+    (hxy : x < y) (hyz : y < z)
     (he : 0 < e) (hc : 0 < c)
     (hx : 0 < e*x^2-h*x+c) (hy : 0 < e*y^2-h*y+c) (hz : 0 < e*z^2-h*z+c)
     (hProd : R=e*c*(e*x^2-h*x+c)*(e*y^2-h*y+c)*(e*z^2-h*z+c))
     (hPrim : PrimitiveTriple209 e h c U Q R x y z) :
     MaximalCertificate215 e h c U Q R x y z := by
   obtain ⟨J,u,q,R0,dx,dy,dz,lx,ly,lz,hJ,hJpos,_,_,_,_,_,_,hR0,hRJ,
-    hDx,hDy,hDz,hLx,hLy,hLz,hlx,hly,hlz,_,_,_,hDivX,hDivY,hDivZ,_⟩:=hPrim
+    hDx,hDy,hDz,hLx,hLy,hLz,hlx,hly,hlz,_,_,_,hDivX,hDivY,hDivZ,_,_,_,hGapXY,hGapXZ,hGapYZ,_⟩:=hPrim
   have hDxp : 0 < dx := by
     rw [hDx]
     exact_mod_cast (Int.gcd_pos_of_ne_zero_left J hx.ne')
@@ -3114,8 +3164,16 @@ private theorem maximal_certificate215 (e h c U Q R x y z : ℤ)
     linear_combination hProd
   obtain ⟨K,hK,hKB,hRemove,hExact⟩ := maximal_common_content215 E J R0 lx ly lz
     hE hJpos.ne' hlx hly hlz hDivX hDivY hDivZ hProd'
-  exact ⟨J,R0,dx,dy,dz,lx,ly,lz,K,hJ,hJpos,hRJ,hR0,hDx,hDy,hDz,
-    hLx,hLy,hLz,hlx,hly,hlz,hK,hKB,hRemove,hExact⟩
+  refine ⟨J,R0,dx,dy,dz,lx,ly,lz,K,hJ,hJpos,hRJ,hR0,hDx,hDy,hDz,
+    hLx,hLy,hLz,hlx,hly,hlz,hK,hKB,hRemove,hExact,?_⟩
+  have H := int_gcd_gap216 lx ly lz (y-x) (z-x) (z-y)
+    hlx hly hlz (by omega) (by omega) (by omega) hGapXY hGapXZ hGapYZ
+  obtain ⟨k,hk⟩:=H
+  change J^2*K=E*(Int.gcd (ly*lz) (Int.gcd (lx*lz) (lx*ly):ℤ):ℤ) at hKB
+  change J^2*K*(Int.gcd (y-x) (Int.gcd (z-x) (z-y):ℤ):ℤ) ∣ E*(y-x)*(z-x)*(z-y)
+  refine ⟨k,?_⟩
+  rw [hKB]
+  linear_combination E*hk
 
 private def MaximalRules215 (S : Finset ℕ) (A β B D γ C : ℕ) : Prop :=
   ∀ (V : Finset ℕ) (x y z : ℕ), V⊆S → 3 ≤ x → x < y → y < z →
@@ -3167,7 +3225,7 @@ private theorem maximal_rules215 (S : Finset ℕ) (A β B D γ C : ℕ)
     have H3 := mul_nonpos_of_nonpos_of_nonneg H2 hLy.le
     have H4 := mul_nonpos_of_nonpos_of_nonneg H3 hLz.le
     linarith only[H4,hProd,hR]
-  exact maximal_certificate215 e h c U Q R x y z he hc hLx hLy hLz hProd hPrim
+  exact maximal_certificate215 e h c U Q R x y z (by exact_mod_cast hxy) (by exact_mod_cast hyz) he hc hLx hLy hLz hProd hPrim
 
 
 /-- All two-prime tails satisfy the exact reconstruction certificate. -/
