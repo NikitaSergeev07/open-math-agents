@@ -1023,6 +1023,263 @@ theorem no_descent_no_short_cycle219 (n:ℕ) (hn:40 < n) (h:∀ k:ℕ,n≤T^[k] 
   exact (h j).not_gt hj
 
 
+
+/-- Affine coalescence is stronger than forward descent. Whenever
+two residue cylinders have aligned affine iterates and the second
+has a smaller starting point and smaller stride, every member of
+the first cylinder coalesces with a strictly smaller positive
+start, even at arbitrarily large values of q. -/
+theorem affine_coalescence_family223 (k j n y C D q : ℕ)
+    (hy : 0 < y) (hyn : y < n) (hStride : 5^j*D < 5^k*C)
+    (hMeet : T^[k] n=T^[j] y) (hCoeff : coeff k n*C=coeff j y*D) :
+    0 < y+5^j*D*q ∧ y+5^j*D*q < n+5^k*C*q ∧
+      T^[k] (n+5^k*C*q)=T^[j] (y+5^j*D*q) := by
+  refine ⟨by omega,?_ ,?_⟩
+  · have H := Nat.mul_le_mul_right q hStride.le
+    omega
+  · rw [mul_assoc (5^k) C q,mul_assoc (5^j) D q,
+      (affine_cylinder k n (C*q)).1,(affine_cylinder j y (D*q)).1,hMeet,
+      ←mul_assoc (coeff k n) C q,hCoeff,mul_assoc]
+
+/-- A finite certificate row: residue, two iterate lengths,
+smaller base point, and the scaled quotient stride. -/
+private def CoalRow223 := ℕ × ℕ × ℕ × ℕ × ℕ
+
+private def coalRows223 : List CoalRow223 :=
+[
+  (86,4,3,51,81),
+  (386,1,2,211,375),
+  (711,4,3,426,81),
+  (736,1,3,676,125),
+  (836,1,2,461,375),
+  (881,1,2,486,375),
+  (926,1,2,511,375),
+  (961,1,3,881,125),
+  (1176,3,5,1086,5),
+  (1336,4,3,801,81),
+  (1636,1,3,1506,125),
+  (1736,1,2,961,375),
+  (1961,1,2,1086,375),
+  (2006,1,2,1111,375),
+  (2086,1,3,1926,125),
+  (2176,1,3,2006,125),
+  (2586,4,3,1551,81),
+  (2636,1,2,1461,375),
+  (2861,1,2,1586,375),
+  (2986,1,3,2756,125),
+  (3086,1,2,1711,375),
+  (3176,1,2,1761,375),
+  (3211,4,3,1926,81),
+  (3256,1,3,3006,125),
+  (3836,4,3,2301,81),
+  (4006,2,4,3711,25),
+  (4111,1,3,3801,125),
+  (4211,1,2,2336,375),
+  (4256,1,2,2361,375),
+  (4301,1,2,2386,375),
+  (4336,1,3,4006,125),
+  (4461,4,3,2676,81),
+  (4886,1,2,2711,375),
+  (5086,4,3,3051,81),
+  (5111,1,2,2836,375),
+  (5336,1,2,2961,375),
+  (5461,1,3,5051,125),
+  (5551,1,3,5131,125),
+  (5711,4,3,3426,81),
+  (6011,1,2,3336,375),
+  (6136,1,3,5676,125),
+  (6211,4,6,5736,1),
+  (6336,4,3,3801,81),
+  (6361,1,3,5881,125),
+  (6461,1,2,3586,375),
+  (6506,1,2,3611,375),
+  (6551,1,2,3636,375),
+  (6961,4,3,4176,81),
+  (7361,1,2,4086,375),
+  (7381,2,4,6836,25),
+  (7586,1,2,4211,375),
+  (7631,1,2,4236,375),
+  (7711,1,3,7131,125),
+  (7756,1,3,7176,125),
+  (8211,4,3,4926,81),
+  (8261,1,2,4586,375),
+  (8486,1,2,4711,375),
+  (8711,1,2,4836,375),
+  (8801,1,2,4886,375),
+  (8836,4,3,5301,81),
+  (9461,4,3,5676,81),
+  (9511,1,3,8801,125),
+  (9736,1,3,9006,125),
+  (9836,1,2,5461,375),
+  (9881,1,2,5486,375),
+  (9926,1,2,5511,375),
+  (10051,1,3,9301,125),
+  (10086,4,3,6051,81),
+  (10511,1,2,5836,375),
+  (10711,4,3,6426,81),
+  (10736,1,2,5961,375),
+  (10756,2,4,9961,25),
+  (10961,1,2,6086,375),
+  (11086,1,3,10256,125),
+  (11131,1,3,10301,125),
+  (11301,3,5,10461,5),
+  (11336,4,3,6801,81),
+  (11636,1,2,6461,375),
+  (11761,1,3,10881,125),
+  (11961,4,3,7176,81),
+  (12086,1,2,6711,375),
+  (12131,1,2,6736,375),
+  (12176,1,2,6761,375),
+  (12211,1,3,11301,125),
+  (12586,4,3,7551,81),
+  (12886,1,3,11926,125),
+  (12986,1,2,7211,375),
+  (13051,4,6,12086,1),
+  (13211,1,2,7336,375),
+  (13256,1,2,7361,375),
+  (13381,1,3,12381,125),
+  (13426,1,3,12426,125),
+  (13836,4,3,8301,81),
+  (13886,1,2,7711,375),
+  (14111,1,2,7836,375),
+  (14236,1,3,13176,125),
+  (14336,1,2,7961,375),
+  (14426,1,2,8011,375),
+  (14461,4,3,8676,81),
+  (14506,1,3,13426,125),
+  (14676,3,5,13586,5),
+  (15086,4,3,9051,81),
+  (15136,1,3,14006,125),
+  (15461,1,2,8586,375),
+  (15506,1,2,8611,375),
+  (15551,1,2,8636,375),
+  (15586,1,3,14426,125),
+  (15676,1,3,14506,125),
+  (15711,4,3,9426,81),
+  (16136,1,2,8961,375),
+  (16336,4,3,9801,81),
+  (16361,1,2,9086,375),
+  (16586,1,2,9211,375),
+  (16756,1,3,15506,125),
+  (16801,1,3,15551,125)
+]
+
+private def rowValid223 : CoalRow223 → Prop
+  | (r,k,j,y,D) =>
+    r < 16875 ∧ 0 < y ∧ y < r ∧ k ≤ 4 ∧
+      5^j*D < 16875 ∧ T^[k] r=T^[j] y ∧
+      coeff k r*(27*5^(4-k))=coeff j y*D
+
+private instance (row : CoalRow223) : Decidable (rowValid223 row) := by
+  rcases row with ⟨r,k,j,y,D⟩
+  unfold rowValid223
+  infer_instance
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem coalRows_valid223 : coalRows223.all (fun r=>decide (rowValid223 r))=true := by
+  decide
+
+private theorem row_sound223 (row : CoalRow223) (h : row∈coalRows223) : rowValid223 row := by
+  exact of_decide_eq_true (List.all_eq_true.mp coalRows_valid223 row h)
+
+private def coalResidues223 : List ℕ := coalRows223.map Prod.fst
+
+private theorem coalRows_count223 : coalResidues223.length=115 ∧ coalResidues223.Nodup := by
+  decide
+
+private def refinedOpen223 : List ℕ :=
+  openList219.flatMap (fun r=>(List.range 27).map (fun q=>r+625*q))
+
+private def remainingResidues223 : List ℕ :=
+  refinedOpen223.filter (fun r=> !coalResidues223.contains r)
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem refined_counts223 :
+    refinedOpen223.length=459 ∧ refinedOpen223.Nodup ∧
+    remainingResidues223.length=344 ∧ remainingResidues223.Nodup := by decide
+
+private def certifiedResidue223 (n : ℕ) : Prop := n%16875 ∈ coalResidues223
+
+private instance (n : ℕ) : Decidable (certifiedResidue223 n) := by
+  unfold certifiedResidue223
+  infer_instance
+
+private theorem lift_row223 (row : CoalRow223) (hValid : rowValid223 row) (q : ℕ) :
+    ∃ y k j : ℕ, 0 < y ∧ y < row.1+16875*q ∧
+      T^[k] (row.1+16875*q)=T^[j] y := by
+  rcases row with ⟨r,k,j,y,D⟩
+  obtain ⟨hr,hy,hyr,hk,hS,hMeet,hCoeff⟩:=hValid
+  change ∃ t k j : ℕ, 0 < t ∧ t < r+16875*q ∧ T^[k] (r+16875*q)=T^[j] t
+  have E : 5^k*(27*5^(4-k))=16875 := by
+    calc
+      _=27*(5^k*5^(4-k)):=by ring
+      _=27*5^(k+(4-k)):=by rw [pow_add]
+      _=16875:=by rw [show k+(4-k)=4 by omega];decide
+  have hStride : 5^j*D < 5^k*(27*5^(4-k)) := by rwa [E]
+  have H := affine_coalescence_family223 k j r y (27*5^(4-k)) D q hy hyr hStride hMeet hCoeff
+  rw [E] at H
+  exact ⟨y+5^j*D*q,k,j,H⟩
+
+/-- Each of the 115 classes modulo 16875 contains no least positive
+counterexample, using exact coalescence rather than forward
+stopping-time descent. -/
+theorem certified_coalescence223 (n : ℕ) (h : certifiedResidue223 n) :
+    ∃ y k j : ℕ, 0 < y ∧ y < n ∧ T^[k] n=T^[j] y := by
+  unfold certifiedResidue223 coalResidues223 at h
+  obtain ⟨row,hRow,hEq⟩:=List.mem_map.mp h
+  have hV := row_sound223 row hRow
+  obtain ⟨y,k,j,hy,hyn,hM⟩:=lift_row223 row hV (n/16875)
+  change row.1=n%16875 at hEq
+  have E : row.1+16875*(n/16875)=n := by rw [hEq];omega
+  rw [E] at hyn hM
+  exact ⟨y,k,j,hy,hyn,hM⟩
+
+private theorem residue86_table223 : ∀ t : Fin 27, 86+625*t.val ∈ coalResidues223 := by
+  decide
+
+/-- All 27 lifts of the original residue 86 are covered, hence this
+entire infinite residue class can be removed from R1's residual
+list. -/
+theorem residue86_certified223 (n : ℕ) (h : n%625=86) :
+    certifiedResidue223 n := by
+  unfold certifiedResidue223
+  let r:=n%16875
+  let t:=r/625
+  have hr : r < 16875 := Nat.mod_lt _ (by decide)
+  have ht : t < 27 := by dsimp [t];omega
+  have E : r%625=86 := by dsimp [r];omega
+  have F : r=86+625*t := by dsimp [t];omega
+  change r∈coalResidues223
+  rw [F]
+  exact residue86_table223 ⟨t,ht⟩
+
+private theorem cycle_three223 : T^[3] 2=2 := by decide
+
+private theorem cycle_repeat223 (j : ℕ) : T^[3*j] 2=2 := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    rw [show 3*(j+1)=3+3*j by omega,Function.iterate_add_apply,ih,cycle_three223]
+
+/-- Eventual entry is invariant under asynchronous coalescence:
+the smaller start may have already entered the designated 3-cycle
+before the two trajectories meet. -/
+theorem hits_transfer223 (n y k j : ℕ)
+    (hMeet : T^[k] n=T^[j] y) (hY : ∃ t : ℕ,T^[t] y=2) :
+    ∃ t : ℕ,T^[t] n=2 := by
+  obtain ⟨t,ht⟩:=hY
+  have E : T^[3*j+t] y=2 := by rw [Function.iterate_add_apply,ht,cycle_repeat223]
+  refine ⟨(2*j+t)+k,?_⟩
+  rw [Function.iterate_add_apply,hMeet,←Function.iterate_add_apply,
+    show (2*j+t)+j=3*j+t by omega]
+  exact E
+
+private def CoalescenceBarrier223 (n : ℕ) : Prop :=
+  ∀ y k j : ℕ,0 < y → y < n → T^[k] n≠T^[j] y
+
+
 end Pentagon189
 
 namespace OMA.R_sierpinski_pentagon_cycle_entry_conjecture_R2
@@ -1033,15 +1290,15 @@ open Pentagon189
 all-depth high-slope test (a zero-density set), remain. -/
 def H1 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({51,301,551} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ∃ k : ℕ, T^[k] n < n
 
 def H2 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({131,256,506} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ∃ k : ℕ, T^[k] n < n
 
 def H3 : Prop :=
-  ∀ n : ℕ, n % 625 ∈ ({86,111,136,211,336,361,386,461,486,511,586} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → ∃ k : ℕ, T^[k] n < n
+  ∀ n : ℕ, n % 625 ∈ ({111,136,211,336,361,386,461,486,511,586} : Finset ℕ) → 40 < n →
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ∃ k : ℕ, T^[k] n < n
 
 theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_entry_conjecture.main := by
   intro h1 h2 h3 n
@@ -1049,7 +1306,19 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_en
   | _ n ih =>
     intro hn
     by_cases hbig : 40 < n
-    · have hD : ∃ k : ℕ, T^[k] n < n := by
+    · by_cases hCoal : ∃ y k j : ℕ, 0 < y ∧ y < n ∧ T^[k] n=T^[j] y
+      · obtain ⟨y,k,j,hy,hyn,hM⟩:=hCoal
+        exact hits_transfer223 n y k j hM (ih y hyn hy)
+      have hBarrier : CoalescenceBarrier223 n := by
+        intro y k j hy hyn hM
+        exact hCoal ⟨y,k,j,hy,hyn,hM⟩
+      have hNo : ¬certifiedResidue223 n := by
+        intro h
+        exact hCoal (certified_coalescence223 n h)
+      have h86 : n%625≠86 := by
+        intro H
+        exact hNo (residue86_certified223 n H)
+      have hD : ∃ k : ℕ, T^[k] n < n := by
         by_contra! h
         have hH := no_descent_high n h
         have hP := no_descent_persistent n hn h
@@ -1057,13 +1326,13 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_en
         have hAdaptive := no_descent_adaptive206 n h
         have hShort := no_descent_no_short_cycle219 n hbig h
         by_cases c1 : n%625 ∈ ({51,301,551} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP hLinear hAdaptive hShort
+        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP hLinear hAdaptive hShort hBarrier hNo
           exact (h k).not_gt hk
         by_cases c2 : n%625 ∈ ({131,256,506} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP hLinear hAdaptive hShort
+        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP hLinear hAdaptive hShort hBarrier hNo
           exact (h k).not_gt hk
-        by_cases c3 : n%625 ∈ ({86,111,136,211,336,361,386,461,486,511,586} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP hLinear hAdaptive hShort
+        by_cases c3 : n%625 ∈ ({111,136,211,336,361,386,461,486,511,586} : Finset ℕ)
+        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP hLinear hAdaptive hShort hBarrier hNo
           exact (h k).not_gt hk
         have hR : ¬ OpenResidue (n%625) := by
           unfold OpenResidue
