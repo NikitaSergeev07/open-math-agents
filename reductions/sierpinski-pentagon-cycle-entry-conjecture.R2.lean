@@ -3,7 +3,7 @@ import OMAStatements.S_sierpinski_pentagon_cycle_entry_conjecture
 Quantitative all-depth descent obstruction for the Sierpinski pentagon map.
 Source Ilakkuvaselvi Manoharan, Twelve Fractal-Inspired Collatz-Type Maps (2026), DOI 10.5281/zenodo.25028717.
 Credit @PaulClark4AWC for R1 #355088 and its seventeen residue classes; @NikitaSergeev07 for the exact coefficient first moment and quantitative bound.
-The finite stopping-time argument is in the spirit of Terras/Everett; no claim to a new general Collatz density theorem. New: exact additive intercept and per-branch integer budget (0,7,20,8,82), a linear finite-prefix cutoff n>29k+74 rather than the earlier exponential cutoff, an improved finite stopping-time count with linear additive term, and sharper adaptive/linear exact-ratio descent certificates with a bounded witness index. Universal cycle entry remains open.
+The finite stopping-time argument is in the spirit of Terras/Everett; no claim to a new general Collatz density theorem. New: exact additive intercept and per-branch integer budget (0,7,20,8,82), a linear finite-prefix cutoff n>29k+74 rather than the earlier exponential cutoff, an improved finite stopping-time count with linear additive term, and sharper adaptive/linear exact-ratio descent certificates with a bounded witness index. New R219: any positive periodic point of period at most 156 reaches 2. At a minimum of such a cycle the positive modulus-coefficient gap bounds n by 432117; the residual classes are checked for a strict descent within 25 steps. This globally excludes competing short cycles well beyond the published period-six arithmetic audit, not merely starts in a bounded interval. Universal cycle entry remains open.
 -/
 open scoped BigOperators
 open Function
@@ -799,6 +799,230 @@ theorem prefix_bad_count206 (k : ℕ) :
     (fun n h hn=>(linear_prefix206 k n hn h).2.1.le)
 
 
+/-- A positive return has strictly negative multiplicative drift:
+the exact coefficient is a power of three and cannot equal a
+positive power of five. -/
+theorem period_coeff_lt219 {k n : ℕ} (hk : 0 < k) (hn : 0 < n)
+    (hRet : T^[k] n=n) : coeff k n < 5^k := by
+  have E := affine_exact206 k n
+  rw [hRet] at E
+  have hL : coeff k n*n ≤ 5^k*n := by omega
+  have hC : coeff k n ≤ 5^k := Nat.le_of_mul_le_mul_right hL hn
+  by_contra! h
+  have he : coeff k n=5^k := by omega
+  have h5 : 5∣5^k := dvd_pow_self 5 hk.ne'
+  exact coeff_not_dvd k n (he.symm ▸ h5)
+
+/-- Exact upper coefficient for any positive k-periodic point. -/
+private def maxCycleCoeff219 (k : ℕ) : ℕ := 3^(Nat.log 3 (5^k-1))
+
+theorem cycle_coeff_bound219 {k n : ℕ} (hk : 0 < k) (hn : 0 < n)
+    (hRet : T^[k] n=n) : coeff k n ≤ maxCycleCoeff219 k := by
+  have H := period_coeff_lt219 hk hn hRet
+  have hm : 5^k-1 ≠ 0 := by
+    have H5 : 5 ≤ 5^k := by
+      simpa using Nat.pow_le_pow_right (by decide : 0 < (5:ℕ)) (show 1 ≤ k by omega)
+    omega
+  rw [coeff_exponent206] at H ⊢
+  have hE := (Nat.le_log_iff_pow_le (by decide : 1 < (3:ℕ)) hm).2
+    (show 3^exponent206 k n ≤ 5^k-1 by omega)
+  exact Nat.pow_le_pow_right (by decide : 0 < (3:ℕ)) hE
+
+/-- All minima of cycles with a period k satisfy a finite bound:
+either they are already below the linear cutoff, or the positive
+difference of the period modulus and coefficient pays the entire
+linear intercept. -/
+theorem minimum_cycle_bound219 {k n : ℕ} (hk : 0 < k) (hn : 0 < n)
+    (hRet : T^[k] n=n) (hNo : ∀ j ≤ k, n ≤ T^[j] n) :
+    n ≤ 29*k+74 ∨ (5^k-coeff k n)*n ≤ coeff k n*(29*k+21) := by
+  by_cases H : n ≤ 29*k+74
+  · exact Or.inl H
+  · right
+    have hC := period_coeff_lt219 hk hn hRet
+    have I := linear_ratio206 k n (by omega) hNo
+    have E : (5^k-coeff k n)*n+coeff k n*n=5^k*n := by
+      rw [←Nat.add_mul,Nat.sub_add_cancel hC.le]
+    have J : coeff k n*(n+29*k+21)=coeff k n*n+coeff k n*(29*k+21) := by ring
+    rw [J] at I
+    omega
+
+/- Checked finite rational gap bound for periods 1 through 156.
+The first harder exponent approximation occurs at period 157. -/
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem period_gap_table219 : ∀ k : Fin 157, 0 < k.val →
+    maxCycleCoeff219 k.val*(29*k.val+21) <
+      (5^k.val-maxCycleCoeff219 k.val)*432118 := by decide
+
+theorem short_minimum_bound219 {k n : ℕ} (hk : 0 < k) (hle : k ≤ 156) (hn : 0 < n)
+    (hRet : T^[k] n=n) (hNo : ∀ j ≤ k,n ≤ T^[j] n) : n ≤ 432117 := by
+  rcases minimum_cycle_bound219 hk hn hRet hNo with h|h
+  · omega
+  have hA := cycle_coeff_bound219 hk hn hRet
+  have hGap := period_gap_table219 ⟨k,by omega⟩ hk
+  change maxCycleCoeff219 k*(29*k+21) < (5^k-maxCycleCoeff219 k)*432118 at hGap
+  by_contra! H
+  have hL : coeff k n*(29*k+21) ≤ maxCycleCoeff219 k*(29*k+21) :=
+    Nat.mul_le_mul_right _ hA
+  have hGap' : 5^k-maxCycleCoeff219 k ≤ 5^k-coeff k n := Nat.sub_le_sub_left hA _
+  have hR : (5^k-maxCycleCoeff219 k)*432118 ≤ (5^k-coeff k n)*n :=
+    Nat.mul_le_mul hGap' (by omega)
+  omega
+
+
+private def openList219 : List ℕ := [51,301,551,131,256,506,86,111,136,211,336,361,386,461,486,511,586]
+
+private theorem openList_eq219 (r : ℕ) : OpenResidue r ↔ r∈openList219 := by
+  simp [OpenResidue,openList219]
+
+private def shortDescentTest219 (q : ℕ) : Bool :=
+  openList219.all (fun r => (List.range 26).any (fun j=>decide (T^[j] (625*q+r)<625*q+r)))
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_0219 : ∀ j : Fin 32, shortDescentTest219 (0+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_1219 : ∀ j : Fin 32, shortDescentTest219 (32+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_2219 : ∀ j : Fin 32, shortDescentTest219 (64+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_3219 : ∀ j : Fin 32, shortDescentTest219 (96+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_4219 : ∀ j : Fin 32, shortDescentTest219 (128+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_5219 : ∀ j : Fin 32, shortDescentTest219 (160+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_6219 : ∀ j : Fin 32, shortDescentTest219 (192+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_7219 : ∀ j : Fin 32, shortDescentTest219 (224+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_8219 : ∀ j : Fin 32, shortDescentTest219 (256+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_9219 : ∀ j : Fin 32, shortDescentTest219 (288+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_10219 : ∀ j : Fin 32, shortDescentTest219 (320+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_11219 : ∀ j : Fin 32, shortDescentTest219 (352+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_12219 : ∀ j : Fin 32, shortDescentTest219 (384+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_13219 : ∀ j : Fin 32, shortDescentTest219 (416+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_14219 : ∀ j : Fin 32, shortDescentTest219 (448+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_15219 : ∀ j : Fin 32, shortDescentTest219 (480+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_16219 : ∀ j : Fin 32, shortDescentTest219 (512+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_17219 : ∀ j : Fin 32, shortDescentTest219 (544+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_18219 : ∀ j : Fin 32, shortDescentTest219 (576+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_19219 : ∀ j : Fin 32, shortDescentTest219 (608+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_20219 : ∀ j : Fin 32, shortDescentTest219 (640+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem short_block_21219 : ∀ j : Fin 32, shortDescentTest219 (672+j.val)=true := by decide
+
+private theorem short_test219 (q : ℕ) (hq : q < 704) : shortDescentTest219 q=true := by
+  let i:=q%32
+  let j:=q/32
+  have hi : i<32 := Nat.mod_lt _ (by decide)
+  have hj : j < 22 := by dsimp [j];omega
+  have hq' : q=32*j+i := by dsimp [i,j];omega
+  rw [hq']
+  interval_cases j
+  · exact short_block_0219 ⟨i,hi⟩
+  · exact short_block_1219 ⟨i,hi⟩
+  · exact short_block_2219 ⟨i,hi⟩
+  · exact short_block_3219 ⟨i,hi⟩
+  · exact short_block_4219 ⟨i,hi⟩
+  · exact short_block_5219 ⟨i,hi⟩
+  · exact short_block_6219 ⟨i,hi⟩
+  · exact short_block_7219 ⟨i,hi⟩
+  · exact short_block_8219 ⟨i,hi⟩
+  · exact short_block_9219 ⟨i,hi⟩
+  · exact short_block_10219 ⟨i,hi⟩
+  · exact short_block_11219 ⟨i,hi⟩
+  · exact short_block_12219 ⟨i,hi⟩
+  · exact short_block_13219 ⟨i,hi⟩
+  · exact short_block_14219 ⟨i,hi⟩
+  · exact short_block_15219 ⟨i,hi⟩
+  · exact short_block_16219 ⟨i,hi⟩
+  · exact short_block_17219 ⟨i,hi⟩
+  · exact short_block_18219 ⟨i,hi⟩
+  · exact short_block_19219 ⟨i,hi⟩
+  · exact short_block_20219 ⟨i,hi⟩
+  · exact short_block_21219 ⟨i,hi⟩
+
+/-- Every residual candidate below the period cutoff has a strict
+descent within 25 steps. The other classes use the existing
+four-step affine descent. -/
+theorem small_cycle_descent219 (n:ℕ) (hn:40 < n) (hN:n≤432117) :
+    ∃ k : ℕ,T^[k] n<n := by
+  by_cases hR : OpenResidue (n%625)
+  · let q:=n/625
+    let r:=n%625
+    have hq : q < 704 := by dsimp [q];omega
+    have hN' : n=625*q+r := by dsimp [q,r];omega
+    have hList : r∈openList219 := (openList_eq219 _).mp hR
+    have H := List.all_eq_true.mp (short_test219 q hq) r hList
+    obtain ⟨j,hj,hJ⟩:=List.any_eq_true.mp H
+    exact ⟨j, by rw [hN']; exact of_decide_eq_true hJ⟩
+  · exact residue_descent n hn hR
+
+/-- Every positive point returning within 156 steps enters the
+designated cycle. Unlike a finite search of starting values, this
+excludes all competing cycles of these periods globally. -/
+theorem short_cycle_hits219 (n k : ℕ) (hn : 0 < n) (hk : 0 < k)
+    (hle : k ≤ 156) (hRet : T^[k] n=n) : ∃ j : ℕ,T^[j] n=2 := by
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    by_cases hsmall : n≤40
+    · exact small_hits n hn hsmall
+    · have hD : ∃ j : ℕ,T^[j] n<n := by
+        by_contra! H
+        obtain ⟨j,hj⟩ := small_cycle_descent219 n (by omega)
+          (short_minimum_bound219 hk hle hn hRet (fun i _=>H i))
+        exact (H j).not_gt hj
+      obtain ⟨j,hj⟩:=hD
+      have hR' : T^[k] (T^[j] n)=T^[j] n := by
+        rw [←Function.iterate_add_apply,add_comm,Function.iterate_add_apply,hRet]
+      obtain ⟨l,hl⟩ := ih (T^[j] n) hj (iterate_pos j n hn) hR'
+      exact ⟨l+j,by rw [Function.iterate_add_apply,hl]⟩
+
+private def NoShortCycle219 (n:ℕ) : Prop :=
+  ∀ k : ℕ,0 < k → k≤156 → T^[k] n≠n
+
+theorem no_descent_no_short_cycle219 (n:ℕ) (hn:40 < n) (h:∀ k:ℕ,n≤T^[k] n) :
+    NoShortCycle219 n := by
+  intro k hk hle hRet
+  have H:=short_minimum_bound219 hk hle (by omega) hRet (fun i _=>h i)
+  obtain ⟨j,hj⟩:=small_cycle_descent219 n hn H
+  exact (h j).not_gt hj
+
+
 end Pentagon189
 
 namespace OMA.R_sierpinski_pentagon_cycle_entry_conjecture_R2
@@ -809,15 +1033,15 @@ open Pentagon189
 all-depth high-slope test (a zero-density set), remain. -/
 def H1 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({51,301,551} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → ∃ k : ℕ, T^[k] n < n
 
 def H2 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({131,256,506} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → ∃ k : ℕ, T^[k] n < n
 
 def H3 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({86,111,136,211,336,361,386,461,486,511,586} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → ∃ k : ℕ, T^[k] n < n
 
 theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_entry_conjecture.main := by
   intro h1 h2 h3 n
@@ -831,14 +1055,15 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_en
         have hP := no_descent_persistent n hn h
         have hLinear := no_descent_linear206 n h
         have hAdaptive := no_descent_adaptive206 n h
+        have hShort := no_descent_no_short_cycle219 n hbig h
         by_cases c1 : n%625 ∈ ({51,301,551} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP hLinear hAdaptive
+        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP hLinear hAdaptive hShort
           exact (h k).not_gt hk
         by_cases c2 : n%625 ∈ ({131,256,506} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP hLinear hAdaptive
+        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP hLinear hAdaptive hShort
           exact (h k).not_gt hk
         by_cases c3 : n%625 ∈ ({86,111,136,211,336,361,386,461,486,511,586} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP hLinear hAdaptive
+        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP hLinear hAdaptive hShort
           exact (h k).not_gt hk
         have hR : ¬ OpenResidue (n%625) := by
           unfold OpenResidue
