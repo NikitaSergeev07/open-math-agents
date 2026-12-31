@@ -3,7 +3,17 @@ import OMAStatements.S_sierpinski_pentagon_cycle_entry_conjecture
 Quantitative all-depth descent obstruction for the Sierpinski pentagon map.
 Source Ilakkuvaselvi Manoharan, Twelve Fractal-Inspired Collatz-Type Maps (2026), DOI 10.5281/zenodo.25028717.
 Credit @PaulClark4AWC for R1 #355088 and its seventeen residue classes; @NikitaSergeev07 for the exact coefficient first moment and quantitative bound.
-The finite stopping-time argument is in the spirit of Terras/Everett; no claim to a new general Collatz density theorem. New: exact additive intercept and per-branch integer budget (0,7,20,8,82), a linear finite-prefix cutoff n>29k+74 rather than the earlier exponential cutoff, an improved finite stopping-time count with linear additive term, and sharper adaptive/linear exact-ratio descent certificates with a bounded witness index. New R219: any positive periodic point of period at most 156 reaches 2. At a minimum of such a cycle the positive modulus-coefficient gap bounds n by 432117; the residual classes are checked for a strict descent within 25 steps. This globally excludes competing short cycles well beyond the published period-six arithmetic audit, not merely starts in a bounded interval. Universal cycle entry remains open.
+The finite stopping-time argument is in the spirit of Terras/Everett; no claim to a new general Collatz density theorem. New: exact additive intercept and per-branch integer budget (0,7,20,8,82), a linear finite-prefix cutoff n>29k+74 rather than the earlier exponential cutoff, an improved finite stopping-time count with linear additive term, and sharper adaptive/linear exact-ratio descent certificates with a bounded witness index. New R219: any positive periodic point of period at most 156 reaches 2. At a minimum of such a cycle the positive modulus-coefficient gap bounds n by 432117; the residual classes are checked for a strict descent within 25 steps. This globally excludes competing short cycles well beyond the published period-six arithmetic audit, not merely starts in a bounded interval. R228 introduces reverse residue cylinders whose inverse stride is
+smaller than their target stride. A least counterexample must avoid
+all 165 pairwise disjoint reverse classes (102061 residues modulo
+3^12); at every forward iterate in such a class it must satisfy the
+exact affine lower bound c*n+5^j*r <= 5^j*T^k(n)+c*x.
+The new inverse-cylinder matching theorem applies whenever the
+forward stride is divisible by the reverse coefficient: no mixed
+modulus refinement is then necessary. Six entire residue classes
+modulo 15625 are excluded by this mechanism using the inverse of
+the slope-nine branch; their mixed modulus 421875 gives 130 new
+classes relative to R223. Universal cycle entry remains open.
 -/
 open scoped BigOperators
 open Function
@@ -1280,6 +1290,377 @@ private def CoalescenceBarrier223 (n : ℕ) : Prop :=
   ∀ y k j : ℕ,0 < y → y < n → T^[k] n≠T^[j] y
 
 
+/-- A reverse residue certificate is independently checkable:
+the displayed ancestor has smaller intercept and smaller stride.
+There is no bound on the lifted target. -/
+private def ReverseRow228 := ℕ × ℕ × ℕ × ℕ
+
+private def reverseRows228 : List ReverseRow228 :=
+[
+  (2,8,1,1),
+  (3,7,1,2),
+  (3,16,6,2),
+  (6,145,111,4),
+  (6,172,136,4),
+  (6,433,361,4),
+  (6,460,386,4),
+  (9,590,461,6),
+  (9,1855,1461,6),
+  (9,2170,1711,6),
+  (9,3592,2836,6),
+  (9,3740,2961,6),
+  (9,4600,3636,6),
+  (9,5356,4236,6),
+  (9,6103,4836,6),
+  (9,7525,5961,6),
+  (9,8155,6461,6),
+  (9,8533,6761,6),
+  (9,9289,7361,6),
+  (9,12088,9586,6),
+  (9,12408,9836,6),
+  (9,13825,10961,6),
+  (9,14806,11736,6),
+  (9,14833,11761,6),
+  (9,15558,12336,6),
+  (9,17605,13961,6),
+  (9,17758,14086,6),
+  (9,18739,14861,6),
+  (9,18766,14886,6),
+  (12,6670,4886,8),
+  (12,7447,5461,8),
+  (12,9824,7211,8),
+  (12,10918,8011,8),
+  (12,11693,8586,8),
+  (12,25813,18961,8),
+  (12,26839,19711,8),
+  (12,30408,22336,8),
+  (12,31087,22836,8),
+  (12,32171,23636,8),
+  (12,33031,24261,8),
+  (12,33810,24836,8),
+  (12,36019,26461,8),
+  (12,40609,29836,8),
+  (12,43237,31761,8),
+  (12,45712,33586,8),
+  (12,51706,37986,8),
+  (12,52340,38461,8),
+  (12,53200,39086,8),
+  (12,60202,44236,8),
+  (12,61939,45511,8),
+  (12,62713,46086,8),
+  (12,63406,46586,8),
+  (12,81424,59836,8),
+  (12,84826,62336,8),
+  (12,86563,63611,8),
+  (12,94172,69211,8),
+  (12,96769,71111,8),
+  (12,97574,71711,8),
+  (12,111187,81711,8),
+  (12,114589,84211,8),
+  (12,115435,84836,8),
+  (12,118837,87336,8),
+  (12,125641,92336,8),
+  (12,127000,93336,8),
+  (12,130744,96086,8),
+  (12,131248,96461,8),
+  (12,136688,100461,8),
+  (12,140090,102961,8),
+  (12,153361,112711,8),
+  (12,156252,114836,8),
+  (12,166456,122336,8),
+  (12,169858,124836,8),
+  (12,182269,133961,8),
+  (12,187750,137986,8),
+  (12,189487,139261,8),
+  (12,190261,139836,8),
+  (12,191998,141111,8),
+  (12,197983,145511,8),
+  (12,198768,146086,8),
+  (12,212032,155836,8),
+  (12,214111,157361,8),
+  (12,216285,158961,8),
+  (12,218152,160336,8),
+  (12,220027,161711,8),
+  (12,224317,164861,8),
+  (12,224344,164886,8),
+  (12,234550,172386,8),
+  (12,238393,175211,8),
+  (12,243019,178611,8),
+  (12,244513,179711,8),
+  (12,245533,180461,8),
+  (12,248599,182711,8),
+  (12,253189,186086,8),
+  (12,254719,187211,8),
+  (12,258292,189836,8),
+  (12,258801,190211,8),
+  (12,262532,192961,8),
+  (12,272782,200486,8),
+  (12,277035,203611,8),
+  (12,283795,208586,8),
+  (12,294004,216086,8),
+  (12,297406,218586,8),
+  (12,299143,219861,8),
+  (12,302500,222336,8),
+  (12,305048,224211,8),
+  (12,305902,224836,8),
+  (12,309349,227361,8),
+  (12,309817,227711,8),
+  (12,319551,234861,8),
+  (12,322565,237086,8),
+  (12,325531,239261,8),
+  (12,329779,242386,8),
+  (12,339580,249586,8),
+  (12,343828,252711,8),
+  (12,345700,254086,8),
+  (12,349948,257211,8),
+  (12,351892,258636,8),
+  (12,362098,266136,8),
+  (12,365081,268336,8),
+  (12,365941,268961,8),
+  (12,370567,272361,8),
+  (12,372061,273461,8),
+  (12,377331,277336,8),
+  (12,380800,279886,8),
+  (12,382267,280961,8),
+  (12,383315,281736,8),
+  (12,394338,289836,8),
+  (12,400330,294236,8),
+  (12,400969,294711,8),
+  (12,404578,297361,8),
+  (12,410563,301761,8),
+  (12,414816,304886,8),
+  (12,425831,312986,8),
+  (12,426691,313611,8),
+  (12,430048,316086,8),
+  (12,430732,316586,8),
+  (12,433450,318586,8),
+  (12,434296,319211,8),
+  (12,434985,319711,8),
+  (12,436854,321086,8),
+  (12,436897,321111,8),
+  (12,436924,321136,8),
+  (12,437698,321711,8),
+  (12,444502,326711,8),
+  (12,447130,328636,8),
+  (12,449605,330461,8),
+  (12,455599,334861,8),
+  (12,457093,335961,8),
+  (12,457332,336136,8),
+  (12,458113,336711,8),
+  (12,467299,343461,8),
+  (12,477501,350961,8),
+  (12,483611,355461,8),
+  (12,485317,356711,8),
+  (12,488719,359211,8),
+  (12,500618,367961,8),
+  (12,508348,373636,8),
+  (12,515080,378586,8),
+  (12,518482,381086,8),
+  (12,519333,381711,8),
+  (12,521096,383011,8),
+  (12,521881,383586,8),
+  (12,522735,384211,8),
+  (12,528517,388461,8),
+  (12,530893,390211,8),
+]
+
+private def reverseValid228 : ReverseRow228 → Prop
+  | (e,r,x,j) =>
+    e≤12 ∧ 0<x ∧ x<r ∧ r<3^e ∧
+    T^[j] x=r ∧ coeff j x=3^e ∧ 5^j<3^e
+
+private instance (row : ReverseRow228) : Decidable (reverseValid228 row) := by
+  rcases row with ⟨e,r,x,j⟩
+  unfold reverseValid228
+  infer_instance
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem reverseRows_valid228 : reverseRows228.all (fun r=>decide (reverseValid228 r))=true := by
+  decide
+
+private theorem reverse_row_sound228 (row : ReverseRow228) (h : row∈reverseRows228) : reverseValid228 row := by
+  exact of_decide_eq_true (List.all_eq_true.mp reverseRows_valid228 row h)
+
+private def reverseDisjoint228 (a b : ReverseRow228) : Prop :=
+  a.2.1 % (3^min a.1 b.1) ≠ b.2.1 % (3^min a.1 b.1)
+
+private instance (a b : ReverseRow228) : Decidable (reverseDisjoint228 a b) := by
+  unfold reverseDisjoint228
+  infer_instance
+
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 0 in
+/-- Different rows describe disjoint arithmetic progressions. A
+row at exponent e occupies exactly 3^(12-e) residue classes modulo
+3^12. The checked sum counts their union without expanding a table
+of 531441 entries. -/
+private theorem reverseRows_count228 :
+    reverseRows228.length=165 ∧
+    reverseRows228.Pairwise reverseDisjoint228 ∧
+    (reverseRows228.map (fun row=>3^(12-row.1))).sum=102061 := by decide
+
+/-- In a minimal counterexample, every matching reverse cylinder
+at every forward iterate must begin at or above the original
+starting value. This supplies an exact linear lower bound on
+that iterate, stronger than mere non-descent. -/
+theorem inverse_barrier228 (n k j x r c : ℕ)
+    (hBarrier:CoalescenceBarrier223 n) (hx:0<x) (hc:0<c)
+    (hT:T^[j] x=r) (hCoeff:coeff j x=c)
+    (hMod:(T^[k] n)%c=r) :
+    c*n+5^j*r≤5^j*(T^[k] n)+c*x := by
+  let z:=T^[k] n
+  let q:=z/c
+  have hZ:z=r+c*q:=by
+    have H:=Nat.mod_add_div z c
+    change z%c=r at hMod
+    rw[hMod] at H
+    exact H.symm
+  let y:=x+5^j*q
+  have hy:0<y:=by dsimp[y];omega
+  have hY:T^[j] y=z:=by
+    change T^[j] (x+5^j*q)=z
+    rw[(affine_cylinder j x q).1,hT,hCoeff,←hZ]
+  have hN:n≤y:=by
+    by_contra! h
+    exact hBarrier y k j hy h hY.symm
+  have hMul:=Nat.mul_le_mul_left c hN
+  change c*n≤c*(x+5^j*q) at hMul
+  change c*n+5^j*r≤5^j*z+c*x
+  have hZmul:=congrArg (fun t:ℕ=>5^j*t) hZ
+  nlinarith only[hMul,hZmul]
+
+private def ReverseBarrier228 (n:ℕ) : Prop :=
+  ∀ k (row:ReverseRow228),row∈reverseRows228 →
+    (T^[k] n)%(3^row.1)=row.2.1 →
+    (3^row.1)*n+(5^row.2.2.2)*row.2.1≤
+      (5^row.2.2.2)*(T^[k] n)+(3^row.1)*row.2.2.1
+
+theorem reverse_barrier228 (n:ℕ) (h:CoalescenceBarrier223 n) : ReverseBarrier228 n := by
+  intro k row hRow hMod
+  have H:=reverse_row_sound228 row hRow
+  rcases row with ⟨e,r,x,j⟩
+  obtain ⟨he,hx,_,_,hT,hC,_⟩:=H
+  exact inverse_barrier228 n k j x r (3^e) h hx (by positivity) hT hC hMod
+
+private def ReverseForbidden228 (n:ℕ) : Prop :=
+  ∃ row∈reverseRows228,n%(3^row.1)=row.2.1
+
+/-- Every target in any of the reverse residue classes has a
+strictly smaller positive ancestor, not just for small targets. -/
+theorem reverse_forbidden_coalescence228 (n:ℕ) (h:ReverseForbidden228 n):
+    ∃ y j:ℕ,0<y ∧ y<n ∧ T^[j] y=n := by
+  obtain ⟨row,hRow,hMod⟩:=h
+  have H:=reverse_row_sound228 row hRow
+  rcases row with ⟨e,r,x,j⟩
+  obtain ⟨he,hx,hxr,hr,hT,hC,hStride⟩:=H
+  let q:=n/(3^e)
+  have hN:n=r+3^e*q:=by
+    have H:=Nat.mod_add_div n (3^e)
+    change n%(3^e)=r at hMod
+    rw[hMod] at H
+    exact H.symm
+  refine ⟨x+5^j*q,j,by omega,?_,?_⟩
+  · have H:=Nat.mul_le_mul_right q hStride.le
+    omega
+  · rw[(affine_cylinder j x q).1,hT,hC,←hN]
+
+theorem barrier_avoids_reverse228 (n:ℕ) (h:CoalescenceBarrier223 n) : ¬ReverseForbidden228 n := by
+  intro H
+  obtain ⟨y,j,hy,hyn,hM⟩:=reverse_forbidden_coalescence228 n H
+  exact h y 0 j hy hyn (by simpa using hM.symm)
+
+/-- Construct a new coalescence certificate by matching the residue
+of a forward iterate with a reverse cylinder. Divisibility of the
+forward stride by the reverse coefficient makes the match hold
+for the whole forward cylinder, with no further refinement. -/
+theorem inverse_cylinder228 (k n C j x r c q:ℕ)
+    (hx:0<x) (hc:0<c)
+    (hT:T^[j] x=r) (hCoeff:coeff j x=c)
+    (hMod:(T^[k] n)%c=r)
+    (hDiv:c∣coeff k n*C)
+    (hBase:x+5^j*((T^[k] n)/c)<n)
+    (hStride:5^j*((coeff k n*C)/c)<5^k*C) :
+    ∃ y:ℕ,0<y ∧ y<n+5^k*C*q ∧ T^[k] (n+5^k*C*q)=T^[j] y := by
+  let z:=T^[k] n
+  let t:=z/c
+  let w:=x+5^j*t
+  let D:=(coeff k n*C)/c
+  have hz:z=r+c*t:=by
+    have H:=Nat.mod_add_div z c
+    change z%c=r at hMod
+    rw[hMod] at H
+    exact H.symm
+  have hm:T^[j] w=z:=by
+    change T^[j] (x+5^j*t)=z
+    rw[(affine_cylinder j x t).1,hT,hCoeff,←hz]
+  have hC:coeff j w=c:=by
+    change coeff j (x+5^j*t)=c
+    rw[(affine_cylinder j x t).2,hCoeff]
+  have hCD:coeff k n*C=coeff j w*D:=by
+    rw[hC]
+    dsimp[D]
+    exact (Nat.mul_div_cancel' hDiv).symm
+  have H:=affine_coalescence_family223 k j n w C D q
+    (by dsimp[w];omega) hBase hStride hm.symm hCD
+  exact ⟨w+5^j*D*q,H⟩
+
+private def pureRoots228 : List ℕ := [8176,13381,5836,10336,3611,11136]
+
+private def pureValid228 (r:ℕ) : Prop :=
+  r<15625 ∧ (T^[6] r)%9=8 ∧ 9∣coeff 6 r ∧
+    1+5*((T^[6] r)/9)<r ∧ 5*((coeff 6 r)/9)<15625
+
+private instance (r:ℕ) : Decidable (pureValid228 r) := by
+  unfold pureValid228
+  infer_instance
+
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 0 in
+private theorem pureRoots_valid228 : pureRoots228.all (fun r=>decide (pureValid228 r))=true := by decide
+
+private def pureLift228 : List ℕ :=
+  pureRoots228.flatMap (fun r=>(List.range 27).map (fun q=>r+15625*q))
+
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 0 in
+/-- In the common refinement 27*5^6, precisely 130 of the six
+pure classes' 162 lifts are new relative to the R223 certificates.
+All six fall in the original R1 residual classes. -/
+private theorem pureLift_count228 :
+    (pureRoots228.all (fun r=>openList219.contains (r%625)))=true ∧
+    pureLift228.length=162 ∧ pureLift228.Nodup ∧
+    (pureLift228.filter (fun r=> !coalResidues223.contains (r%16875))).length=130 := by decide
+
+private def PureForbidden228 (n:ℕ) : Prop := n%15625∈pureRoots228
+
+/-- Six complete pure 5-adic classes at depth six coalesce by the
+same reverse cylinder with ancestor 1, image 8 and coefficient 9.
+No restriction on n modulo a power of three is needed. -/
+theorem pure_forbidden_coalescence228 (n:ℕ) (h:PureForbidden228 n):
+    ∃ y:ℕ,0<y ∧ y<n ∧ T^[6] n=T y := by
+  let r:=n%15625
+  let q:=n/15625
+  have hR:r∈pureRoots228:=h
+  have hRow: pureValid228 r:=of_decide_eq_true (List.all_eq_true.mp pureRoots_valid228 r hR)
+  obtain ⟨hr,hMod,hDiv,hBase,hStride⟩:=hRow
+  have H:=inverse_cylinder228 6 r 1 1 1 8 9 q
+    (by decide) (by decide) (by decide) (by decide) hMod
+    (by simpa using hDiv) (by simpa using hBase) (by norm_num;exact hStride)
+  have E:r+5^6*1*q=n:=by
+    norm_num
+    change n%15625+15625*(n/15625)=n
+    exact Nat.mod_add_div n 15625
+  rw[E] at H
+  obtain ⟨y,hy,hyn,hM⟩:=H
+  exact ⟨y,hy,hyn,by simpa using hM⟩
+
+theorem barrier_avoids_pure228 (n:ℕ) (h:CoalescenceBarrier223 n) : ¬PureForbidden228 n := by
+  intro H
+  obtain ⟨y,hy,hyn,hM⟩:=pure_forbidden_coalescence228 n H
+  exact h y 6 1 hy hyn (by simpa using hM)
+
+
 end Pentagon189
 
 namespace OMA.R_sierpinski_pentagon_cycle_entry_conjecture_R2
@@ -1290,15 +1671,15 @@ open Pentagon189
 all-depth high-slope test (a zero-density set), remain. -/
 def H1 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({51,301,551} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ReverseBarrier228 n → ¬ReverseForbidden228 n → ¬PureForbidden228 n → ∃ k : ℕ, T^[k] n < n
 
 def H2 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({131,256,506} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ReverseBarrier228 n → ¬ReverseForbidden228 n → ¬PureForbidden228 n → ∃ k : ℕ, T^[k] n < n
 
 def H3 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({111,136,211,336,361,386,461,486,511,586} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ReverseBarrier228 n → ¬ReverseForbidden228 n → ¬PureForbidden228 n → ∃ k : ℕ, T^[k] n < n
 
 theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_entry_conjecture.main := by
   intro h1 h2 h3 n
@@ -1315,6 +1696,9 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_en
       have hNo : ¬certifiedResidue223 n := by
         intro h
         exact hCoal (certified_coalescence223 n h)
+      have hReverse := reverse_barrier228 n hBarrier
+      have hAvoidReverse := barrier_avoids_reverse228 n hBarrier
+      have hAvoidPure := barrier_avoids_pure228 n hBarrier
       have h86 : n%625≠86 := by
         intro H
         exact hNo (residue86_certified223 n H)
@@ -1326,13 +1710,13 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_en
         have hAdaptive := no_descent_adaptive206 n h
         have hShort := no_descent_no_short_cycle219 n hbig h
         by_cases c1 : n%625 ∈ ({51,301,551} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP hLinear hAdaptive hShort hBarrier hNo
+        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP hLinear hAdaptive hShort hBarrier hNo hReverse hAvoidReverse hAvoidPure
           exact (h k).not_gt hk
         by_cases c2 : n%625 ∈ ({131,256,506} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP hLinear hAdaptive hShort hBarrier hNo
+        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP hLinear hAdaptive hShort hBarrier hNo hReverse hAvoidReverse hAvoidPure
           exact (h k).not_gt hk
         by_cases c3 : n%625 ∈ ({111,136,211,336,361,386,461,486,511,586} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP hLinear hAdaptive hShort hBarrier hNo
+        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP hLinear hAdaptive hShort hBarrier hNo hReverse hAvoidReverse hAvoidPure
           exact (h k).not_gt hk
         have hR : ¬ OpenResidue (n%625) := by
           unfold OpenResidue
