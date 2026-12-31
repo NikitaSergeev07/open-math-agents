@@ -15,6 +15,18 @@ New: arbitrary periods including p>m, and rational affine strips.
 If Q*x_i-S*i lies in any interval of width W throughout the
 observed block, lag-p overlap of m+p digits implies Q*b^m<=2W
 for a positive orbit, for every positive integer scale Q.
+R229 rules out finite normalized limit alphabets, not only a
+single normalized limit. A finite set of real labels in [0,1]
+has a positive separation margin between nonzero transition
+defects. Sufficiently small uniform approximation forces the
+actual quotient digit to equal b*label_i-label_(i+1).
+This finite exact label transition is deterministic except for
+a choice of endpoints 0 and 1, each absorbing. Its digit sequence
+is therefore eventually periodic, contradicting positive survival
+by the earlier lag exclusion (Dearden-Metzger periodicity).
+This result imposes no rationality assumption on the finite labels.
+Compactness then proves that a surviving normalized orbit has
+infinitely many distinct real accumulation points.
 The full conjecture remains open.
 The earlier greedy-inversion reduction is retained and extended. The precise
 late-layer return has an offset independent of the boundary index, and
@@ -3585,6 +3597,300 @@ theorem eventual_band_zero222 (b n z A : ℕ) (L U : ℚ)
   · intro i _
     exact hBand (a+i) (by dsimp [a];omega)
 
+
+/-- For a finite real alphabet, all its nonzero transition defects
+are separated from zero by a strictly positive margin. -/
+private theorem finite_gap229 (F : Finset ℝ) :
+    ∃ δ:ℝ,0<δ ∧ ∀ x∈F,x≠0→δ≤|x| := by
+  classical
+  induction F using Finset.induction_on with
+  | empty => exact ⟨1,by norm_num,by simp⟩
+  | @insert a F ha ih =>
+    obtain ⟨δ,hδ,h⟩:=ih
+    by_cases hz:a=0
+    · refine ⟨δ,hδ,?_⟩
+      intro x hx hn
+      rcases Finset.mem_insert.mp hx with rfl|hx
+      · exact (hn hz).elim
+      · exact h x hx hn
+    · refine ⟨min δ |a|,lt_min hδ (abs_pos.mpr hz),?_⟩
+      intro x hx hn
+      rcases Finset.mem_insert.mp hx with rfl|hx
+      · exact min_le_right _ _
+      · exact (min_le_left _ _).trans (h x hx hn)
+
+private noncomputable def defects229 (b : ℕ) (F : Finset ℝ) : Finset ℝ :=
+  ((F.product F).product (Finset.range b)).image
+    (fun p=> (b:ℝ)*p.1.1-p.1.2-(p.2:ℝ))
+
+/-- The exact base-b transition on a finite alphabet forces
+eventual digit periodicity. The only possible ambiguity in the
+next label is between 0 and 1; each endpoint is absorbing and
+therefore cannot obstruct eventual periodicity. -/
+theorem finite_label_period229 (b : ℕ) (F : Finset ℝ) (u : ℕ→ℝ) (q : ℕ→ℕ)
+    (hF : ∀ v∈F,0≤v ∧ v≤1) (hMem : ∀ i,u i∈F)
+    (hQ : ∀ i,q i<b)
+    (hEq : ∀ i,(b:ℝ)*u i-u (i+1)=(q i:ℝ)) :
+    ∃ a p:ℕ,0<p ∧ ∀ i:ℕ,q (a+i+p)=q (a+i) := by
+  have digit_eq (i j:ℕ) (h0:u i=u j) (h1:u (i+1)=u (j+1)) : q i=q j := by
+    have E:=hEq i
+    rw[h0,h1] at E
+    have Z:(q i:ℝ)=(q j:ℝ):=E.symm.trans (hEq j)
+    exact_mod_cast Z
+  by_cases hEnd:∃ a:ℕ,u a=0 ∨ u a=1
+  · obtain ⟨a,ha⟩:=hEnd
+    have end_step (i:ℕ) (hi:u i=0 ∨ u i=1) : u (i+1)=u i := by
+      obtain ⟨h0,h1⟩:=hF (u (i+1)) (hMem (i+1))
+      have E:=hEq i
+      have Q0 : 0≤(q i:ℝ):=by positivity
+      have Q1 : (q i:ℝ)+1≤(b:ℝ):=by
+        exact_mod_cast (show q i+1≤b by have H:=hQ i;omega)
+      rcases hi with h|h
+      · rw[h] at E ⊢
+        simp only[mul_zero,zero_sub] at E
+        linarith only[E,h0,Q0]
+      · rw[h] at E ⊢
+        simp only[mul_one] at E
+        linarith only[E,h1,Q1]
+    have hConst (k:ℕ) : u (a+k)=u a := by
+      induction k with
+      | zero=>simp
+      | succ k ih =>
+        rw[show a+(k+1)=a+k+1 by omega]
+        exact (end_step (a+k) (by rwa[ih])).trans ih
+    refine ⟨a,1,by decide,?_⟩
+    intro i
+    apply digit_eq
+    · exact (hConst (i+1)).trans (hConst i).symm
+    · have h1:=hConst (i+2)
+      have h2:=hConst (i+1)
+      rw[show a+i+1+1=a+(i+2) by omega,show a+i+1=a+(i+1) by omega]
+      exact h1.trans h2.symm
+  · have hInterior (i:ℕ) : 0<u i ∧ u i<1 := by
+      obtain ⟨l,r⟩:=hF (u i) (hMem i)
+      have h0:u i≠0:=fun h=>hEnd ⟨i,Or.inl h⟩
+      have h1:u i≠1:=fun h=>hEnd ⟨i,Or.inr h⟩
+      exact ⟨lt_of_le_of_ne l h0.symm,lt_of_le_of_ne r h1⟩
+    have next_eq (i j:ℕ) (hSame:u i=u j) : u (i+1)=u (j+1) := by
+      have E:=hEq i
+      rw[hSame] at E
+      have J:=hEq j
+      obtain ⟨li,ri⟩:=hInterior (i+1)
+      obtain ⟨lj,rj⟩:=hInterior (j+1)
+      have hD:q i=q j:=by
+        by_contra hn
+        rcases lt_or_gt_of_ne hn with h|h
+        · have K:(q i:ℝ)+1≤(q j:ℝ):=by exact_mod_cast (show q i+1≤q j by omega)
+          linarith only[E,J,K,li,ri,lj,rj]
+        · have K:(q j:ℝ)+1≤(q i:ℝ):=by exact_mod_cast (show q j+1≤q i by omega)
+          linarith only[E,J,K,li,ri,lj,rj]
+      rw[hD] at E
+      linarith only[E,J]
+    have hRepeat:∃ i j:ℕ,i<j ∧ u i=u j := by
+      classical
+      by_contra! h
+      have hInj:Function.Injective u:=by
+        intro i j hS
+        by_contra hne
+        rcases lt_or_gt_of_ne hne with l|r
+        · exact h i j l hS
+        · exact h j i r hS.symm
+      have hSub : (Finset.range (F.card+1)).image u ⊆ F := by
+        intro x hx
+        obtain ⟨i,_,rfl⟩:=Finset.mem_image.mp hx
+        exact hMem i
+      have hCard:=Finset.card_le_card hSub
+      rw[Finset.card_image_of_injective _ hInj,Finset.card_range] at hCard
+      omega
+    obtain ⟨a,j,haj,hSame⟩:=hRepeat
+    let p:=j-a
+    have hp:0<p:=by dsimp[p];omega
+    have hJ:a+p=j:=by dsimp[p];omega
+    have hPer (i:ℕ) : u (a+i+p)=u (a+i) := by
+      induction i with
+      | zero=>simpa only[add_zero,hJ] using hSame.symm
+      | succ i ih=>
+        have H:=next_eq (a+i+p) (a+i) ih
+        rw[show a+(i+1)+p=a+i+p+1 by omega,show a+(i+1)=a+i+1 by omega]
+        exact H
+    refine ⟨a,p,hp,?_⟩
+    intro i
+    apply digit_eq _ _ (hPer i)
+    have H:=hPer (i+1)
+    rw[show a+(i+1)+p=a+i+p+1 by omega,show a+(i+1)=a+i+1 by omega] at H
+    exact H
+
+private def normR229 (b n z i:ℕ) : ℝ := (norm222 b n z i : ℝ)
+
+private theorem quotient_real229 (b n z i:ℕ) (hn:0<n):
+    (quotient b n z i:ℝ)=(b:ℝ)*normR229 b n z i-normR229 b n z (i+1)-
+      (b:ℝ)*normR229 b n z i/(n+i+1:ℕ):=by
+  unfold normR229
+  exact_mod_cast quotient_norm222 b n z i hn
+
+private theorem correction_real229 (b n z a i:ℕ) (hn:0<n) (ha:0<a):
+    0≤(b:ℝ)*normR229 b n z (a+i)/(n+(a+i)+1:ℕ) ∧
+    (b:ℝ)*normR229 b n z (a+i)/(n+(a+i)+1:ℕ)≤(b:ℝ)/(n+a+1:ℕ):=by
+  obtain ⟨l,r⟩:=correction_bound222 b n z a i hn ha
+  unfold normR229
+  have Hr : (((b:ℚ)*norm222 b n z (a+i)/(n+(a+i)+1:ℕ):ℚ):ℝ)≤
+      (((b:ℚ)/(n+a+1:ℕ):ℚ):ℝ):=by exact_mod_cast r
+  push_cast at Hr
+  exact ⟨by exact_mod_cast l,by simpa only[Nat.cast_add,Nat.cast_one] using Hr⟩
+
+/-- A fixed finite approximation alphabet with a separation margin
+forces the actual quotient digits (not just approximate digits) to
+obey a deterministic finite transition system. -/
+theorem finite_alphabet_shadow229 (b n z a:ℕ) (F:Finset ℝ) (ε δ:ℝ)
+    (hb:1<b) (hn:0<n) (ha:0<a)
+    (hε:0<ε) (hδ:0<δ)
+    (hF:∀ v∈F,0≤v ∧ v≤1)
+    (hGap:∀ v∈defects229 b F,v≠0→δ≤|v|)
+    (hTol:((b:ℝ)+1)*ε+(b:ℝ)/(n+a+1:ℕ)<δ)
+    (hNear:∀ i:ℕ,∃ v∈F,|normR229 b n z (a+i)-v|<ε):
+    ∃ t p:ℕ,0<p ∧ ∀ i:ℕ,quotient b n z (a+t+i+p)=quotient b n z (a+t+i) := by
+  classical
+  choose u hMem hClose using hNear
+  let q:=fun i:ℕ=>quotient b n z (a+i)
+  have hQ (i:ℕ) : q i<b := by
+    dsimp[q,quotient]
+    apply (Nat.div_lt_iff_lt_mul (by omega:0<n+(a+i)+1)).mpr
+    have hX:rumorSeq b n z (a+i)<n+(a+i)+1:=by
+      obtain ⟨j,hj⟩:=Nat.exists_eq_succ_of_ne_zero (show a+i≠0 by omega)
+      rw[hj,rumorSeq]
+      have H:=Nat.mod_lt (b*rumorSeq b n z j) (show 0<j+1+n by omega)
+      omega
+    simpa only[mul_comm b] using Nat.mul_lt_mul_of_pos_left hX (by omega:0<b)
+  have hEq (i:ℕ) : (b:ℝ)*u i-u (i+1)=(q i:ℝ) := by
+    let s0:=normR229 b n z (a+i)
+    let s1:=normR229 b n z (a+i+1)
+    let c:ℝ:=(b:ℝ)*s0/(n+(a+i)+1:ℕ)
+    let v:ℝ:=(b:ℝ)*u i-u (i+1)-(q i:ℝ)
+    have hV:v∈defects229 b F:=by
+      unfold defects229
+      exact Finset.mem_image.mpr ⟨((u i,u (i+1)),q i),
+        Finset.mem_product.mpr ⟨Finset.mem_product.mpr ⟨hMem i,hMem (i+1)⟩,Finset.mem_range.mpr (hQ i)⟩,rfl⟩
+    have hE:(q i:ℝ)=(b:ℝ)*s0-s1-c:=quotient_real229 b n z (a+i) hn
+    obtain ⟨c0,c1⟩:=correction_real229 b n z a i hn ha
+    change 0≤c at c0
+    change c≤(b:ℝ)/(n+a+1:ℕ) at c1
+    have h0:|s0-u i|<ε:=hClose i
+    have h1:|s1-u (i+1)|<ε:=by simpa only[s1,Nat.add_assoc] using hClose (i+1)
+    obtain ⟨l0,r0⟩:=abs_lt.mp h0
+    obtain ⟨l1,r1⟩:=abs_lt.mp h1
+    have hB:0<(b:ℝ):=by exact_mod_cast (show 0<b by omega)
+    have L:=mul_lt_mul_of_pos_left l0 hB
+    have R:=mul_lt_mul_of_pos_left r0 hB
+    have hAbs:|v|<δ:=by
+      apply abs_lt.mpr
+      dsimp[v]
+      constructor <;> linarith only[hE,c0,c1,L,R,l1,r1,hTol,show 0≤(b:ℝ)/(n+a+1:ℕ) by positivity]
+    have hv0:v=0:=by
+      by_contra H
+      exact (not_lt_of_ge (hGap v hV H)) hAbs
+    dsimp[v] at hv0
+    linarith only[hv0]
+  obtain ⟨t,p,hp,h⟩:=finite_label_period229 b F u q hF hMem hQ hEq
+  refine ⟨t,p,hp,?_⟩
+  intro i
+  have H:=h i
+  simpa only[q,Nat.add_assoc] using H
+
+/-- A surviving normalized orbit cannot approach any finite set
+of real numbers in [0,1]. This extends the one-band/one-limit
+obstruction to arbitrary finite (even irrational) alphabets. -/
+theorem eventual_finite_alphabet_zero229 (b n z:ℕ) (F:Finset ℝ)
+    (hb:1<b) (hn:0<n)
+    (hF:∀ v∈F,0≤v ∧ v≤1)
+    (hNear:∀ ε:ℝ,0<ε→∃ A:ℕ,∀ i≥A,∃ v∈F,|normR229 b n z i-v|<ε):
+    ∃ k,rumorSeq b n z k=0 := by
+  obtain ⟨δ,hδ,hGap⟩:=finite_gap229 (defects229 b F)
+  let ε:ℝ:=δ/(4*((b:ℝ)+1))
+  have hε:0<ε:=by dsimp[ε];positivity
+  have hE : ((b:ℝ)+1)*ε=δ/4:=by
+    dsimp[ε]
+    have hB:(b:ℝ)+1≠0:=by positivity
+    field_simp
+  obtain ⟨A,hA⟩:=hNear ε hε
+  obtain ⟨K,hK⟩:=exists_nat_gt (2*(b:ℝ)/δ)
+  let a:=A+K+1
+  have ha:0<a:=by dsimp[a];omega
+  have hK':2*(b:ℝ)/δ<((n+a+1:ℕ):ℝ):=hK.trans_le (by exact_mod_cast (show K≤n+a+1 by dsimp[a];omega))
+  have H:2*(b:ℝ)<((n+a+1:ℕ):ℝ)*δ:=(div_lt_iff₀ hδ).mp hK'
+  have hCap:(b:ℝ)/(n+a+1:ℕ)<δ/2:=by
+    apply (div_lt_iff₀ (show 0<((n+a+1:ℕ):ℝ) by positivity)).mpr
+    linarith only[H]
+  have hTol:((b:ℝ)+1)*ε+(b:ℝ)/(n+a+1:ℕ)<δ:=by
+    rw[hE]
+    linarith only[hCap,hδ]
+  have hNear':∀ i:ℕ,∃ v∈F,|normR229 b n z (a+i)-v|<ε:=by
+    intro i
+    exact hA (a+i) (by dsimp[a];omega)
+  obtain ⟨t,p,hp,hPer⟩:=finite_alphabet_shadow229 b n z a F ε δ hb hn ha hε hδ hF hGap hTol hNear'
+  let a':=a+t
+  let m:=n+a'+2*p+4
+  have hm:4 ≤ m:=by dsimp[m];omega
+  have hPow:4*m≤b^m:=(pow_four_mul222 m hm).trans (Nat.pow_le_pow_left (show 2≤b by omega) m)
+  have hBound:2*(n+a'+m+2*p)<b^m:=by dsimp[m] at hPow ⊢;omega
+  apply long_lag_zero b n z a' p m hb hn (by dsimp[a'];omega) hp hBound
+  intro i hi
+  exact hPer i
+
+
+/-- Real accumulation points, stated directly using arbitrarily late
+normalized states. All such points lie in the compact unit interval. -/
+private def normalizedCluster229 (b n z:ℕ) : Set ℝ :=
+  {v | 0≤v ∧ v≤1 ∧ ∀ ε:ℝ,0<ε→∀ A:ℕ,∃ i≥A,|normR229 b n z i-v|<ε}
+
+/-- Compactness turns a finite cluster set into the finite-alphabet
+approximation hypothesis. Consequently a surviving rumor sequence
+must have infinitely many distinct normalized accumulation points. -/
+theorem finite_cluster_zero229 (b n z:ℕ) (hb:1<b) (hn:0<n)
+    (hFinite:(normalizedCluster229 b n z).Finite) :
+    ∃ k,rumorSeq b n z k=0 := by
+  classical
+  let F:=hFinite.toFinset
+  have hF (v:ℝ) (hv:v∈F):0≤v ∧ v≤1:=by
+    have H:v∈normalizedCluster229 b n z:=(Set.Finite.mem_toFinset hFinite).mp hv
+    exact ⟨H.1,H.2.1⟩
+  apply eventual_finite_alphabet_zero229 b n z F hb hn hF
+  intro ε hε
+  by_contra! h
+  choose f hIndex hFar using h
+  let u:=fun j:ℕ=>normR229 b n z (f (j+1))
+  have hu (j:ℕ):u j∈Set.Icc (0:ℝ) 1:=by
+    have hPos:0<f (j+1):=by have :=hIndex (j+1);omega
+    obtain ⟨h0,h1⟩:=norm_bound222 b n z (f (j+1)) hn hPos
+    change 0≤normR229 b n z (f (j+1)) ∧ normR229 b n z (f (j+1))≤1
+    unfold normR229
+    exact ⟨by exact_mod_cast h0,by exact_mod_cast h1.le⟩
+  obtain ⟨v,hv,φ,hφ,hLim⟩:=(isCompact_Icc.isSeqCompact : IsSeqCompact (Set.Icc (0:ℝ) 1)) hu
+  have hCluster:v∈normalizedCluster229 b n z:=by
+    refine ⟨hv.1,hv.2,?_⟩
+    intro η hη A
+    obtain ⟨N,hN⟩:=Metric.tendsto_atTop.mp hLim η hη
+    let j:=N+A
+    have H:=hN j (by dsimp[j];omega)
+    have hJ:j≤φ j:=hφ.id_le j
+    have hI:=hIndex (φ j+1)
+    have hAj:A≤j:=by dsimp[j];omega
+    have hI2:A≤φ j+1:=by omega
+    refine ⟨f (φ j+1),hI2.trans hI,?_⟩
+    simpa only[Function.comp_apply,u,Real.dist_eq] using H
+  have hvF:v∈F:=(Set.Finite.mem_toFinset hFinite).mpr hCluster
+  obtain ⟨N,hN⟩:=Metric.tendsto_atTop.mp hLim ε hε
+  have hNear:=hN N (by omega)
+  have hClose:|normR229 b n z (f (φ N+1))-v|<ε:=by
+    simpa only[Function.comp_apply,u,Real.dist_eq] using hNear
+  exact (not_lt_of_ge (hFar (φ N+1) v hvF)) hClose
+
+theorem survivor_infinite_cluster229 (b n z:ℕ) (hb:1<b) (hn:0<n)
+    (hSurvive:∀ k,rumorSeq b n z k≠0) :
+    ¬(normalizedCluster229 b n z).Finite := by
+  intro H
+  obtain ⟨k,hk⟩:=finite_cluster_zero229 b n z hb hn H
+  exact hSurvive k hk
+
 end Rumor186
 
 
@@ -3691,24 +3997,37 @@ private theorem jump_option_terminate222 (b n z : ℕ) (hb : 1 < b) (hn : 0 < n)
   obtain ⟨a,m,ha,hpow,hSmall⟩:=H
   exact Rumor186.small_jump_zero222 b n z a m hb hn ha hpow hSmall
 
+/-- A finite real alphabet approached asymptotically is a fourth
+independent sufficient certificate. -/
+private def FiniteAlphabetOption229 (b n z:ℕ) : Prop :=
+  ∃ F:Finset ℝ,(∀ v∈F,0≤v ∧ v≤1) ∧
+    ∀ ε:ℝ,0<ε→∃ A:ℕ,∀ i≥A,∃ v∈F,|Rumor186.normR229 b n z i-v|<ε
+
+private theorem finite_option_terminate229 (b n z:ℕ)(hb:1<b)(hn:0<n)
+    (h:FiniteAlphabetOption229 b n z):∃ k,rumorSeq b n z k=0:=by
+  obtain ⟨F,hF,hNear⟩:=h
+  exact Rumor186.eventual_finite_alphabet_zero229 b n z F hb hn hF hNear
+
 /-- Prime bases: either cofinal aligned checkpoints or an exact finite overlap or low normalized jumps. -/
 def H1 : Prop := ∀ b n z:ℕ,b.Prime→0 < n→
-  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z
+  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z ∨ FiniteAlphabetOption229 b n z
 
 /-- Composite bases: the same two independent sufficient certificates. -/
 def H2 : Prop := ∀ b n z:ℕ,1 < b→¬b.Prime→0 < n→
-  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z
+  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z ∨ FiniteAlphabetOption229 b n z
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a177356.main := by
   intro h1 h2 b n z hb hn
   by_cases hp:b.Prime
-  · rcases h1 b n z hp hn with H | H | H
+  · rcases h1 b n z hp hn with H | H | H | H
     · exact crossing_option_terminate177 b n z hb hn (repunit_option_crossing183 b (n+1) hb H)
     · exact lag_option_terminate203 b n z hb hn H
     · exact jump_option_terminate222 b n z hb hn H
-  · rcases h2 b n z hb hp hn with H | H | H
+    · exact finite_option_terminate229 b n z hb hn H
+  · rcases h2 b n z hb hp hn with H | H | H | H
     · exact crossing_option_terminate177 b n z hb hn (repunit_option_crossing183 b (n+1) hb H)
     · exact lag_option_terminate203 b n z hb hn H
     · exact jump_option_terminate222 b n z hb hn H
+    · exact finite_option_terminate229 b n z hb hn H
 
 end OMA.R_oeis_a177356_R96
