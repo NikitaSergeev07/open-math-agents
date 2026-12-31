@@ -3320,6 +3320,274 @@ theorem long_lag_zero (b n z a p m : ℕ) (hb : 1 < b) (hn : 0 < n)
 
 end Rumor186
 
+
+namespace Rumor186
+open OMA.S_oeis_a177356 (rumorSeq)
+
+
+/-- The uniform-width periodicity exclusion has a genuinely local
+consequence: the zero occurs in the observed block, not just at an
+unspecified future time. -/
+theorem local_long_lag_zero222 (b n z a p m : ℕ) (hb : 1 < b) (hn : 0 < n)
+    (ha : 0 < a) (hp : 0 < p)
+    (hpow : 2*(n+a+m+2*p) < b^m)
+    (hLag : ∀ i < m+p, quotient b n z (a+i+p)=quotient b n z (a+i)) :
+    ∃ i ≤ m+2*p, rumorSeq b n z (a+i)=0 := by
+  by_contra! h
+  let M := n+a
+  let x := fun i=>rumorSeq b n z (a+i)
+  let q := fun i=>quotient b n z (a+i)
+  have hX (i : ℕ) : x i < M+i := by
+    dsimp[x,M]
+    obtain ⟨j,hj⟩:=Nat.exists_eq_succ_of_ne_zero (show a+i≠0 by omega)
+    rw[hj,rumorSeq]
+    apply (Nat.mod_lt _ (by omega:0 < j+1+n)).trans_le
+    omega
+  have hQ (i : ℕ) : q i < b := by
+    dsimp[q,quotient]
+    apply (Nat.div_lt_iff_lt_mul (by omega:0 < n+(a+i)+1)).mpr
+    have H:rumorSeq b n z (a+i)<n+(a+i)+1:=by
+      have E:rumorSeq b n z (a+i)<n+a+i:=hX i
+      omega
+    simpa only [mul_comm b] using Nat.mul_lt_mul_of_pos_left H (by omega:0 < b)
+  have hR (i : ℕ) : x (i+1)+(M+i+1)*q i=b*x i := by
+    dsimp[x,q,M,quotient]
+    rw[show a+(i+1)=a+i+1 by omega,rumorSeq]
+    rw[show a+i+1+n=n+(a+i)+1 by omega,show n+a+i+1=n+(a+i)+1 by omega]
+    exact Nat.mod_add_div _ _
+  apply arbitrary_overlap p m (b:ℤ) (M:ℤ) 1 0 0 ((M:ℤ)+m+2*p)
+    (fun i=>(x i:ℤ)) (fun i=>(q i:ℤ)) hp (by omega) (by dsimp[M];omega) (by decide)
+  · intro i hi
+    have E:=Nat.pos_of_ne_zero (h i hi)
+    exact ⟨by exact_mod_cast E,by exact_mod_cast hX i⟩
+  · intro i _
+    exact ⟨by omega,by exact_mod_cast hQ i⟩
+  · intro i _
+    have E:=hR i
+    have F:(x (i+1):ℤ)+((M:ℤ)+i+1)*(q i:ℤ)=(b:ℤ)*(x i:ℤ):=by exact_mod_cast E
+    linarith only[F]
+  · intro i hi
+    have A:q (i+p)=q i:=by dsimp[q];rw[show a+(i+p)=a+i+p by omega];exact hLag i hi
+    exact_mod_cast A
+  · intro i hi
+    have H:x i ≤ M+m+2*p:=by have J:=hX i;omega
+    simp only [one_mul,zero_mul,sub_zero,zero_add]
+    exact ⟨by positivity,by exact_mod_cast H⟩
+  · simp only [one_mul]
+    change 2*((n:ℤ)+a+m+2*p)<(b:ℤ)^m
+    exact_mod_cast hpow
+
+
+/-- Normalized state at the actual modulus. -/
+private def norm222 (b n z i : ℕ) : ℚ := (rumorSeq b n z i : ℚ)/(n+i : ℕ)
+
+private theorem norm_bound222 (b n z i : ℕ) (hn : 0 < n) (hi : 0 < i) :
+    0 ≤ norm222 b n z i ∧ norm222 b n z i < 1 := by
+  have hD : 0 < (n+i : ℕ) := by omega
+  have hX : rumorSeq b n z i < n+i := by
+    obtain ⟨j,hj⟩:=Nat.exists_eq_succ_of_ne_zero hi.ne'
+    rw [hj,rumorSeq]
+    have H := Nat.mod_lt (b*rumorSeq b n z j) (show 0 < j+1+n by omega)
+    omega
+  unfold norm222
+  have hd : 0 < ((n+i : ℕ):ℚ) := by exact_mod_cast hD
+  exact ⟨div_nonneg (by positivity) hd.le,(div_lt_one hd).mpr (by exact_mod_cast hX)⟩
+
+/-- The normalized quotient identity has an explicit nonnegative
+finite-layer correction. -/
+private theorem quotient_norm222 (b n z i : ℕ) (hn : 0 < n) :
+    (quotient b n z i : ℚ) = (b:ℚ)*norm222 b n z i -
+      norm222 b n z (i+1) - (b:ℚ)*norm222 b n z i/(n+i+1 : ℕ) := by
+  let M:=n+i
+  have hM : 0 < M := by dsimp [M];omega
+  have hM1 : 0 < M+1 := by omega
+  have hEq : rumorSeq b n z (i+1)+(M+1)*quotient b n z i=b*rumorSeq b n z i := by
+    dsimp [M,quotient]
+    rw [rumorSeq]
+    rw [show i+1+n=n+i+1 by omega]
+    exact Nat.mod_add_div _ _
+  have E : (rumorSeq b n z (i+1):ℚ)+((M:ℚ)+1)*(quotient b n z i : ℚ)=
+      (b:ℚ)*(rumorSeq b n z i:ℚ) := by exact_mod_cast hEq
+  have hMP : 0 < (M:ℚ) := by exact_mod_cast hM
+  have hMP1 : 0 < (M:ℚ)+1 := by positivity
+  unfold norm222
+  rw [show n+(i+1)=M+1 by dsimp [M];omega,show n+i=M by rfl]
+  push_cast
+  field_simp [hMP.ne',hMP1.ne']
+  linear_combination (M:ℚ)*E
+
+private theorem correction_bound222 (b n z a i : ℕ) (hn : 0 < n) (ha : 0 < a) :
+    0 ≤ (b:ℚ)*norm222 b n z (a+i)/(n+(a+i)+1 : ℕ) ∧
+    (b:ℚ)*norm222 b n z (a+i)/(n+(a+i)+1 : ℕ) ≤ (b:ℚ)/(n+a+1 : ℕ) := by
+  obtain ⟨h0,h1⟩ := norm_bound222 b n z (a+i) hn (by omega)
+  have hD : 0 < ((n+(a+i)+1:ℕ):ℚ) := by positivity
+  have hD0 : 0 < ((n+a+1:ℕ):ℚ) := by positivity
+  have hOrder : ((n+a+1:ℕ):ℚ) ≤ ((n+(a+i)+1:ℕ):ℚ) := by exact_mod_cast (show n+a+1 ≤ n+(a+i)+1 by omega)
+  refine ⟨div_nonneg (mul_nonneg (by positivity) h0) hD.le,?_⟩
+  apply (div_le_div_iff₀ hD hD0).mpr
+  have H := mul_le_mul_of_nonneg_left h1.le (show 0 ≤ (b:ℚ) by positivity)
+  have J := mul_le_mul_of_nonneg_right H hD0.le
+  have K := mul_le_mul_of_nonneg_left hOrder (show 0 ≤ (b:ℚ) by positivity)
+  nlinarith only[J,K]
+
+/-- At every window long enough for the period-one exclusion, a
+nonterminating orbit must have a consecutive normalized jump of
+size at least (1-b/(N+1))/(b+1), where N is the starting modulus.
+The assertion is local in time and all-base. The hypothesis requires
+only small adjacent jumps, not constant quotient digits. -/
+private theorem jumps_constant_quotient222 (b n z a m : ℕ) (hb : 1 < b) (hn : 0 < n)
+    (ha : 0 < a)
+    (hSmall : ∀ i ≤ m+1,
+      ((b:ℚ)+1)*|norm222 b n z (a+i+1)-norm222 b n z (a+i)|+
+        (b:ℚ)/(n+a+1:ℕ) < 1) :
+    ∀ i < m+1, quotient b n z (a+i+1)=quotient b n z (a+i) := by
+  intro i hi
+  let s0:=norm222 b n z (a+i)
+  let s1:=norm222 b n z (a+i+1)
+  let s2:=norm222 b n z (a+i+1+1)
+  let q0:=quotient b n z (a+i)
+  let q1:=quotient b n z (a+i+1)
+  let c0:ℚ:=(b:ℚ)*s0/(n+(a+i)+1:ℕ)
+  let c1:ℚ:=(b:ℚ)*s1/(n+(a+i+1)+1:ℕ)
+  let cap:ℚ:=(b:ℚ)/(n+a+1:ℕ)
+  have E0 : (q0:ℚ)=(b:ℚ)*s0-s1-c0 := quotient_norm222 b n z (a+i) hn
+  have E1 : (q1:ℚ)=(b:ℚ)*s1-s2-c1 := quotient_norm222 b n z (a+i+1) hn
+  obtain ⟨c00,c01⟩:=
+    correction_bound222 b n z a i hn ha
+  obtain ⟨c10,c11⟩:=
+    correction_bound222 b n z a (i+1) hn ha
+  change 0 ≤ c0 at c00
+  change c0 ≤ cap at c01
+  have c10' : 0 ≤ c1 := by simpa only [c1,s1,Nat.add_assoc] using c10
+  have c11' : c1 ≤ cap := by simpa only [c1,s1,cap,Nat.add_assoc] using c11
+  have hS0 : ((b:ℚ)+1)*|s1-s0|+cap<1 := hSmall i (by omega)
+  have hS1 : ((b:ℚ)+1)*|s2-s1|+cap<1 := by
+    simpa only [s1,s2,cap,Nat.add_assoc] using hSmall (i+1) (by omega)
+  have hSum : (b:ℚ)*|s1-s0|+|s2-s1|+cap < 1 := by
+    rcases le_total |s1-s0| |s2-s1| with H|H
+    · have J := mul_le_mul_of_nonneg_left H (show 0 ≤ (b:ℚ) by positivity)
+      linarith only[J,hS1]
+    · linarith only[H,hS0]
+  change q1=q0
+  by_contra hNe
+  rcases lt_or_gt_of_ne hNe with hL|hG
+  · have hOne : (1:ℚ) ≤ (q0:ℚ)-q1 := by
+      have J : q1+1 ≤ q0 := by omega
+      exact (le_sub_iff_add_le).mpr (by exact_mod_cast (show 1+q1 ≤ q0 by omega))
+    have K := mul_le_mul_of_nonneg_left (neg_le_abs (s1-s0)) (show 0 ≤ (b:ℚ) by positivity)
+    linarith only[E0,E1,c00,c11',K,le_abs_self (s2-s1),hOne,hSum]
+  · have hOne : (1:ℚ) ≤ (q1:ℚ)-q0 := by
+      exact (le_sub_iff_add_le).mpr (by exact_mod_cast (show 1+q0 ≤ q1 by omega))
+    have K := mul_le_mul_of_nonneg_left (le_abs_self (s1-s0)) (show 0 ≤ (b:ℚ) by positivity)
+    linarith only[E0,E1,c10',c01,K,neg_le_abs (s2-s1),hOne,hSum]
+
+
+/-- Finite local version: a whole low-jump window contains a zero. -/
+theorem small_jump_local222 (b n z a m : ℕ) (hb : 1 < b) (hn : 0 < n)
+    (ha : 0 < a) (hpow : 2*(n+a+m+2) < b^m)
+    (hSmall : ∀ i ≤ m+1,
+      ((b:ℚ)+1)*|norm222 b n z (a+i+1)-norm222 b n z (a+i)|+
+        (b:ℚ)/(n+a+1:ℕ) < 1) :
+    ∃ i ≤ m+2, rumorSeq b n z (a+i)=0 := by
+  exact local_long_lag_zero222 b n z a 1 m hb hn ha (by decide)
+    (by simpa using hpow) (jumps_constant_quotient222 b n z a m hb hn ha hSmall)
+
+theorem small_jump_zero222 (b n z a m : ℕ) (hb : 1 < b) (hn : 0 < n)
+    (ha : 0 < a) (hpow : 2*(n+a+m+2) < b^m)
+    (hSmall : ∀ i ≤ m+1,
+      ((b:ℚ)+1)*|norm222 b n z (a+i+1)-norm222 b n z (a+i)|+
+        (b:ℚ)/(n+a+1:ℕ) < 1) :
+    ∃ k, rumorSeq b n z k=0 := by
+  obtain ⟨i,_,hi⟩:=small_jump_local222 b n z a m hb hn ha hpow hSmall
+  exact ⟨a+i,hi⟩
+
+/-- Every such finite window either reaches zero or exhibits a
+large adjacent normalized jump inside that window. -/
+theorem jump_or_zero222 (b n z a m : ℕ) (hb : 1 < b) (hn : 0 < n)
+    (ha : 0 < a) (hpow : 2*(n+a+m+2) < b^m) :
+    (∃ i ≤ m+2, rumorSeq b n z (a+i)=0) ∨
+    (∃ i ≤ m+1, 1 ≤ ((b:ℚ)+1)*|norm222 b n z (a+i+1)-norm222 b n z (a+i)|+
+      (b:ℚ)/(n+a+1:ℕ)) := by
+  by_cases H : ∃ i ≤ m+2, rumorSeq b n z (a+i)=0
+  · exact Or.inl H
+  · right
+    by_contra! h
+    exact H (small_jump_local222 b n z a m hb hn ha hpow h)
+
+theorem survivor_jump222 (b n z a m : ℕ) (hb : 1 < b) (hn : 0 < n)
+    (ha : 0 < a) (hpow : 2*(n+a+m+2) < b^m)
+    (hSurvive : ∀ k, rumorSeq b n z k≠0) :
+    ∃ i ≤ m+1, 1 ≤ ((b:ℚ)+1)*|norm222 b n z (a+i+1)-norm222 b n z (a+i)|+
+      (b:ℚ)/(n+a+1:ℕ) := by
+  by_contra! h
+  obtain ⟨k,hk⟩:=small_jump_zero222 b n z a m hb hn ha hpow h
+  exact hSurvive k hk
+
+/-- A nonzero surviving orbit cannot stay in a narrow fixed rational
+interval of normalized states even for a logarithmically sized late
+window. -/
+theorem narrow_band_zero222 (b n z a m : ℕ) (L U : ℚ)
+    (hb : 1 < b) (hn : 0 < n) (ha : 0 < a)
+    (hpow : 2*(n+a+m+2) < b^m)
+    (hWidth : ((b:ℚ)+1)*(U-L)+(b:ℚ)/(n+a+1:ℕ)<1)
+    (hBand : ∀ i ≤ m+2,L≤norm222 b n z (a+i) ∧ norm222 b n z (a+i)≤U) :
+    ∃ k, rumorSeq b n z k=0 := by
+  apply small_jump_zero222 b n z a m hb hn ha hpow
+  intro i hi
+  obtain ⟨l0,u0⟩:=hBand i (by omega)
+  obtain ⟨l1,u1⟩:=hBand (i+1) (by omega)
+  have H : |norm222 b n z (a+i+1)-norm222 b n z (a+i)| ≤ U-L := by
+    apply abs_le.mpr
+    rw [show a+(i+1)=a+i+1 by omega] at l1 u1
+    constructor <;> linarith only[l0,u0,l1,u1]
+  have J := mul_le_mul_of_nonneg_left H (show 0 ≤ (b:ℚ)+1 by positivity)
+  linarith only[J,hWidth]
+
+private theorem pow_four_mul222 (m : ℕ) (hm : 4 ≤ m) : 4*m ≤ (2:ℕ)^m := by
+  induction m with
+  | zero => omega
+  | succ m ih =>
+    by_cases h : 4 ≤ m
+    · have H := ih h
+      rw [pow_succ]
+      omega
+    · have E : m=3 := by omega
+      subst m
+      decide
+
+/-- In particular, no surviving orbit can eventually stay within
+any fixed interval of normalized width strictly less than 1/(b+1).
+This excludes every orbit having a normalized limit, without any
+assumption that its quotient sequence is periodic. -/
+theorem eventual_band_zero222 (b n z A : ℕ) (L U : ℚ)
+    (hb : 1 < b) (hn : 0 < n)
+    (hWidth : ((b:ℚ)+1)*(U-L)<1)
+    (hBand : ∀ i ≥ A,L≤norm222 b n z i ∧ norm222 b n z i≤U) :
+    ∃ k, rumorSeq b n z k=0 := by
+  let δ:ℚ:=1-((b:ℚ)+1)*(U-L)
+  have hδ : 0 < δ := by dsimp [δ];linarith only[hWidth]
+  obtain ⟨K,hK⟩:=exists_nat_gt ((b:ℚ)/δ)
+  let a:=A+K+1
+  let M:=n+a
+  let m:=M+4
+  have ha : 0 < a := by dsimp [a];omega
+  have hm : 4 ≤ m := by dsimp [m];omega
+  have hPow := (pow_four_mul222 m hm).trans (Nat.pow_le_pow_left (show 2≤b by omega) m)
+  have hPow' : 2*(n+a+m+2)<b^m := by dsimp [m,M] at hPow ⊢;omega
+  have hK' : (b:ℚ)/δ < ((n+a+1:ℕ):ℚ) := hK.trans_le (by exact_mod_cast (show K≤n+a+1 by dsimp [a];omega))
+  have H := (div_lt_iff₀ hδ).mp hK'
+  have H' : (b:ℚ)/(n+a+1:ℕ) < δ := by
+    apply (div_lt_iff₀ (show 0 < ((n+a+1:ℕ):ℚ) by positivity)).mpr
+    simpa only [mul_comm] using H
+  apply narrow_band_zero222 b n z a m L U hb hn ha hPow'
+  · dsimp [δ] at H'
+    linarith only[H']
+  · intro i _
+    exact hBand (a+i) (by dsimp [a];omega)
+
+end Rumor186
+
+
 namespace OMA.R_oeis_a177356_R96
 open OMA.S_oeis_a177356 (rumorSeq)
 
@@ -3410,22 +3678,37 @@ private theorem lag_option_terminate203 (b n z:ℕ)(hb:1 < b)(hn:0 < n)
   obtain ⟨a,p,m,Q,L,S,W,ha,hp,hQ,hpow,hStrip,hLag⟩:=h
   exact Rumor186.strip_lag_zero b n z a p m Q L S W hb hn ha hp hQ hStrip hpow hLag
 
-/-- Prime bases: either cofinal aligned checkpoints or an exact finite overlap. -/
+/-- A sufficiently long low-jump normalized window is a third
+independent certificate, without assuming periodic quotient digits. -/
+private def JumpOption222 (b n z : ℕ) : Prop :=
+  ∃ a m : ℕ, 0 < a ∧ 2*(n+a+m+2) < b^m ∧
+    ∀ i ≤ m+1,
+      ((b:ℚ)+1)*|Rumor186.norm222 b n z (a+i+1)-Rumor186.norm222 b n z (a+i)|+
+        (b:ℚ)/(n+a+1:ℕ) < 1
+
+private theorem jump_option_terminate222 (b n z : ℕ) (hb : 1 < b) (hn : 0 < n)
+    (H : JumpOption222 b n z) : ∃ k, rumorSeq b n z k=0 := by
+  obtain ⟨a,m,ha,hpow,hSmall⟩:=H
+  exact Rumor186.small_jump_zero222 b n z a m hb hn ha hpow hSmall
+
+/-- Prime bases: either cofinal aligned checkpoints or an exact finite overlap or low normalized jumps. -/
 def H1 : Prop := ∀ b n z:ℕ,b.Prime→0 < n→
-  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z
+  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z
 
 /-- Composite bases: the same two independent sufficient certificates. -/
 def H2 : Prop := ∀ b n z:ℕ,1 < b→¬b.Prime→0 < n→
-  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z
+  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a177356.main := by
   intro h1 h2 b n z hb hn
   by_cases hp:b.Prime
-  · rcases h1 b n z hp hn with H | H
+  · rcases h1 b n z hp hn with H | H | H
     · exact crossing_option_terminate177 b n z hb hn (repunit_option_crossing183 b (n+1) hb H)
     · exact lag_option_terminate203 b n z hb hn H
-  · rcases h2 b n z hb hp hn with H | H
+    · exact jump_option_terminate222 b n z hb hn H
+  · rcases h2 b n z hb hp hn with H | H | H
     · exact crossing_option_terminate177 b n z hb hn (repunit_option_crossing183 b (n+1) hb H)
     · exact lag_option_terminate203 b n z hb hn H
+    · exact jump_option_terminate222 b n z hb hn H
 
 end OMA.R_oeis_a177356_R96
