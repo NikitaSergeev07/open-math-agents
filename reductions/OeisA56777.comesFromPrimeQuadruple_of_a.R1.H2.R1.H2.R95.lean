@@ -3642,6 +3642,190 @@ private theorem triple_search_rules231 (S : Finset ℕ) (A β B D γ C : ℕ)
   exact triple_product_lattice231 _ _ _ _ _ _ _ _ _ _ _ _ M N
     hPhiI hSigI hPh hSi hM hM' hN hN'
 
+/-- For an exact signed moment aP=bF+B, the reduced product residue
+is computed by a single extended-gcd operation. No coprimality
+assumption on the original coefficients is needed. -/
+private def productResidue234 (a b:ℕ)(B:ℤ):ℕ :=
+  ((Nat.gcdA a b*B)%(b:ℤ)).toNat/(a.gcd b)
+
+theorem signed_moment_residue234 (a b P:ℕ)(F B:ℤ)(hb:0 < b)
+    (hEq:(a:ℤ)*P=(b:ℤ)*F+B):
+    P%(b/(a.gcd b))=productResidue234 a b B := by
+  let k:=a.gcd b
+  let v:=b/k
+  have hk:0 < k:=Nat.gcd_pos_of_pos_right a hb
+  have hkD:k∣b:=Nat.gcd_dvd_right a b
+  have hkv:k*v=b:=Nat.mul_div_cancel' hkD
+  have hG:((k:ℕ):ℤ)=(a:ℤ)*Nat.gcdA a b+(b:ℤ)*Nat.gcdB a b:=Nat.gcd_eq_gcd_ab a b
+  have hI:((k:ℕ):ℤ)*P=(b:ℤ)*(Nat.gcdA a b*F+Nat.gcdB a b*P)+Nat.gcdA a b*B:=by
+    linear_combination (P:ℤ)*hG+Nat.gcdA a b*hEq
+  have hI':((k:ℕ):ℤ)*P%(b:ℤ)=(Nat.gcdA a b*B)%(b:ℤ):=by
+    rw[hI,Int.mul_add_emod_self_left]
+  have hN:=congrArg Int.toNat hI'
+  rw[←Int.natCast_mul,←Int.natCast_mod,Int.toNat_natCast] at hN
+  have hJ:(k*P)%b=k*(P%v):=by
+    calc
+      _=(k*P)%(k*v):=congrArg (fun t:ℕ=>(k*P)%t) hkv.symm
+      _=_:=Nat.mul_mod_mul_left k P v
+  rw[hJ] at hN
+  have hR:=congrArg (fun t:ℕ=>t/k) hN
+  change k*(P%v)/k=((Nat.gcdA a b*B)%(b:ℤ)).toNat/k at hR
+  rw[Nat.mul_div_cancel_left _ hk] at hR
+  exact hR
+
+/-- Two moment equations constrain every candidate product to a
+single residue modulo the lcm of the reduced coefficient moduli. -/
+private def jointMod234 (a b d g:ℕ):ℕ :=
+  (b/(a.gcd b)).lcm (g/(d.gcd g))
+
+theorem joint_product_residue234 (a b d g P Q:ℕ)(B C:ℤ)
+    (F G F' G':ℤ)(hb:0 < b)(hg:0 < g)
+    (hPhi:(a:ℤ)*P=(b:ℤ)*F+B)(hSig:(d:ℤ)*P=(g:ℤ)*G-C)
+    (hPhi':(a:ℤ)*Q=(b:ℤ)*F'+B)(hSig':(d:ℤ)*Q=(g:ℤ)*G'-C):
+    P≡Q [MOD jointMod234 a b d g] := by
+  let v:=b/(a.gcd b)
+  let w:=g/(d.gcd g)
+  have hV:P≡Q [MOD v]:=
+    (signed_moment_residue234 a b P F B hb hPhi).trans
+      (signed_moment_residue234 a b Q F' B hb hPhi').symm
+  have hS:(d:ℤ)*P=(g:ℤ)*G+(-C):=by linarith
+  have hS':(d:ℤ)*Q=(g:ℤ)*G'+(-C):=by linarith
+  have hW:P≡Q [MOD w]:=
+    (signed_moment_residue234 d g P G (-C) hg hS).trans
+      (signed_moment_residue234 d g Q G' (-C) hg hS').symm
+  change P≡Q [MOD v.lcm w]
+  by_cases hPQ:P≤Q
+  · exact (Nat.modEq_iff_dvd' hPQ).mpr (Nat.lcm_dvd
+      ((Nat.modEq_iff_dvd' hPQ).mp hV) ((Nat.modEq_iff_dvd' hPQ).mp hW))
+  · have hQP:Q≤P:=by omega
+    exact ((Nat.modEq_iff_dvd' hQP).mpr (Nat.lcm_dvd
+      ((Nat.modEq_iff_dvd' hQP).mp hV.symm) ((Nat.modEq_iff_dvd' hQP).mp hW.symm))).symm
+
+/-- If the moment residual multiplied by the product is smaller
+than the original modulus, the residue has no wrap. -/
+private theorem residue_exact234 (a b P B:ℕ)(hD:a.gcd b∣B)
+    (hB:0 < B)(hSmall:B*P < b)(Z:ℤ)
+    (hMod:P%(b/(a.gcd b))=productResidue234 a b Z):
+    P < b/(a.gcd b) ∧ P=productResidue234 a b Z := by
+  let k:=a.gcd b
+  have hb:0<b:=by omega
+  have hk:0<k:=Nat.gcd_pos_of_pos_right a hb
+  have hkB:k≤B:=Nat.le_of_dvd hB hD
+  have hK:k*P<b:=(Nat.mul_le_mul_right P hkB).trans_lt hSmall
+  have hkv:k*(b/k)=b:=Nat.mul_div_cancel' (Nat.gcd_dvd_right a b)
+  have hP:P < b/k:=Nat.lt_of_mul_lt_mul_left (hK.trans_eq hkv.symm)
+  exact ⟨hP,by rw[Nat.mod_eq_of_lt hP] at hMod;exact hMod⟩
+
+/-- Meet-in-the-middle certificate, for every selected prefix.
+The complement product has two computable residues and one joint
+period. If its product does not exceed the known prefix product,
+both residues separately recover it exactly. More generally the
+explicit scaled bounds B*P<b and C*P<g are independent certificates. -/
+private def ComplementRecovery234 (S:Finset ℕ)(A β B D γ C:ℕ):Prop :=
+  ∀ V:Finset ℕ,V⊆S →
+    let W:=S\V
+    let P:=pProd174 W
+    let a:=A*pProd174 V
+    let b:=β*pMinus174 V
+    let d:=D*pProd174 V
+    let g:=γ*pPlus174 V
+    let v:=b/(a.gcd b)
+    let w:=g/(d.gcd g)
+    a.gcd b∣B ∧ d.gcd g∣C ∧
+    P%v=productResidue234 a b B ∧ P%w=productResidue234 d g (-(C:ℤ)) ∧
+    (B*P < b → P<v ∧ P=productResidue234 a b B) ∧
+    (C*P < g → P<w ∧ P=productResidue234 d g (-(C:ℤ))) ∧
+    (P≤pProd174 V → P<v ∧ P<w ∧
+      P=productResidue234 a b B ∧ P=productResidue234 d g (-(C:ℤ))) ∧
+    ∀ Q:ℕ,∀ F G:ℤ,
+      (a:ℤ)*Q=(b:ℤ)*F+B → (d:ℤ)*Q=(g:ℤ)*G-C →
+      P≡Q [MOD jointMod234 a b d g] ∧
+      (P<jointMod234 a b d g → Q<jointMod234 a b d g → P=Q)
+
+private theorem complement_recovery234 (S:Finset ℕ)(A β B D γ C:ℕ)
+    (h:∀ t∈S,2≤t)(hB:0 < B)(hC:0 < C)(hβ:2*B < β)(hγ:C < γ)
+    (hHalf:pProd174 S≤2*pMinus174 S)
+    (hPhi:A*pProd174 S=β*pMinus174 S+B)
+    (hSig:γ*pPlus174 S=D*pProd174 S+C):
+    ComplementRecovery234 S A β B D γ C := by
+  intro V hV
+  let W:=S\V
+  let P:=pProd174 W
+  let a:=A*pProd174 V
+  let b:=β*pMinus174 V
+  let d:=D*pProd174 V
+  let g:=γ*pPlus174 V
+  let v:=b/(a.gcd b)
+  let w:=g/(d.gcd g)
+  have hUnion:V∪W=S:=Finset.union_sdiff_of_subset hV
+  have hDis:Disjoint V W:=Finset.disjoint_sdiff
+  obtain ⟨hPV,hFV,hGV,hFP,hPG⟩:=prod_pos174 V (fun t ht=>h t (hV ht))
+  obtain ⟨hPW,hFW,hGW,hFWP,hPWG⟩:=prod_pos174 W (fun t ht=>h t ((Finset.mem_sdiff.mp ht).1))
+  have hProd:pProd174 S=pProd174 V*P:=by
+    calc
+      _=pProd174 (V∪W):=congrArg pProd174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hMinus:pMinus174 S=pMinus174 V*pMinus174 W:=by
+    calc
+      _=pMinus174 (V∪W):=congrArg pMinus174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hPlus:pPlus174 S=pPlus174 V*pPlus174 W:=by
+    calc
+      _=pPlus174 (V∪W):=congrArg pPlus174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hPhiW:a*P=b*pMinus174 W+B:=by
+    rw[hProd,hMinus] at hPhi
+    dsimp[a,b]
+    nlinarith only[hPhi]
+  have hSigW:g*pPlus174 W=d*P+C:=by
+    rw[hProd,hPlus] at hSig
+    dsimp[d,g]
+    nlinarith only[hSig]
+  have hb:0 < b:=Nat.mul_pos (by omega) hFV
+  have hg:0 < g:=Nat.mul_pos (by omega) hGV
+  have hDB:a.gcd b∣B:=by
+    have I:=dvd_mul_of_dvd_left (Nat.gcd_dvd_left a b) P
+    have J:=dvd_mul_of_dvd_left (Nat.gcd_dvd_right a b) (pMinus174 W)
+    have K:=Nat.dvd_sub I J
+    rwa[hPhiW,Nat.add_sub_cancel_left] at K
+  have hDC:d.gcd g∣C:=by
+    have I:=dvd_mul_of_dvd_left (Nat.gcd_dvd_right d g) (pPlus174 W)
+    have J:=dvd_mul_of_dvd_left (Nat.gcd_dvd_left d g) P
+    have K:=Nat.dvd_sub I J
+    rwa[hSigW,Nat.add_sub_cancel_left] at K
+  have hPhiI:(a:ℤ)*P=(b:ℤ)*pMinus174 W+B:=by exact_mod_cast hPhiW
+  have hSigI':(g:ℤ)*pPlus174 W=(d:ℤ)*P+C:=by exact_mod_cast hSigW
+  have hSigI:(d:ℤ)*P=(g:ℤ)*pPlus174 W+(-(C:ℤ)):=by linarith
+  have E:=signed_moment_residue234 a b P (pMinus174 W) B hb hPhiI
+  have J:=signed_moment_residue234 d g P (pPlus174 W) (-(C:ℤ)) hg hSigI
+  have hHalfV:pProd174 V≤2*pMinus174 V:=by
+    rw[hProd,hMinus] at hHalf
+    have K:=Nat.mul_le_mul_left (2*pMinus174 V) hFWP
+    have I:pProd174 V*P≤(2*pMinus174 V)*P:=by dsimp[P] at *;nlinarith only[hHalf,K]
+    exact Nat.le_of_mul_le_mul_right I hPW
+  have hRecoverB (hSmall:B*P < b):P<v ∧ P=productResidue234 a b B:=
+    residue_exact234 a b P B hDB hB hSmall B E
+  have hRecoverC (hSmall:C*P < g):P<w ∧ P=productResidue234 d g (-(C:ℤ)):=
+    residue_exact234 d g P C hDC hC hSmall (-(C:ℤ)) J
+  change a.gcd b∣B ∧ d.gcd g∣C ∧ P%v=productResidue234 a b B ∧
+    P%w=productResidue234 d g (-(C:ℤ)) ∧ _ 
+  refine ⟨hDB,hDC,E,J,hRecoverB,hRecoverC,?_,?_⟩
+  · intro hOrder
+    have I:=Nat.mul_le_mul_left B (hOrder.trans hHalfV)
+    have K:=Nat.mul_lt_mul_of_pos_right hβ hFV
+    have hSmall:B*P < b:=by dsimp[b];nlinarith only[I,K]
+    have I':=Nat.mul_le_mul_left C (hOrder.trans hPG)
+    have K':=Nat.mul_lt_mul_of_pos_right hγ hGV
+    have hSmall':C*P < g:=by dsimp[g];nlinarith only[I',K']
+    obtain ⟨Lv,Rv⟩:=hRecoverB hSmall
+    obtain ⟨Lw,Rw⟩:=hRecoverC hSmall'
+    exact ⟨Lv,Lw,Rv,Rw⟩
+  · intro Q F G hPhiQ hSigQ
+    have L:=joint_product_residue234 a b d g P Q B C (pMinus174 W) (pPlus174 W) F G
+      hb hg hPhiI (by linarith) hPhiQ hSigQ
+    exact ⟨L,fun hP hQ=>L.eq_of_lt_of_lt hP hQ⟩
+
+
 /-- All two-prime tails satisfy the exact reconstruction certificate. -/
 theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     (hp:p.Prime)(hq:q.Prime)(hrp:r < p)(hpq:p < q)(hR:4096≤r)
@@ -3657,6 +3841,8 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
       MaximalRules215 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
       TripleSearch231 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
+      ComplementRecovery234 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) := by
   obtain ⟨B,hB,hBr,hBM,_,hP,hS⟩:=broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab hPhi hSig
   have hm0:m≠0:=by omega
@@ -3686,12 +3872,43 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     rw[hProd,hMS'];exact hS
   have hTriple := triple_rules205 _ _ _ _ _ _ _ hTwo (Nat.mul_pos (by omega) (Nat.mul_pos hp.pos hq.pos)) hB (hBr.trans_le hβr)
       (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq
+  have hp2:2 ≤ p-1:=by omega
+  have hq2:2 ≤ q-1:=by omega
+  have hβ4:4*r ≤ beta154 r p q:=by
+    have L:=Nat.mul_le_mul hp2 hq2
+    have K:=Nat.mul_le_mul_left r L
+    dsimp[beta154];nlinarith only[K]
+  have hβ2:2*B < beta154 r p q:=by omega
+  have hW:p*q ≥ r:=by
+    have H:=Nat.mul_le_mul hrp.le hq.one_le
+    simpa using H
+  have hAβ:beta154 r p q+2*B ≤ 2*((r-1)*(p*q)):=by
+    have J:=Nat.mul_le_mul (Nat.sub_le p 1) (Nat.sub_le q 1)
+    have K:=Nat.mul_le_mul_left r J
+    have E:=Nat.sub_add_cancel hr.one_le
+    have P:r ≤ p*q:=hW
+    have Q:2 ≤ r-2:=by omega
+    have G:=Nat.mul_le_mul Q P
+    have R:r*(p*q)+(r-2)*(p*q)=2*((r-1)*(p*q)):=by
+      rw[←Nat.add_mul,show r+(r-2)=2*(r-1) by omega]
+      ring
+    dsimp[beta154]
+    nlinarith only[K,hBr,G,R]
+  have hHalf:pProd174 m.primeFactors≤2*pMinus174 m.primeFactors:=by
+    have I:=Nat.mul_le_mul_right (pProd174 m.primeFactors) hAβ
+    have W:1 ≤ pProd174 m.primeFactors:=by rw[hProd];omega
+    have K:=Nat.mul_le_mul_left (2*B) W
+    have L:beta154 r p q*pProd174 m.primeFactors ≤
+        beta154 r p q*(2*pMinus174 m.primeFactors):=by
+      nlinarith only[I,K,hPhiEq]
+    exact Nat.le_of_mul_le_mul_left L (lt_of_lt_of_le hr.pos hβr)
   exact ⟨B,hB,hBr,hBM,tail_rules175 _ _ _ _ _ _ _ hTwo hB (hBr.trans_le hβr) (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
     hTriple,base_rules211 hr hs hrs hp hq hpq.ne hR hm0 he hcp hcq hU hab hPhi hB hBr,
     prefix_rules213 hR hp hq hrp hpq hm0 hcp hcq he hB hBr hBM hP hS,
     maximal_rules215 _ _ _ _ _ _ _ hTriple,
     triple_search_rules231 _ _ _ _ _ _ _ hTwo (Nat.mul_pos (by omega) (Nat.mul_pos hp.pos hq.pos)) hB (hBr.trans_le hβr)
-      (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq⟩
+      (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
+    complement_recovery234 _ _ _ _ _ _ _ hTwo hB (sigmaCarrier_bound156 hR).1 hβ2 hCγ hHalf hPhiEq hSigmaEq⟩
 
 end Pair78
 namespace OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
@@ -3731,6 +3948,8 @@ def H2 : Prop :=
       Pair78.MaximalRules215 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
       Pair78.TripleSearch231 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
+      Pair78.ComplementRecovery234 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r)) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
@@ -3742,9 +3961,9 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
     have hm8:=Pair78.cofactor_size158 hm0 he hCard
     have hm:1 < m:=by omega
     have hab':u+6=r^2*s:=by simpa[hj1,hd1] using hab
-    obtain ⟨B,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax,hSearch⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
+    obtain ⟨B,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax,hSearch,hRecovery⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax,hSearch⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax,hSearch,hRecovery⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
