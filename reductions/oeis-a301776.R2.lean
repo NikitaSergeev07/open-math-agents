@@ -12,6 +12,7 @@ a+(t-a), not a probabilistic primality test. For p > 219 outside the
 retained list, at least one of the first 101 upper-half sums has no
 representation by primes <= p. The retained lists have 12, 71 and 601 entries at moduli 2310, 30030 and 510510. This
 strengthens the finite modular screen, not the conjecture to finiteness. R218 extends the exact checked obstruction certificates to the primorial through 19. The 601 prior classes have 11419 lifts, of which 5578 are rejected by explicit deficits at most 83; 5841 remain. The count bound is 220 + 5841*(N/9699690+1), roughly a 49 percent reduction in the prior asymptotic coefficient. No finiteness conclusion is made.
+R224 generalizes the forced pattern: every unique admissible unordered split forces both prime offsets. For every finite set of additional primes above 200, the Chinese remainder theorem bounds each surviving residue cylinder by the product of those primes minus the number of its forced offsets. The resulting endpoint-count bound is uniform in N and the chosen extra primes, rather than a fixed additional list of moduli. The three remaining hypotheses now retain the entire adaptive forced pattern. No claim of finiteness is made.
 Compare Dev Singh et al., Is it solved? 2612.00956, for related analytic
 rarity and the square-root predecessor-count bound; no priority claim for
 that bound or the modulo-210 argument.
@@ -2897,10 +2898,254 @@ theorem endpoint_count_bound218 (N:ℕ):
     (fun p hp hb hg=>goldbach_sieve218 hp hb hg) N
 
 
+/-- For each small deficit, use only one ordering of the candidate pair. -/
+private def unordered224 (M r t : ℕ) : Finset ℕ :=
+  (Finset.range (t+1)).filter (fun a => a≤t-a ∧ pair188 M r t a=true)
+
+/-- Collect both offsets from every uniquely admissible unordered split. -/
+private def forced224 (M r : ℕ) : Finset ℕ :=
+  (Finset.range 101).biUnion fun t =>
+    if (unordered224 M r t).card=1 then
+      (unordered224 M r t).biUnion fun a => {2*a,2*(t-a)}
+    else ∅
+
+private theorem forced_bound224 {M r d : ℕ} (h : d∈forced224 M r) : d≤200 := by
+  obtain ⟨t,ht,hd⟩:=Finset.mem_biUnion.mp h
+  have ht' := Finset.mem_range.mp ht
+  split_ifs at hd with hc
+  · obtain ⟨a,ha,hd'⟩:=Finset.mem_biUnion.mp hd
+    have H:=Finset.mem_range.mp (Finset.mem_filter.mp ha).1
+    simp only [Finset.mem_insert,Finset.mem_singleton] at hd'
+    rcases hd' with h|h <;> omega
+  · simp at hd
+
+private theorem forced_sound224 {p d : ℕ} (hb : 219<p) (hs : SmallCover188 p)
+    (hd : d∈forced224 9699690 (p%9699690)) : (p-d).Prime := by
+  obtain ⟨t,ht,hd⟩:=Finset.mem_biUnion.mp hd
+  have ht' := Finset.mem_range.mp ht
+  split_ifs at hd with hc
+  · obtain ⟨a,ha,hd'⟩:=Finset.mem_biUnion.mp hd
+    obtain ⟨b,hb',hB,hC⟩:=hs t (by omega)
+    have hsplit : ∃ c≤t, c≤t-c ∧ (p-2*c).Prime ∧ (p-2*(t-c)).Prime := by
+      by_cases h : b≤t-b
+      · exact ⟨b,hb',h,hB,hC⟩
+      · exact ⟨t-b,by omega,by omega,hC,by simpa only [show t-(t-b)=b by omega] using hB⟩
+    obtain ⟨c,hct,hco,hcp,hdp⟩:=hsplit
+    have E:=offset_coprime188 (by decide : 200≤9699690) (dvd_refl _)
+        (by omega : 19+2*c<p) (by omega) hcp
+    have F:=offset_coprime188 (by decide : 200≤9699690) (dvd_refl _)
+        (by omega : 19+2*(t-c)<p) (by omega) hdp
+    have e : Nat.gcd ((p%9699690+9699690-2*c)%9699690) 9699690=1 := E
+    have f : Nat.gcd ((p%9699690+9699690-2*(t-c))%9699690) 9699690=1 := F
+    have hc' : c∈unordered224 9699690 (p%9699690) t :=
+      Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega),hco,by simp[pair188,e,f]⟩
+    obtain ⟨u,hu⟩:=Finset.card_eq_one.mp hc
+    rw[hu,Finset.mem_singleton] at ha hc'
+    have hEq : a=c := ha.trans hc'.symm
+    rw[hEq] at hd'
+    simp only [Finset.mem_insert,Finset.mem_singleton] at hd'
+    rcases hd' with h|h
+    · simpa only [h] using hcp
+    · simpa only [h] using hdp
+  · simp at hd
+
+private def modulus224 (M : ℕ) (S : Finset ℕ) : ℕ := M * ∏ l∈S,l
+
+private def mask224 (M r : ℕ) (D S : Finset ℕ) : Finset ℕ :=
+  (Finset.range (modulus224 M S)).filter
+    (fun x => x%M=r ∧ ∀ l∈S,∀ d∈D,x%l≠d)
+
+private theorem mask_card224 {M r : ℕ} {D S : Finset ℕ} (hM : 0<M)
+    (hD : ∀ d∈D,d≤200)
+    (hS : ∀ l∈S,l.Prime ∧ 200<l ∧ M.Coprime l) :
+    (mask224 M r D S).card≤∏ l∈S,(l-D.card) := by
+  classical
+  induction S using Finset.induction_on with
+  | empty =>
+    simp only [Finset.prod_empty]
+    calc
+      (mask224 M r D ∅).card ≤ ({r}:Finset ℕ).card := by
+        apply Finset.card_le_card
+        intro x hx
+        have h := Finset.mem_filter.mp hx
+        have hlt : x<M := by simpa [modulus224] using Finset.mem_range.mp h.1
+        exact Finset.mem_singleton.mpr (by simpa [Nat.mod_eq_of_lt hlt] using h.2.1)
+      _=1:=Finset.card_singleton _
+  | @insert l S hl ih =>
+    let P:=modulus224 M S
+    have hL:=hS l (Finset.mem_insert_self _ _)
+    have hOld : ∀ k∈S,k.Prime ∧ 200<k ∧ M.Coprime k :=
+      fun k hk=>hS k (Finset.mem_insert_of_mem hk)
+    have hPS : P.Coprime l := by
+      dsimp[P,modulus224]
+      apply Nat.Coprime.mul_left
+      · exact hL.2.2
+      · apply Nat.coprime_prod_left_iff.mpr
+        intro k hk
+        exact (Nat.coprime_primes (hOld k hk).1 hL.1).mpr (by intro h;subst k;exact hl hk)
+    have hProd : modulus224 M (insert l S)=P*l := by
+      simp only [modulus224,Finset.prod_insert hl,P]
+      ring
+    let T:=mask224 M r D S ×ˢ (Finset.range l \ D)
+    let f:=fun x:ℕ=>(x%P,x%l)
+    have hMap : ∀ x∈mask224 M r D (insert l S), f x∈T := by
+      intro x hx
+      obtain ⟨hxRange,hxr,hxD⟩:=Finset.mem_filter.mp hx
+      have hmd : M∣P := dvd_mul_right _ _
+      apply Finset.mem_product.mpr
+      refine ⟨Finset.mem_filter.mpr ⟨?_,?_,?_⟩,Finset.mem_sdiff.mpr ⟨?_,?_⟩⟩
+      · apply Finset.mem_range.mpr
+        have hPos : 0<P := Nat.mul_pos hM (Finset.prod_pos fun k hk => (hOld k hk).1.pos)
+        exact Nat.mod_lt _ hPos
+      · rw[Nat.mod_mod_of_dvd _ hmd]
+        exact hxr
+      · intro k hk d hd
+        have hkd : k∣P := dvd_trans (Finset.dvd_prod_of_mem id hk) (dvd_mul_left _ _)
+        rw[Nat.mod_mod_of_dvd _ hkd]
+        exact hxD k (Finset.mem_insert_of_mem hk) d hd
+      · exact Finset.mem_range.mpr (Nat.mod_lt _ hL.1.pos)
+      · intro H
+        exact hxD l (Finset.mem_insert_self _ _) (x%l) H rfl
+    have hInj : Set.InjOn f (↑(mask224 M r D (insert l S))) := by
+      intro x hx y hy h
+      have e:=congrArg Prod.fst h
+      have g:=congrArg Prod.snd h
+      have E : x≡y [MOD P*l] := (Nat.modEq_and_modEq_iff_modEq_mul hPS).mp ⟨e,g⟩
+      have hX: x<P*l := by
+        rw[←hProd]
+        exact Finset.mem_range.mp (Finset.mem_filter.mp hx).1
+      have hY: y<P*l := by
+        rw[←hProd]
+        exact Finset.mem_range.mp (Finset.mem_filter.mp hy).1
+      change x%(P*l)=y%(P*l) at E
+      simpa only [Nat.mod_eq_of_lt hX,Nat.mod_eq_of_lt hY] using E
+    have hSubset : D⊆Finset.range l :=
+      fun d hd => Finset.mem_range.mpr (by have H:=hD d hd;omega)
+    calc
+      (mask224 M r D (insert l S)).card ≤ T.card :=
+        Finset.card_le_card_of_injOn f hMap hInj
+      _=(mask224 M r D S).card*(l-D.card):=by
+        dsimp[T]
+        rw[Finset.card_product,Finset.card_sdiff_of_subset hSubset,Finset.card_range]
+      _≤(∏ k∈S,(k-D.card))*(l-D.card):=Nat.mul_le_mul_right _ (ih hOld)
+      _=∏ k∈insert l S,(k-D.card):=by rw[Finset.prod_insert hl,Nat.mul_comm]
+
+private theorem modulus_pos224 {M : ℕ} {S : Finset ℕ}
+    (hM : 0<M) (hS : ∀ l∈S,l.Prime) : 0 < modulus224 M S :=
+  Nat.mul_pos hM (Finset.prod_pos fun l hl => (hS l hl).pos)
+
+private theorem avoids_forced224 {p d l : ℕ} (hL : l.Prime) (hd : d≤200)
+    (hl : 200<l) (hb : l+200<p) (hp : (p-d).Prime) : p%l≠d := by
+  intro h
+  have E : p≡d [MOD l] := by
+    change p%l=d%l
+    simpa only [Nat.mod_eq_of_lt (by omega : d<l)] using h
+  have Z : p-d≡d-d [MOD l] :=
+    E.sub (by omega) (by omega) (Nat.ModEq.refl _)
+  have hz : (p-d)%l=0 := by simpa [Nat.ModEq] using Z
+  exact large_prime_mod_ne_zero hp hL.two_le (by omega) hz
+
+private def allMasks224 (R : Finset ℕ) (S : Finset ℕ) : Finset ℕ :=
+  R.biUnion (fun r => mask224 9699690 r (forced224 9699690 r) S)
+
+/-- The adaptive forced pattern gives a product sieve for any finite
+set of additional primes above 200, with no fixed upper bound on them. -/
+private theorem adaptive_card224 (R S : Finset ℕ)
+    (hS : ∀ l∈S,l.Prime ∧ 200<l ∧ (9699690:ℕ).Coprime l) :
+    (allMasks224 R S).card≤∑ r∈R,∏ l∈S,(l-(forced224 9699690 r).card) := by
+  calc
+    (allMasks224 R S).card≤∑ r∈R,(mask224 9699690 r (forced224 9699690 r) S).card :=
+      Finset.card_biUnion_le
+    _≤_:=Finset.sum_le_sum (fun r _=>mask_card224 (by decide)
+      (fun d hd=>forced_bound224 hd) hS)
+
+private theorem adaptive_residue224 {p L : ℕ} {R S : Finset ℕ}
+    (hp : p.Prime) (hg : goldbachUpTo p) (hL : 219≤L) (hb : L<p)
+    (hR : p%9699690∈R)
+    (hS : ∀ l∈S,l.Prime ∧ 200<l ∧ l+200≤L) :
+    p%modulus224 9699690 S∈allMasks224 R S := by
+  let P:=modulus224 9699690 S
+  have hP : 0<P := modulus_pos224 (by decide) (fun l hl=>(hS l hl).1)
+  apply Finset.mem_biUnion.mpr
+  refine ⟨p%9699690,hR,Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (Nat.mod_lt _ hP),?_,?_⟩⟩
+  · exact Nat.mod_mod_of_dvd _ (dvd_mul_right _ _)
+  · intro l hl d hd
+    have hld : l∣P := dvd_trans (Finset.dvd_prod_of_mem id hl) (dvd_mul_left _ _)
+    change p%P%l≠d
+    rw[Nat.mod_mod_of_dvd _ hld]
+    obtain ⟨hPrime,hBig,hSmall⟩:=hS l hl
+    exact avoids_forced224 hPrime (forced_bound224 hd) hBig (by omega)
+      (forced_sound224 (by omega) (cover_from_goldbach188 hp (by omega) hg) hd)
+
+private theorem endpoint_count_adaptive_generic224 (R S : Finset ℕ) (L N : ℕ)
+    (hL : 219≤L)
+    (hS : ∀ l∈S,l.Prime ∧ 200<l ∧ (9699690:ℕ).Coprime l ∧ l+200≤L)
+    (hR : ∀ p : ℕ,p.Prime → L<p → goldbachUpTo p → p%9699690∈R) :
+    endpointCount188 N≤L+1+
+      (∑ r∈R,∏ l∈S,(l-(forced224 9699690 r).card))*
+      (N/modulus224 9699690 S+1) := by
+  classical
+  let P:=modulus224 9699690 S
+  let E:Finset ℕ:=(Finset.range (N+1)).filter (fun p=>p.Prime∧goldbachUpTo p)
+  let A:=E.filter (fun p=>¬L<p)
+  let B:=E.filter (fun p=>L<p)
+  let T:=allMasks224 R S ×ˢ Finset.range (N/P+1)
+  have hA:A.card≤L+1:=by
+    calc
+      A.card≤(Finset.range (L+1)).card:=by
+        apply Finset.card_le_card
+        intro p hp
+        have h:¬L<p:=(Finset.mem_filter.mp hp).2
+        exact Finset.mem_range.mpr (by omega)
+      _=L+1:=Finset.card_range _
+  let f:=fun p:ℕ=>(p%P,p/P)
+  have hMap:∀ p∈B,f p∈T:=by
+    intro p hp
+    obtain ⟨hP,hBig⟩:=Finset.mem_filter.mp hp
+    obtain ⟨hRange,hPrime,hGold⟩:=Finset.mem_filter.mp hP
+    have H:=adaptive_residue224 hPrime hGold hL hBig (hR p hPrime hBig hGold)
+      (fun l hl=>⟨(hS l hl).1,(hS l hl).2.1,(hS l hl).2.2.2⟩)
+    have hN:p≤N:=by have J:=Finset.mem_range.mp hRange;omega
+    exact Finset.mem_product.mpr ⟨H,
+      Finset.mem_range.mpr (Nat.lt_succ_of_le (Nat.div_le_div_right hN))⟩
+  have hInj:Set.InjOn f (↑B):=by
+    intro p hp q hq h
+    have E:=congrArg Prod.fst h
+    have F:=congrArg Prod.snd h
+    dsimp[f] at E F
+    have H:=Nat.mod_add_div p P
+    rw[E,F,Nat.mod_add_div] at H
+    exact H.symm
+  have hB:B.card≤T.card:=Finset.card_le_card_of_injOn f hMap hInj
+  have hT:T.card≤(∑ r∈R,∏ l∈S,(l-(forced224 9699690 r).card))*(N/P+1):=by
+    dsimp[T]
+    rw[Finset.card_product,Finset.card_range]
+    exact Nat.mul_le_mul_right _ (adaptive_card224 R S
+      (fun l hl=>⟨(hS l hl).1,(hS l hl).2.1,(hS l hl).2.2.1⟩))
+  have hPart:=Finset.card_filter_add_card_filter_not (s:=E) (fun p=>L<p)
+  change B.card+A.card=E.card at hPart
+  change E.card≤L+1+
+    (∑ r∈R,∏ l∈S,(l-(forced224 9699690 r).card))*(N/P+1)
+  omega
+
+/-- For every additional finite set of primes greater than 200 we
+obtain a residue-dependent product bound for the endpoint count.
+The modulus is the primorial through 19 times their product. -/
+theorem endpoint_count_adaptive224 (S : Finset ℕ) (L N : ℕ)
+    (hL : 219≤L)
+    (hS : ∀ l∈S,l.Prime ∧ 200<l ∧ (9699690:ℕ).Coprime l ∧ l+200≤L) :
+    endpointCount188 N≤L+1+
+      (∑ r∈allow19218.toFinset,∏ l∈S,(l-(forced224 9699690 r).card))*
+      (N/modulus224 9699690 S+1) :=
+  endpoint_count_adaptive_generic224 allow19218.toFinset S L N hL hS
+    (fun p hp hb hg=>List.mem_toFinset.mpr (goldbach_sieve218 hp (by omega) hg))
+
+
 /-- In residue class 199, eventually some upper-half Goldbach sum is missed
 by every pair of allowed deficits, even with the forced prime pattern. -/
 def H1 : Prop :=
   ∃ B : ℕ, ∀ p > B, p % 210 = 199 → p % 9699690∈allow19218 →
+    (∀ d∈forced224 9699690 (p%9699690), (p-d).Prime) →
     (∀ d ∈ ({0, 1, 3, 4, 10, 13} : Finset ℕ), (p - 2 * d).Prime) →
     ∃ t : ℕ, 2 * t + 2 < p ∧ ∀ a ≤ t,
       ¬ ((p - 2 * a).Prime ∧ (p - 2 * (t - a)).Prime)
@@ -2909,6 +3154,7 @@ def H1 : Prop :=
 6, 10, 13 and 15 in addition to the quartet. -/
 def H2 : Prop :=
   ∃ B : ℕ, ∀ p > B, p % 210 = 109 → p % 9699690∈allow19218 →
+    (∀ d∈forced224 9699690 (p%9699690), (p-d).Prime) →
     (∀ d ∈ ({0, 1, 3, 4, 6, 10, 13, 15} : Finset ℕ), (p - 2 * d).Prime) →
     ∃ t : ℕ, 2 * t + 2 < p ∧ ∀ a ≤ t,
       ¬ ((p - 2 * a).Prime ∧ (p - 2 * (t - a)).Prime)
@@ -2917,6 +3163,7 @@ def H2 : Prop :=
 9, 10, 15, 16 and 19 in addition to the quartet. -/
 def H3 : Prop :=
   ∃ B : ℕ, ∀ p > B, p % 210 = 19 → p % 9699690∈allow19218 →
+    (∀ d∈forced224 9699690 (p%9699690), (p-d).Prime) →
     (∀ d ∈ ({0, 1, 3, 4, 9, 10, 15, 16, 19} : Finset ℕ), (p - 2 * d).Prime) →
     ∃ t : ℕ, 2 * t + 2 < p ∧ ∀ a ≤ t,
       ¬ ((p - 2 * a).Prime ∧ (p - 2 * (t - a)).Prime)
@@ -2931,12 +3178,14 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a301776.main := by
   have hbase : 53 < p := by omega
   have hAllowed:=goldbach_sieve218 prime (by omega) goldbach
   obtain ⟨hTwo, hSix, hEight⟩ := quartet prime (by omega) goldbach
+  have hForced : ∀ d∈forced224 9699690 (p%9699690), (p-d).Prime :=
+    fun _ hd=>forced_sound224 (by omega) (cover_from_goldbach188 prime (by omega) goldbach) hd
   obtain ⟨t, ht, hgap⟩ : ∃ t : ℕ, 2 * t + 2 < p ∧ ∀ a ≤ t,
       ¬ ((p - 2 * a).Prime ∧ (p - 2 * (t - a)).Prime) := by
     rcases quartet_residue prime (by omega) hTwo hSix hEight with hr | hr | hr
-    · exact hA p (by omega) hr hAllowed (pattern199 prime goldbach hbase hr hTwo hSix hEight)
-    · exact hB p (by omega) hr hAllowed (pattern109 prime goldbach hbase hr hTwo hSix hEight)
-    · exact hC p (by omega) hr hAllowed (pattern19 prime goldbach hbase hr hTwo hSix hEight)
+    · exact hA p (by omega) hr hAllowed hForced (pattern199 prime goldbach hbase hr hTwo hSix hEight)
+    · exact hB p (by omega) hr hAllowed hForced (pattern109 prime goldbach hbase hr hTwo hSix hEight)
+    · exact hC p (by omega) hr hAllowed hForced (pattern19 prime goldbach hbase hr hTwo hSix hEight)
   obtain ⟨a, ha, hap, hbp⟩ := deficit_representation prime ht goldbach
   exact hgap a ha ⟨hap, hbp⟩
 
