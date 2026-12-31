@@ -59,7 +59,19 @@ at fourth-power height k^4 there are at most 2*k³ such positive steps.
 This proves their natural density is zero over all starting integers,
 in rational-threshold form. Injectivity transports the count to visits
 of a hypothetical unbounded orbit below any fixed height, not to a
-density statement in orbit time. The boundedness conjecture is open. -/
+density statement in orbit time. R230: no-new-prime images are powerful,
+since each prime divides both root and deficit. Prove the classical
+square times cube representation and a self-contained elementary
+bound of 6*sqrt(N) for the number of positive a²*b³≤N, by splitting
+b<4 versus b≥4 and encoding b/4 and b%4. The latter count decreases
+to N/64 with four choices of remainder. In an injective orbit, map
+no-new-prime visits below N to distinct powerful images below
+floor(12*N/5). Thus the number of visits is at most
+6*sqrt(floor(12*N/5)), improving the previous O(N^(3/4)) bound
+for orbits to O(sqrt(N)); a no-new-prime stretch of length k
+below N satisfies 5*k²≤432*N. The classical powerful-number
+representation is not claimed new; its dynamical application is
+the reduction here. The boundedness conjecture remains open. -/
 namespace OMA.R_oeis_a219960_R1_H2_R3
 open OMA.S_oeis_a219960
 private lemma g_zero : g 0 = 0 := by decide
@@ -3763,19 +3775,231 @@ theorem injective_orbit_scarcity226 {n : ℕ}
   · exact hinj.injOn
 
 
+
+private def powerPairs230 (N : ℕ) : Finset (ℕ × ℕ) :=
+  ((Finset.range (N+1)) ×ˢ (Finset.range (N+1))).filter
+    (fun z=>0 < z.1 ∧ 0 < z.2 ∧ z.1^2*z.2^3 ≤ N)
+
+private theorem pair_mem230 {N a b : ℕ} :
+    (a,b)∈powerPairs230 N ↔ 0 < a ∧ 0 < b ∧ a^2*b^3 ≤ N := by
+  constructor
+  · intro h
+    exact (Finset.mem_filter.mp h).2
+  · rintro ⟨ha,hb,hP⟩
+    have ha2:a ≤ a^2:=by
+      simpa only[pow_one] using Nat.pow_le_pow_right ha (by decide : 1 ≤ 2)
+    have hb3:b ≤ b^3:=by
+      simpa only[pow_one] using Nat.pow_le_pow_right hb (by decide : 1 ≤ 3)
+    have hB3 : 1 ≤ b^3 := Nat.succ_le_of_lt (pow_pos hb _)
+    have hA2 : 1 ≤ a^2 := Nat.succ_le_of_lt (pow_pos ha _)
+    have hAA : a^2 ≤ a^2*b^3 := by
+      simpa only[mul_one] using Nat.mul_le_mul_left (a^2) hB3
+    have hBB : b^3 ≤ a^2*b^3 := by
+      simpa only[one_mul] using Nat.mul_le_mul_right (b^3) hA2
+    have haN : a ≤ N := ha2.trans (hAA.trans hP)
+    have hbN : b ≤ N := hb3.trans (hBB.trans hP)
+    exact Finset.mem_filter.mpr ⟨Finset.mem_product.mpr
+      ⟨Finset.mem_range.mpr (by omega),Finset.mem_range.mpr (by omega)⟩,ha,hb,hP⟩
+
+private theorem pair_small230 (N : ℕ) :
+    ((powerPairs230 N).filter (fun z=>z.2 < 4)).card ≤ 3*Nat.sqrt N := by
+  classical
+  calc
+    _ ≤ ((Finset.range (Nat.sqrt N)) ×ˢ (Finset.range 3)).card := by
+      apply Finset.card_le_card_of_injOn (fun z:ℕ×ℕ => (z.1-1,z.2-1))
+      · rintro ⟨a,b⟩ hz
+        obtain ⟨hZ,hb4⟩:=Finset.mem_filter.mp hz
+        obtain ⟨ha,hb,hP⟩:=pair_mem230.mp hZ
+        have haSq:a^2 ≤ N:=by
+          have H:=Nat.mul_le_mul_left (a^2) (Nat.succ_le_of_lt (pow_pos hb 3))
+          change a^2 * 1 ≤ a^2*b^3 at H
+          rw[mul_one] at H
+          exact H.trans hP
+        have hAs:=Nat.le_sqrt'.mpr haSq
+        change (a-1,b-1) ∈ Finset.range (Nat.sqrt N) ×ˢ Finset.range 3
+        exact Finset.mem_product.mpr ⟨Finset.mem_range.mpr (by omega),
+          Finset.mem_range.mpr (by omega)⟩
+      · rintro ⟨a,b⟩ hA ⟨c,d⟩ hC hEq
+        obtain ⟨ha,hb,_⟩:=pair_mem230.mp (Finset.mem_filter.mp hA).1
+        obtain ⟨hc,hd,_⟩:=pair_mem230.mp (Finset.mem_filter.mp hC).1
+        simp only [Prod.mk.injEq] at hEq ⊢
+        exact ⟨by omega,by omega⟩
+    _=3*Nat.sqrt N:=by simp [Finset.card_product,mul_comm]
+
+private theorem pair_large230 (N : ℕ) :
+    ((powerPairs230 N).filter (fun z=> ¬ z.2 < 4)).card ≤
+      4*(powerPairs230 (N/64)).card := by
+  classical
+  calc
+    _ ≤ ((powerPairs230 (N/64)) ×ˢ (Finset.range 4)).card := by
+      apply Finset.card_le_card_of_injOn (fun z:ℕ×ℕ => ((z.1,z.2/4),z.2%4))
+      · rintro ⟨a,b⟩ hz
+        obtain ⟨hZ,hb4⟩:=Finset.mem_filter.mp hz
+        obtain ⟨ha,hb,hP⟩:=pair_mem230.mp hZ
+        have hB : 4*(b/4) ≤ b := by omega
+        have H:=Nat.mul_le_mul_left (a^2) (Nat.pow_le_pow_left hB 3)
+        have E:a^2*(4*(b/4))^3 = 64*(a^2*(b/4)^3):=by ring
+        rw[E] at H
+        have K := H.trans hP
+        have hDiv : a^2*(b/4)^3 ≤ N/64 := by
+          apply (Nat.le_div_iff_mul_le (by decide : 0 < 64)).mpr
+          omega
+        change ((a,b/4),b%4) ∈ powerPairs230 (N/64) ×ˢ Finset.range 4
+        exact Finset.mem_product.mpr ⟨pair_mem230.mpr ⟨ha,by omega,hDiv⟩,
+          Finset.mem_range.mpr (by omega)⟩
+      · rintro ⟨a,b⟩ _ ⟨c,d⟩ _ hEq
+        simp only [Prod.mk.injEq] at hEq ⊢
+        exact ⟨hEq.1.1,by omega⟩
+    _=4*(powerPairs230 (N/64)).card:=by simp [Finset.card_product,mul_comm]
+
+private theorem square_root_scale230 (N:ℕ) : 8*Nat.sqrt (N/64) ≤ Nat.sqrt N := by
+  apply Nat.le_sqrt'.mpr
+  rw [show (8*Nat.sqrt (N/64))^2=64*(Nat.sqrt (N/64))^2 by ring]
+  have H:=Nat.mul_le_mul_left 64 (Nat.sqrt_le' (N/64))
+  exact H.trans (by omega)
+
+theorem power_pairs_count230 (N:ℕ) : (powerPairs230 N).card ≤ 6*Nat.sqrt N := by
+  induction N using Nat.strong_induction_on with
+  | h N ih =>
+    by_cases hN:N=0
+    · subst N
+      simp [powerPairs230]
+    · have hDiv:N/64 < N:=by omega
+      have hSmall:=pair_small230 N
+      have hLarge:=pair_large230 N
+      have hI:=ih (N/64) hDiv
+      have hS:=square_root_scale230 N
+      have hPartition: ((powerPairs230 N).filter (fun z=>z.2 < 4)).card +
+          ((powerPairs230 N).filter (fun z=> ¬ z.2 < 4)).card = (powerPairs230 N).card :=
+        Finset.card_filter_add_card_filter_not (s:=powerPairs230 N) _
+      omega
+
+private def powerful230 (x:ℕ) : Prop := 0 < x ∧ ∀ p:ℕ,p.Prime → p∣x → p^2∣x
+
+private theorem powerful_cube_square230 {x:ℕ} (h:powerful230 x) :
+    ∃ a b:ℕ,0 < a ∧ 0 < b ∧ x=a^2*b^3 := by
+  obtain ⟨s,c,hs,hc,hSC,hSf⟩:=Nat.sq_mul_squarefree_of_pos h.1
+  have hsC : s∣c := by
+    have H: UniqueFactorizationMonoid.radical s ∣ c := by
+      apply (Nat.radical_dvd_iff hc.ne').mpr
+      intro p hp
+      obtain ⟨hP,hPS,_⟩:=Nat.mem_primeFactors.mp hp
+      have hPX : p∣x:=by rw[←hSC];exact dvd_mul_of_dvd_right hPS _
+      have hPD:p^2∣x:=h.2 p hP hPX
+      have hPC:p∣c:=by
+        by_contra hpC
+        have hCoprime: (p^2).Coprime (c^2):=
+          ((hP.coprime_iff_not_dvd.mpr hpC).pow_left 2).pow_right 2
+        rw[←hSC] at hPD
+        have E:=hCoprime.dvd_of_dvd_mul_left hPD
+        exact (Nat.squarefree_iff_prime_squarefree.mp hSf p hP) (by simpa only[pow_two] using E)
+      exact Nat.mem_primeFactors.mpr ⟨hP,hPC,hc.ne'⟩
+    rw[Nat.radical_eq_prod_primeFactors,Nat.prod_primeFactors_of_squarefree hSf] at H
+    exact H
+  obtain ⟨a,hA⟩:=hsC
+  refine ⟨a,s,by
+    by_contra! h
+    have E:a=0:=by omega
+    rw[E,mul_zero] at hA
+    omega,hs,?_⟩
+  rw[←hSC,hA]
+  ring
+
+private noncomputable def powerfulSet230 (N:ℕ) : Finset ℕ :=
+  (powerPairs230 N).image (fun z=>z.1^2*z.2^3)
+
+private theorem powerful_mem230 {x N:ℕ} (hx:x ≤ N) (hp:powerful230 x) :
+    x∈powerfulSet230 N := by
+  obtain ⟨a,b,ha,hb,hEq⟩:=powerful_cube_square230 hp
+  apply Finset.mem_image.mpr
+  exact ⟨(a,b),pair_mem230.mpr ⟨ha,hb,hEq ▸ hx⟩,hEq.symm⟩
+
+theorem powerful_set_count230 (N:ℕ) : (powerfulSet230 N).card ≤ 6*Nat.sqrt N :=
+  Finset.card_image_le.trans (power_pairs_count230 N)
+
+/-- A positive image with no new prime is powerful: each of its
+prime divisors occurs in both factors of the image. -/
+theorem no_new_powerful_image230 {x : ℕ} (hg : 0 < g x)
+    (hNo : NoNewPrime212 x) : powerful230 (g x) := by
+  obtain ⟨hm,hb,hmM,hcap,hSum,hG⟩:=shell_count_data226
+    (M:=x+1) (show x ≤ (x+1)^2 by nlinarith) hg
+  refine ⟨hg,?_⟩
+  intro p hp hP
+  rw [hG] at hP ⊢
+  have H := (no_new_prime_iff212 hSum hG).mp hNo p hp
+  rcases hp.dvd_mul.mp hP with hM|hB
+  · rw[pow_two]
+    exact mul_dvd_mul hM (H.mp hM)
+  · rw[pow_two]
+    exact mul_dvd_mul (H.mpr hB) hB
+
+/-- The counting argument uses the one-to-one orbit of images,
+not the number of possible predecessors of each image. The sharp
+global growth cap puts those images below floor(12*N/5). -/
+theorem orbit_no_new_root_bound230 {n : ℕ}
+    (hinj : Function.Injective (fun i:ℕ=>g^[i] n)) (N k : ℕ) :
+    (visitSet226 n N k).card ≤ 6*Nat.sqrt (12*N/5) := by
+  classical
+  calc
+    _ ≤ (powerfulSet230 (12*N/5)).card := by
+      apply Finset.card_le_card_of_injOn (fun i=>g^[i+1] n)
+      · intro i hi
+        have hI := (Finset.mem_filter.mp hi).2
+        obtain ⟨hX,hg,hNo⟩:=hI
+        have hB := (growth_cap210 (g^[i] n)).trans (Nat.mul_le_mul_left 12 hX)
+        have hN : g (g^[i] n) ≤ 12*N/5 := by
+          apply (Nat.le_div_iff_mul_le (by decide : 0<5)).mpr
+          omega
+        change g^[i+1] n ∈ powerfulSet230 (12*N/5)
+        rw[Function.iterate_succ_apply']
+        exact powerful_mem230 hN (no_new_powerful_image230 hg hNo)
+      · intro i _ j _ hE
+        have H:=hinj hE
+        omega
+    _ ≤ 6*Nat.sqrt (12*N/5):=powerful_set_count230 _
+
+/-- Any finite no-new-prime stretch contained below height N has
+at most 6*sqrt(floor(12*N/5)) terms. In particular its maximal
+starting-state height is at least quadratic in the stretch length.
+No assertion about density in the time variable is made without a
+height bound. -/
+theorem no_new_stretch_height230 {n : ℕ}
+    (hinj : Function.Injective (fun i:ℕ=>g^[i] n)) (N k : ℕ)
+    (h : ∀ i < k, g^[i] n ≤ N ∧ 0 < g (g^[i] n) ∧ NoNewPrime212 (g^[i] n)) :
+    k ≤ 6*Nat.sqrt (12*N/5) ∧ 5*k^2 ≤ 432*N := by
+  have hSet : visitSet226 n N k = Finset.range k := by
+    classical
+    ext i
+    simp only [visitSet226,Finset.mem_filter,Finset.mem_range]
+    exact ⟨fun H=>H.1,fun H=>⟨H,h i H⟩⟩
+  have hB := orbit_no_new_root_bound230 hinj N k
+  rw[hSet,Finset.card_range] at hB
+  refine ⟨hB,?_⟩
+  have H := Nat.pow_le_pow_left hB 2
+  have hS := Nat.sqrt_le' (12*N/5)
+  have E:(6*Nat.sqrt (12*N/5))^2 = 36*(Nat.sqrt (12*N/5))^2:=by ring
+  rw[E] at H
+  have J:=H.trans (Nat.mul_le_mul_left 36 hS)
+  have K:=Nat.mul_le_mul_left 5 J
+  omega
+
+private def OrbitPowerful230 (n : ℕ) : Prop :=
+  ∀ N k, (visitSet226 n N k).card ≤ 6*Nat.sqrt (12*N/5)
+
+
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
 def H1 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2 * d ≤ m →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → OrbitPowerful230 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 def H2 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2 * d →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → OrbitPowerful230 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 theorem all_bounded191 (h1 : H1) (h2 : H2) :
     ∀ n : ℕ, ∃ B : ℕ, ∀ k : ℕ, g^[k] n ≤ B := by
@@ -3859,8 +4083,8 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
           apply bad
           rw[En]
           by_cases hB:2 * d ≤ m
-          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
-          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (orbit_no_new_root_bound230 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (orbit_no_new_root_bound230 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
 
 theorem main : H1 → H2 → OMA.R_oeis_a219960_R1.H2 :=
   fun h1 h2 n _ => all_bounded191 h1 h2 n
