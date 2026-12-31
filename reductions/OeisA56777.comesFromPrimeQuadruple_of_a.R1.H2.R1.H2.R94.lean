@@ -16,7 +16,16 @@ Q=(2*k*(k-1)+8*k+3)*beta*gamma if every factor is at least k.
 Reusing the cofactor-above and dyadic-support arguments of R93 and R96,
 respectively, proves that this polynomial coefficient always applies
 in the actual sector. This reduces the exponent growth of the prior
-one-factor height bound. No global proof of A056777 is claimed.
+one-factor height bound. R227: keep the common factor e of both moment coefficients and the
+power 2^|U| contributed by the odd prefix in the determinant. With
+K=(2*k*(k-1)+8*k+3)*beta*(gamma/e) and the rational weight
+V(U)=K*P(U)^2/2^(|U|+1), adjoining two least omitted factors gives
+V(U')<=V(U)^3 exactly. This yields a weighted height bound for every
+prefix, with exponent 3^(n/2) for even n and a final singleton bound
+for odd n. In the actual branch e=gcd(beta,gamma), with r|e,
+so at least the common r factor is removed from the coefficient in
+addition to the accumulated dyadic factor.
+No global proof of A056777 is claimed.
 Source: https://oeis.org/A056777
 -/
 open scoped BigOperators ArithmeticFunction.sigma
@@ -957,6 +966,248 @@ theorem pair_height225 (S : Finset ℕ) (A β B D γ C : ℕ)
     exact pair_height_ind225 S A β B Q h hB hQ hPhi
       (next_pair_poly225 S A β B D γ C hRules hLarge) _ U hU rfl
 
+/-- Each prefix contributes its shared dyadic factor to both moments.
+An independent common divisor e of their initial coefficients is
+retained as well. This gives a weighted pair cap, not just a uniform
+worst-case bound. -/
+private theorem dyadic_pair227 (S : Finset ℕ) (A β B D γ C e γ' : ℕ)
+    (hRules : PairRules221 S A β B D γ C)
+    (hOdd : ∀ v∈S, Odd v) (hLarge : ∀ v∈S,S.card≤v)
+    (he : 0<e) (heβ : e∣β) (hγ : γ=e*γ')
+    (U T : Finset ℕ) (x y : ℕ) (hU : U⊆S)
+    (hXY : S\U=insert x (insert y T))
+    (hxT : x∉T) (hyT : y∉T) (hx : 2≤x) (hxy : x<y)
+    (hT : ∀ v∈T,y≤v) :
+    2^U.card*x*y≤((2*S.card*(S.card-1)+8*S.card+3)*β*γ')*pProd174 U^2 := by
+  obtain ⟨hL,_,_,hCap,_⟩:=hRules U T x y hU hXY hxT hyT hx hxy hT
+  have hyS:y∈S := by
+    have H:y∈S\U := by rw[hXY];simp
+    exact (Finset.mem_sdiff.mp H).1
+  have hTS:T⊆S := by
+    intro v hv
+    have H:v∈S\U := by rw[hXY]; simp[hv]
+    exact (Finset.mem_sdiff.mp H).1
+  have hCard:=Finset.card_le_card hTS
+  have hC:=hCard.trans (hLarge y hyS)
+  let a:=A*pProd174 U
+  let b:=β*pMinus174 U
+  let d:=D*pProd174 U
+  let g:=γ*pPlus174 U
+  let L:=b*d+g*a-2*b*g
+  let w:=e*2^U.card
+  change 0<L at hL
+  have hCap':L*x*y<b*g*(2*T.card*(T.card-1)+8*T.card+3):=hCap hC
+  have hF : 2^U.card ∣ pMinus174 U := by
+    unfold pMinus174
+    have J:=Finset.prod_dvd_prod_of_dvd (fun _=>2) (fun v:ℕ=>v-1)
+      (fun v hv=>by have E:=Nat.odd_iff.mp (hOdd v (hU hv));omega)
+    simpa only[Finset.prod_const] using J
+  have hG : 2^U.card ∣ pPlus174 U := by
+    unfold pPlus174
+    have J:=Finset.prod_dvd_prod_of_dvd (fun _=>2) (fun v:ℕ=>v+1)
+      (fun v hv=>by have E:=Nat.odd_iff.mp (hOdd v (hU hv));omega)
+    simpa only[Finset.prod_const] using J
+  have hwb : w∣b:=Nat.mul_dvd_mul heβ hF
+  have hwg : w∣g:=Nat.mul_dvd_mul (show e∣γ by rw[hγ];exact dvd_mul_right _ _) hG
+  have hwL:w∣L:=Nat.dvd_sub (dvd_add (dvd_mul_of_dvd_left hwb d) (dvd_mul_of_dvd_left hwg a))
+    (by simpa only[mul_assoc] using (dvd_mul_of_dvd_right (dvd_mul_of_dvd_left hwb g) 2))
+  have hwLe:w≤L:=Nat.le_of_dvd hL hwL
+  have hK:2*T.card*(T.card-1)+8*T.card+3≤2*S.card*(S.card-1)+8*S.card+3:=by
+    have H:=Nat.mul_le_mul (Nat.mul_le_mul_left 2 hCard) (Nat.sub_le_sub_right hCard 1)
+    omega
+  have hBG:b*g≤β*γ*pProd174 U^2:=by
+    have H:=Nat.mul_le_mul_left (β*γ) (pm_square225 U)
+    dsimp[b,g]
+    nlinarith only[H]
+  have hBound:e*(2^U.card*x*y)≤e*(((2*S.card*(S.card-1)+8*S.card+3)*β*γ')*pProd174 U^2):=by
+    calc
+      _=w*x*y:=by dsimp[w];ring
+      _≤L*x*y:=Nat.mul_le_mul_right y (Nat.mul_le_mul_right x hwLe)
+      _≤b*g*(2*T.card*(T.card-1)+8*T.card+3):=hCap'.le
+      _≤(β*γ*pProd174 U^2)*(2*S.card*(S.card-1)+8*S.card+3):=Nat.mul_le_mul hBG hK
+      _=_:=by rw[hγ];ring
+  exact Nat.le_of_mul_le_mul_left hBound he
+
+private def weight227 (K:ℕ) (U:Finset ℕ) : ℚ :=
+  (K:ℚ)*(pProd174 U:ℚ)^2 / (2:ℚ)^(U.card+1)
+
+private theorem weight_nonneg227 (K:ℕ) (U:Finset ℕ) : 0≤weight227 K U := by
+  unfold weight227
+  positivity
+
+private theorem weighted_pair_step227 (K : ℕ) (U U' : Finset ℕ) (x y : ℕ)
+    (hCard : U'.card=U.card+2)
+    (hP : pProd174 U'=x*y*pProd174 U)
+    (hPair : 2^U.card*x*y≤K*pProd174 U^2) :
+    weight227 K U'≤(weight227 K U)^3 := by
+  have hPairQ : (2:ℚ)^U.card*x*y≤(K:ℚ)*(pProd174 U:ℚ)^2 := by exact_mod_cast hPair
+  let R : ℚ := (2:ℚ)^U.card
+  have hR : 0<R:=by dsimp[R];positivity
+  have hXY : (x:ℚ)*y≤(K:ℚ)*(pProd174 U:ℚ)^2/R := by
+    apply (le_div_iff₀ hR).2
+    simpa only [R,mul_assoc,mul_left_comm,mul_comm] using hPairQ
+  have hSquare : ((x:ℚ)*y)^2≤((K:ℚ)*(pProd174 U:ℚ)^2/R)^2 :=
+    pow_le_pow_left₀ (by positivity) hXY _
+  have h1:=mul_le_mul_of_nonneg_left hSquare (show 0≤(K:ℚ)*(pProd174 U:ℚ)^2/(8*R) by positivity)
+  have h2 : weight227 K U'=(K:ℚ)*(pProd174 U:ℚ)^2/(8*R)*((x:ℚ)*y)^2 := by
+    unfold weight227
+    rw[hCard,hP];push_cast
+    rw[show U.card+2+1=U.card+3 by omega,pow_add]
+    norm_num
+    dsimp[R]
+    ring
+  have h3 : (weight227 K U)^3=(K:ℚ)*(pProd174 U:ℚ)^2/(8*R)*((K:ℚ)*(pProd174 U:ℚ)^2/R)^2 := by
+    unfold weight227
+    rw[pow_succ]
+    dsimp[R]
+    ring
+  rw[h2,h3]
+  exact h1
+
+private theorem weighted_height_ind227 (S : Finset ℕ) (A β B K : ℕ)
+    (h : ∀ v∈S,2≤v) (hB : B<β) (hK : β≤K)
+    (hPhi : A*pProd174 S=β*pMinus174 S+B)
+    (hStep : ∀ (U T : Finset ℕ) (x y : ℕ), U⊆S →
+      S\U=insert x (insert y T) → x∉T → y∉T → 2≤x → x<y →
+      (∀ v∈T,y≤v) → 2^U.card*x*y≤K*pProd174 U^2) :
+    ∀ (n : ℕ) (U : Finset ℕ), U⊆S → (S\U).card=n →
+      if n%2=0 then weight227 K S≤(weight227 K U)^(3^(n/2))
+      else (pProd174 S:ℚ)≤(2:ℚ)^S.card*(weight227 K U)^(3^(n/2)) := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    intro U hU hN
+    by_cases h0:n=0
+    · have hEmpty : S\U=∅:=Finset.card_eq_zero.mp (hN.trans h0)
+      have hUS : S⊆U:=Finset.sdiff_eq_empty_iff_subset.mp hEmpty
+      have hEq : U=S:=Finset.Subset.antisymm hU hUS
+      rw[h0,hEq]
+      simp
+    by_cases h1:n=1
+    · obtain ⟨x,hx⟩:=Finset.card_eq_one.mp (hN.trans h1)
+      have H:=last_single225 S A β B h hB hPhi U x hU hx
+      have J:=Nat.mul_le_mul_right (pProd174 U^2) hK
+      rw[h1]
+      norm_num
+      have hBnd : (pProd174 S:ℚ)≤(K:ℚ)*(pProd174 U:ℚ)^2:=by exact_mod_cast H.trans J
+      have hCard : S.card=U.card+1:=by
+        have E:=Finset.card_sdiff_of_subset hU
+        rw[hN,h1] at E
+        omega
+      have hEq : (2:ℚ)^S.card*weight227 K U=(K:ℚ)*(pProd174 U:ℚ)^2 := by
+        rw[hCard];unfold weight227
+        have hNe:(2:ℚ)^(U.card+1)≠0:=by positivity
+        field_simp
+      rw[hEq]
+      exact hBnd
+    let V:=S\U
+    have hV2:2≤V.card:=by dsimp[V];omega
+    have hV:V.Nonempty:=Finset.card_pos.mp (by omega)
+    let x:=V.min' hV
+    have hxV:x∈V:=Finset.min'_mem _ _
+    let W:=V.erase x
+    have hWcard:W.card=V.card-1:=Finset.card_erase_of_mem hxV
+    have hW:W.Nonempty:=Finset.card_pos.mp (by omega)
+    let y:=W.min' hW
+    have hyW:y∈W:=Finset.min'_mem _ _
+    let T:=W.erase y
+    have hyV:y∈V:=Finset.mem_of_mem_erase hyW
+    have hxy:x<y:=lt_of_le_of_ne (Finset.min'_le _ _ hyV)
+      (Ne.symm (Finset.ne_of_mem_erase hyW))
+    have hxS:x∈S:=(Finset.mem_sdiff.mp hxV).1
+    have hyS:y∈S:=(Finset.mem_sdiff.mp hyV).1
+    have hxU:x∉U:=(Finset.mem_sdiff.mp hxV).2
+    have hyU:y∉U:=(Finset.mem_sdiff.mp hyV).2
+    have hxT:x∉T:=by
+      intro hxT
+      exact Finset.notMem_erase x V (Finset.mem_of_mem_erase hxT)
+    have hyT:y∉T:=Finset.notMem_erase _ _
+    have hT:∀ v∈T,y≤v:=fun v hv=>Finset.min'_le _ _ (Finset.mem_of_mem_erase hv)
+    have hXY:S\U=insert x (insert y T):=by
+      change V=insert x (insert y (W.erase y))
+      rw[Finset.insert_erase hyW]
+      exact (Finset.insert_erase hxV).symm
+    let U':=insert x (insert y U)
+    have hU':U'⊆S:=by
+      intro v hv
+      simp only [U',Finset.mem_insert] at hv
+      rcases hv with rfl|rfl|hv
+      · exact hxS
+      · exact hyS
+      · exact hU hv
+    have hRem:S\U'=T:=by
+      ext v
+      simp only [U',T,W,V,Finset.mem_sdiff,Finset.mem_erase,Finset.mem_insert]
+      tauto
+    have hTcard:T.card=n-2:=by
+      change (W.erase y).card=n-2
+      rw[Finset.card_erase_of_mem hyW,hWcard]
+      change (S\U).card-1-1=n-2
+      omega
+    have hP:pProd174 U'=x*y*pProd174 U:=by
+      have H:x∉insert y U:=by simp[hxy.ne,hxU]
+      simp only[U',pProd174,Finset.prod_insert H,Finset.prod_insert hyU]
+      ring
+    have hPair:=hStep U T x y hU hXY hxT hyT (h x hxS) hxy hT
+    have hCard:U'.card=U.card+2:=by
+      have H:x∉insert y U:=by simp[hxy.ne,hxU]
+      simp only[U',Finset.card_insert_of_notMem H,Finset.card_insert_of_notMem hyU]
+    have hBase:=weighted_pair_step227 K U U' x y hCard hP hPair
+    have hNC:(S\U').card=n-2:=by rw[hRem,hTcard]
+    have hRec:=ih (n-2) (by omega) U' hU' hNC
+    have hHalf:(n-2)/2+1=n/2:=by omega
+    have hPower:3^(n/2)=3*3^((n-2)/2):=by rw[←hHalf,pow_succ];ring
+    have hPow:=pow_le_pow_left₀ (weight_nonneg227 K U') hBase (3^((n-2)/2))
+    rw[←pow_mul,←hPower] at hPow
+    have hParity:(n-2)%2=n%2:=by omega
+    rw[hParity] at hRec
+    split_ifs at hRec ⊢ with hEven
+    · exact hRec.trans hPow
+    · exact hRec.trans (mul_le_mul_of_nonneg_left hPow (by positivity))
+
+
+private def WeightedHeight227 (S:Finset ℕ) (β γ':ℕ) : Prop :=
+  let K:=(2*S.card*(S.card-1)+8*S.card+3)*β*γ'
+  ∀ U:Finset ℕ,U⊆S →
+    if (S\U).card%2=0 then
+      weight227 K S≤(weight227 K U)^(3^((S\U).card/2))
+    else (pProd174 S:ℚ)≤(2:ℚ)^S.card*(weight227 K U)^(3^((S\U).card/2))
+
+theorem weighted_height227 (S:Finset ℕ) (A β B D γ C e γ':ℕ)
+    (h:∀ v∈S,2≤v) (hOdd:∀ v∈S,Odd v) (hLarge:∀ v∈S,S.card≤v)
+    (hB:B<β) (hC:C<γ) (he:0<e) (heβ:e∣β) (hγ:γ=e*γ')
+    (hPhi:A*pProd174 S=β*pMinus174 S+B)
+    (hSig:γ*pPlus174 S=D*pProd174 S+C):
+    WeightedHeight227 S β γ' := by
+  dsimp only[WeightedHeight227]
+  let K:=(2*S.card*(S.card-1)+8*S.card+3)*β*γ'
+  have hγ' : 1≤γ':=by
+    by_contra! h
+    have h0:γ'=0:=by omega
+    rw[h0,mul_zero] at hγ
+    omega
+  have h1 : 1≤2*S.card*(S.card-1)+8*S.card+3:=by omega
+  have hK:β≤K:=by
+    have H:=Nat.mul_le_mul_right β h1
+    have I:=Nat.mul_le_mul_left ((2*S.card*(S.card-1)+8*S.card+3)*β) hγ'
+    dsimp[K];nlinarith only[H,I]
+  intro U hU
+  exact weighted_height_ind227 S A β B K h hB hK hPhi
+    (dyadic_pair227 S A β B D γ C e γ' (pair_rules221 S A β B D γ C h hB hC hPhi hSig) hOdd hLarge he heβ hγ) _ U hU rfl
+
+private def content227 (r p q : ℕ) : ℕ := Nat.gcd (beta154 r p q) (gamma154 r p q)
+private def gammaReduced227 (r p q : ℕ) : ℕ := gamma154 r p q / content227 r p q
+
+private theorem content_base227 (r p q : ℕ) : r∣content227 r p q := by
+  apply Nat.dvd_gcd
+  · unfold beta154
+    exact dvd_mul_of_dvd_left (dvd_mul_right _ _) _
+  · unfold gamma154
+    rw[pow_two]
+    exact dvd_mul_of_dvd_left (dvd_mul_right _ _) _
+
+
+
 private def dyadicCarrier225 (r:ℕ):ℕ:=r^4+4*r^2+7*r+6
 
 /-- The dyadic support cap is derived here directly from the two
@@ -1126,7 +1377,9 @@ theorem reconstruct176 {u r s p q m:ℕ}(hu:Odd u)(hr:r.Prime)(hs:s.Prime)(hrs:r
       PairRules221 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
       PairHeight225 m.primeFactors (beta154 r p q) (gamma154 r p q) ∧
-      (∀ v∈m.primeFactors,m.primeFactors.card≤v) := by
+      (∀ v∈m.primeFactors,m.primeFactors.card≤v) ∧
+      WeightedHeight227 m.primeFactors (beta154 r p q) (gammaReduced227 r p q) ∧
+      r∣content227 r p q := by
   obtain ⟨B,hB,hBr,hBM,_,hP,hS⟩:=broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab hPhi hSig
   have hm0:m≠0:=by omega
   have hβr:r≤beta154 r p q:=by
@@ -1153,10 +1406,21 @@ theorem reconstruct176 {u r s p q m:ℕ}(hu:Odd u)(hr:r.Prime)(hs:s.Prime)(hrs:r
   have hSigmaEq:gamma154 r p q*pPlus174 m.primeFactors=(r^2+r+1)*(p*q)^2*pProd174 m.primeFactors+sigmaCarrier154 r:=by
     have hMS' : pPlus174 m.primeFactors=σ 1 m:=hMS.symm
     rw[hProd,hMS'];exact hS
+  have hLarge:=polynomial_available225 hu hr hp hq hR hrp hpq hm0 he hU hBr hBM hP hS
+  have hmD:m∣u:=by rw[hU];exact dvd_mul_left _ _
+  have hmOdd:Odd m:=hu.of_dvd_nat hmD
+  have hOdd:∀ v∈m.primeFactors,Odd v:=fun v hv=>hmOdd.of_dvd_nat (Nat.dvd_of_mem_primeFactors hv)
+  have hContent:0<content227 r p q:=Nat.gcd_pos_of_pos_left _ (hr.pos.trans_le hβr)
+  have hGamma : gamma154 r p q=content227 r p q*gammaReduced227 r p q:=by
+    unfold gammaReduced227 content227
+    rw[Nat.mul_div_cancel' (Nat.gcd_dvd_right _ _)]
+  have hBeta : content227 r p q∣beta154 r p q:=Nat.gcd_dvd_left _ _
+  have hContentBase:r∣content227 r p q:=content_base227 r p q
   exact ⟨B,hB,hBr,hBM,quad_rules176 _ _ _ _ _ _ _ hTwo hB (hBr.trans_le hβr) (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
     pair_rules221 _ _ _ _ _ _ _ hTwo (hBr.trans_le hβr) hCγ hPhiEq hSigmaEq,
     pair_height225 _ _ _ _ _ _ _ hTwo (hBr.trans_le hβr) hCγ hPhiEq hSigmaEq,
-    polynomial_available225 hu hr hp hq hR hrp hpq hm0 he hU hBr hBM hP hS⟩
+    hLarge,weighted_height227 _ _ _ _ _ _ _ (content227 r p q) (gammaReduced227 r p q)
+      hTwo hOdd hLarge (hBr.trans_le hβr) hCγ hContent hBeta hGamma hPhiEq hSigmaEq,hContentBase⟩
 
 end Pair78
 namespace OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R94
@@ -1193,7 +1457,9 @@ def H2 : Prop :=
       Pair78.PairRules221 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
       Pair78.PairHeight225 m.primeFactors (Pair78.beta154 r p q) (Pair78.gamma154 r p q) ∧
-      (∀ v∈m.primeFactors,m.primeFactors.card≤v)) → False
+      (∀ v∈m.primeFactors,m.primeFactors.card≤v) ∧
+      Pair78.WeightedHeight227 m.primeFactors (Pair78.beta154 r p q) (Pair78.gammaReduced227 r p q) ∧
+      r∣Pair78.content227 r p q) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
   intro outside inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc
@@ -1204,9 +1470,9 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
     have hm8:=Pair78.cofactor_size158 hm0 he hCard
     have hm:1 < m:=by omega
     have hab':u+6=r^2*s:=by simpa[hj1,hd1] using hab
-    obtain ⟨B,hB,hBr,hBM,hRules,hPair,hHeight,hLarge⟩:=Pair78.reconstruct176 hu hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
+    obtain ⟨B,hB,hBr,hBM,hRules,hPair,hHeight,hLarge,hWeighted,hContent⟩:=Pair78.reconstruct176 hu hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hPair,hHeight,hLarge⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hPair,hHeight,hLarge,hWeighted,hContent⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R94
