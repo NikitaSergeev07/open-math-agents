@@ -38,6 +38,25 @@ or a second code evaluation. Earlier grid/crossing machinery is rederived
 as a prerequisite, not a novelty claim. Credit @Gonhog-Creator #305034 and
 Henry He, aiXiv:2612.06491 for related work. Universal termination remains open.
 Source https://oeis.org/A177356
+ R232: arbitrary three same-digit windows, at positive offsets p<r
+with gcd(p,r)=1, have synchronized differences D,E. The determinant
+rD-pE multiplies by b, so b^m>2H² forces exact collinearity for
+H=n+a+r+m. Bezout gives integer slope D0/p. Negative slopes and
+slopes above one contradict exponential difference growth; slope
+zero forces zero via a weighted difference, and slope one is ruled
+out by the complementary state recurrence with correction +b.
+The generalization permits gcd(p,r) dividing b^t. After t common
+digits Bezout and the synchronized difference recurrence make the
+slope integral. A virtual state at offset 1 is the convex integer
+interpolation of the two outer states, has the same quotient digits,
+and permits the coprime criterion on the remaining m digits.
+This forces the actual first window to be zero at time t.
+This does not require the windows to overlap or a common period.
+Related binary overlap and repeated-word results: Henry He,
+Strict half-entropy and sparse reachability for the binary rumor
+sequence, hexagon:2612.02935, 2026-12-16. No priority claim
+beyond the specific formally verified certificate; the full rumor
+conjecture remains open.
 -/
 namespace ExactMod165
 
@@ -3891,6 +3910,483 @@ theorem survivor_infinite_cluster229 (b n z:ℕ) (hb:1<b) (hn:0<n)
   obtain ⟨k,hk⟩:=finite_cluster_zero229 b n z hb hn H
   exact hSurvive k hk
 
+/-- For differences of three synchronized windows the affine
+forcing cancels under arbitrary, not necessarily equal, offsets. -/
+private theorem affine_three232 (b p r H : ℤ) (m:ℕ)
+    (D E digit:ℕ→ℤ) (hb:1 < b) (hp:0 < p) (hr:0 < r)
+    (hpH:p ≤ H) (hrH:r ≤ H) (hH:0 < H)
+    (hBoundD:-H ≤ D m ∧ D m ≤ H) (hBoundE:-H ≤ E m ∧ E m ≤ H)
+    (hstep:∀ i < m,D (i+1)=b*D i-p*digit i ∧ E (i+1)=b*E i-r*digit i)
+    (hPow:2*H^2 < b^m) : r*D 0=p*E 0 := by
+  let W:=fun i:ℕ=>r*D i-p*E i
+  have hW (i:ℕ)(hi:i ≤ m): W i=b^i*W 0:=by
+    induction i with
+    | zero => simp
+    | succ i ih =>
+      have ⟨hD,hE⟩:=hstep i (by omega)
+      have hR:W (i+1)=b*W i:=by dsimp[W];linear_combination r*hD-p*hE
+      rw[hR,ih (by omega),pow_succ]
+      ring
+  have hD1:=mul_le_mul_of_nonneg_left hBoundD.1 hr.le
+  have hD2:=mul_le_mul_of_nonneg_left hBoundD.2 hr.le
+  have hE1:=mul_le_mul_of_nonneg_left hBoundE.1 hp.le
+  have hE2:=mul_le_mul_of_nonneg_left hBoundE.2 hp.le
+  have hpJ:=mul_le_mul_of_nonneg_right hpH hH.le
+  have hrJ:=mul_le_mul_of_nonneg_right hrH hH.le
+  have hWL:-2*H^2 ≤ W m:=by dsimp[W];nlinarith only[hD1,hE2,hpJ,hrJ]
+  have hWU:W m ≤ 2*H^2:=by dsimp[W];nlinarith only[hD2,hE1,hpJ,hrJ]
+  rw[hW m le_rfl] at hWL hWU
+  have hBpow:0 < b^m:=pow_pos (by omega) _
+  have hZ:W 0=0:=by
+    by_contra hNe
+    rcases lt_or_gt_of_ne hNe with hNeg|hPos
+    · have hJ:=mul_le_mul_of_nonneg_left (show W 0 ≤ -1 by omega) hBpow.le
+      linarith only[hJ,hWL,hPow]
+    · have hJ:=mul_le_mul_of_nonneg_left (show 1 ≤ W 0 by omega) hBpow.le
+      linarith only[hJ,hWU,hPow]
+  dsimp[W] at hZ
+  omega
+
+/-- A negative normalized difference of at least one full offset
+can never persist across a sufficiently long common digit word. -/
+private theorem negative_difference232 (b p H:ℤ) (m:ℕ)
+    (D digit:ℕ→ℤ) (hb:1 < b) (hp:0 < p) (hH:1 ≤ H)
+    (hD:-H ≤ D m) (hInit:D 0 ≤ -p)
+    (hDigit:∀ i < m,0 ≤ digit i)
+    (hStep:∀ i < m,D (i+1)=b*D i-p*digit i)
+    (hPow:2*H^2 < b^m) : False := by
+  have hI(i:ℕ)(hi:i ≤ m):D i ≤ -p*b^i:=by
+    induction i with
+    | zero => simpa
+    | succ i ih =>
+      have hJ:=mul_le_mul_of_nonneg_left (ih (by omega)) (show 0 ≤ b by omega)
+      have hQ:=mul_nonneg hp.le (hDigit i (by omega))
+      have hR:=hStep i (by omega)
+      rw[pow_succ]
+      nlinarith only[hJ,hQ,hR]
+  have hJ:=hI m le_rfl
+  have hP0:0 < b^m:=pow_pos (by omega) _
+  have hPP:=mul_le_mul_of_nonneg_right (show 1 ≤ p by omega) hP0.le
+  have hH2:H ≤ H^2:=by nlinarith only[mul_nonneg (show 0 ≤ H by omega) (show 0 ≤ H-1 by omega)]
+  nlinarith only[hD,hJ,hPP,hPow,hH2,hH]
+
+/-- If two synchronized windows start with identical state and their
+moduli differ by p, the scaled state-minus-difference grows at least
+as b^i. The same proof allows a nonnegative constant correction,
+needed for complementary states. -/
+private theorem flat_difference232 (b M p H c:ℤ)(m:ℕ)
+    (x D digit:ℕ→ℤ) (hb:1 < b)(hp:0 < p)(hH:1 ≤ H)(hpH:p ≤ H)
+    (hc:0 ≤ c)
+    (hM:∀ i ≤ m,0 ≤ M+i ∧ M+i ≤ H)
+    (hBound:∀ i ≤ m,0 ≤ x i ∧ x i ≤ H ∧ -H ≤ D i ∧ D i ≤ H)
+    (hDigit:∀ i < m,0 ≤ digit i)
+    (hStep:∀ i < m,x (i+1)+(M+(i:ℤ)+1)*digit i=b*x i+c ∧
+                   D (i+1)=b*D i-p*digit i)
+    (hInit:D 0=0)(hPow:2*H^2 < b^m) : x 0=0 := by
+  let W:=fun i:ℕ=>p*x i-(M+(i:ℤ))*D i
+  have hDN (i:ℕ)(hi:i ≤ m):D i ≤ 0:=by
+    induction i with
+    | zero => omega
+    | succ i ih =>
+      have H1:=mul_nonpos_of_nonneg_of_nonpos (show 0 ≤ b by omega) (ih (by omega))
+      have H2:=mul_nonneg hp.le (hDigit i (by omega))
+      have E: D (i+1)=b*D i-p*digit i:=(hStep i (by omega)).2
+      linarith only[H1,H2,E]
+  have hW0:W 0=p*x 0:=by simp[W,hInit]
+  have hWstep (i:ℕ)(hi:i < m):W (i+1)=b*W i+p*c-b*D i:=by
+    obtain ⟨hX,hD⟩:=hStep i hi
+    dsimp[W]
+    push_cast
+    linear_combination p*hX-(M+(i:ℤ)+1)*hD
+  have hGrow (i:ℕ)(hi:i ≤ m):b^i*(p*x 0) ≤ W i:=by
+    induction i with
+    | zero => simp[hW0]
+    | succ i ih =>
+      have H:=mul_le_mul_of_nonneg_left (ih (by omega)) (show 0 ≤ b by omega)
+      have H1:=mul_nonneg hp.le hc
+      have H2:=mul_nonpos_of_nonneg_of_nonpos (show 0 ≤ b by omega) (hDN i (by omega))
+      have E:=hWstep i (by omega)
+      rw[pow_succ]
+      nlinarith only[H,H1,H2,E]
+  obtain ⟨hx0,hxH,hDlo,hDhi⟩:=hBound m le_rfl
+  obtain ⟨hM0,hMH⟩:=hM m le_rfl
+  have J1:=mul_le_mul hpH hxH hx0 (show 0 ≤ H by omega)
+  have J2:=mul_le_mul_of_nonneg_left hDlo hM0
+  have J3:=mul_le_mul_of_nonneg_right hMH (show 0 ≤ H by omega)
+  have hWb:W m ≤ 2*H^2:=by dsimp[W];nlinarith only[J1,J2,J3]
+  by_contra hN
+  have hx00:0 < x 0:=by have :=(hBound 0 (by omega)).1;omega
+  have hpx:1 ≤ p*x 0:=by have :=mul_pos hp hx00;omega
+  have H1:=mul_le_mul_of_nonneg_left hpx (show 0 ≤ b^m by positivity)
+  have H2:=hGrow m le_rfl
+  linarith only[H1,H2,hWb,hPow]
+
+/-- The synchronized word obstruction. The three offsets need not
+form an arithmetic progression. Coprimality converts the exact
+collinearity relation to an integer slope; both endpoint slopes
+are ruled out by the state or its complement. -/
+theorem arbitrary_three_window_zero232 (b M p r m:ℕ)
+    (u v w digit:ℕ→ℤ) (hb:1 < b) (hM:0 < M) (hp:0 < p)
+    (hpr:p < r) (hCop:p.Coprime r)
+    (hBound:∀ i ≤ m,0 ≤ u i ∧ u i < (M:ℤ)+i ∧ 0 ≤ v i ∧ v i < (M:ℤ)+p+i ∧
+       0 ≤ w i ∧ w i < (M:ℤ)+r+i)
+    (hDigit:∀ i < m,0 ≤ digit i ∧ digit i < (b:ℤ))
+    (hStep:∀ i < m,
+      u (i+1)+((M:ℤ)+i+1)*digit i=(b:ℤ)*u i ∧
+      v (i+1)+((M:ℤ)+p+i+1)*digit i=(b:ℤ)*v i ∧
+      w (i+1)+((M:ℤ)+r+i+1)*digit i=(b:ℤ)*w i)
+    (hPow:2*(M+r+m)^2 < b^m) : u 0=0 := by
+  let H:ℤ:=(M:ℤ)+r+m
+  let D:=fun i:ℕ=>v i-u i
+  let E:=fun i:ℕ=>w i-u i
+  let DU:=fun i:ℕ=>(p:ℤ)-D i
+  let U:=fun i:ℕ=>(M:ℤ)+i-u i
+  let Q:=fun i:ℕ=>(b:ℤ)-1-digit i
+  have hHI:1 ≤ H:=by dsimp[H];omega
+  have hbI:1 < (b:ℤ):=by exact_mod_cast hb
+  have hpI:0 < (p:ℤ):=by exact_mod_cast hp
+  have hrI:0 < (r:ℤ):=by exact_mod_cast (show 0 < r by omega)
+  have hpH:(p:ℤ) ≤ H:=by dsimp[H];omega
+  have hrH:(r:ℤ) ≤ H:=by dsimp[H];omega
+  have hPowI:2*H^2 < (b:ℤ)^m:=by dsimp[H];exact_mod_cast hPow
+  have hDstep (i:ℕ)(hi:i < m):D (i+1)=(b:ℤ)*D i-p*digit i ∧
+      E (i+1)=(b:ℤ)*E i-r*digit i:=by
+    obtain ⟨hU,hV,hW⟩:=hStep i hi
+    dsimp[D,E]
+    exact ⟨by linear_combination hV-hU,by linear_combination hW-hU⟩
+  have hDUstep (i:ℕ)(hi:i < m):DU (i+1)=(b:ℤ)*DU i-p*Q i:=by
+    dsimp[DU,Q]
+    linear_combination -(hDstep i hi).1
+  have hUstep (i:ℕ)(hi:i < m):U (i+1)+((M:ℤ)+i+1)*Q i=(b:ℤ)*U i+b:=by
+    dsimp[U,Q]
+    push_cast
+    linear_combination -(hStep i hi).1
+  have hDB (i:ℕ)(hi:i ≤ m):-H ≤ D i ∧ D i ≤ H:=by
+    obtain ⟨hu0,hu1,hv0,hv1,hw0,hw1⟩:=hBound i hi
+    dsimp[D,H]
+    omega
+  have hEB (i:ℕ)(hi:i ≤ m):-H ≤ E i ∧ E i ≤ H:=by
+    obtain ⟨hu0,hu1,hv0,hv1,hw0,hw1⟩:=hBound i hi
+    dsimp[E,H]
+    omega
+  have hDUB (i:ℕ)(hi:i ≤ m):-H ≤ DU i ∧ DU i ≤ H:=by
+    obtain ⟨hu0,hu1,hv0,hv1,hw0,hw1⟩:=hBound i hi
+    dsimp[DU,D,H]
+    omega
+  have hCoord:=affine_three232 (b:ℤ) (p:ℤ) (r:ℤ) H m D E digit hbI hpI hrI hpH hrH
+    (by omega) (hDB m le_rfl) (hEB m le_rfl) hDstep hPowI
+  have hBez : (1:ℤ)=(p:ℤ)*Nat.gcdA p r+(r:ℤ)*Nat.gcdB p r := by
+    have hG:=Nat.gcd_eq_gcd_ab p r
+    rw[hCop.gcd_eq_one] at hG
+    exact hG
+  let k:=Nat.gcdA p r*D 0+Nat.gcdB p r*E 0
+  have hK:D 0=(p:ℤ)*k:=by
+    dsimp[k]
+    linear_combination D 0*hBez+Nat.gcdB p r*hCoord
+  have hLow:0 ≤ k:=by
+    by_contra! h
+    have hJ:=mul_le_mul_of_nonneg_left (show k≤-1 by omega) hpI.le
+    have hD0:D 0≤-(p:ℤ):=by linarith only[hK,hJ]
+    exact negative_difference232 b p H m D digit hbI hpI hHI (hDB m le_rfl).1
+      hD0 (fun i hi=>(hDigit i hi).1) (fun i hi=>(hDstep i hi).1) hPowI
+  have hHigh:k ≤ 1:=by
+    by_contra! h
+    have hJ:=mul_le_mul_of_nonneg_left (show 2 ≤ k by omega) hpI.le
+    have hD0:DU 0≤-(p:ℤ):=by dsimp[DU];linarith only[hK,hJ]
+    exact negative_difference232 b p H m DU Q hbI hpI hHI (hDUB m le_rfl).1
+      hD0 (fun i hi=>by dsimp[Q];have :=(hDigit i hi).2;omega) hDUstep hPowI
+  have hMB (i:ℕ)(hi:i ≤ m):0 ≤ (M:ℤ)+i ∧ (M:ℤ)+i ≤ H:=by dsimp[H];omega
+  rcases (show k=0 ∨ k=1 by omega) with hk|hk
+  · have hD0:D 0=0:=by rw[hK,hk,mul_zero]
+    apply flat_difference232 b M p H 0 m u D digit hbI hpI hHI hpH (by decide)
+      hMB _ (fun i hi=>(hDigit i hi).1) _ hD0 hPowI
+    · intro i hi
+      obtain ⟨hu,hu',_,_,_,_⟩:=hBound i hi
+      exact ⟨hu,by dsimp[H];omega,(hDB i hi).1,(hDB i hi).2⟩
+    · intro i hi
+      exact ⟨by simpa using (hStep i hi).1,(hDstep i hi).1⟩
+  · have hD0:DU 0=0:=by dsimp[DU];rw[hK,hk,mul_one,sub_self]
+    have hZero:=flat_difference232 b M p H b m U DU Q hbI hpI hHI hpH (by omega)
+      hMB (fun i hi=>by
+        obtain ⟨hu,hu',_,_,_,_⟩:=hBound i hi
+        exact ⟨by dsimp[U];omega,by dsimp[U,H];omega,(hDUB i hi).1,(hDUB i hi).2⟩)
+      (fun i hi=>by dsimp[Q];have :=(hDigit i hi).2;omega)
+      (fun i hi=>⟨hUstep i hi,hDUstep i hi⟩) hD0 hPowI
+    have hU0:0 < U 0:=by
+      have J:=(hBound 0 (by omega)).2.1
+      dsimp[U]
+      omega
+    omega
+/-- Shared blocks at three arbitrary times with coprime offsets
+force an actual zero at the first start. No overlap or periodicity
+assumption is needed. The logarithmic length criterion depends
+quadratically on the largest modulus in these windows. -/
+theorem coprime_repeat_zero232 (b n z a p r m:ℕ)
+    (hb:1 < b)(hn:0 < n)(ha:0 < a)(hp:0 < p)(hpr:p < r)
+    (hCop:p.Coprime r)(hPow:2*(n+a+r+m)^2 < b^m)
+    (hRepeat:∀ i < m,quotient b n z (a+p+i)=quotient b n z (a+i) ∧
+                       quotient b n z (a+r+i)=quotient b n z (a+i)) :
+    rumorSeq b n z a=0 := by
+  let u:=fun i:ℕ=>(rumorSeq b n z (a+i):ℤ)
+  let v:=fun i:ℕ=>(rumorSeq b n z (a+p+i):ℤ)
+  let w:=fun i:ℕ=>(rumorSeq b n z (a+r+i):ℤ)
+  let digit:=fun i:ℕ=>(quotient b n z (a+i):ℤ)
+  have hB (j:ℕ)(hj:0 < j):rumorSeq b n z j < n+j:=by
+    obtain ⟨k,hk⟩:=Nat.exists_eq_succ_of_ne_zero hj.ne'
+    rw[hk,rumorSeq]
+    have H:=Nat.mod_lt (b*rumorSeq b n z k) (show 0 < k+1+n by omega)
+    omega
+  have hStep (j:ℕ):(rumorSeq b n z (j+1):ℤ)+((n:ℤ)+j+1)*quotient b n z j=
+      (b:ℤ)*rumorSeq b n z j:=by
+    have H:rumorSeq b n z (j+1)+(n+j+1)*quotient b n z j=b*rumorSeq b n z j:=by
+      dsimp[quotient]
+      rw[rumorSeq,show j+1+n=n+j+1 by omega]
+      exact Nat.mod_add_div _ _
+    exact_mod_cast H
+  have hQ(i:ℕ):quotient b n z (a+i) < b:=by
+    dsimp[quotient]
+    apply (Nat.div_lt_iff_lt_mul (by omega:0 < n+(a+i)+1)).mpr
+    simpa only[mul_comm b] using Nat.mul_lt_mul_of_pos_left (show rumorSeq b n z (a+i) < n+(a+i)+1 by
+      have :=hB (a+i) (by omega);omega) (by omega:0 < b)
+  have hBound (i:ℕ)(hi:i ≤ m):0 ≤ u i ∧ u i < ((n+a:ℕ):ℤ)+i ∧
+      0 ≤ v i ∧ v i < ((n+a:ℕ):ℤ)+p+i ∧
+      0 ≤ w i ∧ w i < ((n+a:ℕ):ℤ)+r+i := by
+    have h1:=hB (a+i) (by omega)
+    have h2:=hB (a+p+i) (by omega)
+    have h3:=hB (a+r+i) (by omega)
+    dsimp[u,v,w]
+    exact ⟨by positivity,by exact_mod_cast (by omega:rumorSeq b n z (a+i) < n+a+i),
+      by positivity,by exact_mod_cast (by omega:rumorSeq b n z (a+p+i) < n+a+p+i),
+      by positivity,by exact_mod_cast (by omega:rumorSeq b n z (a+r+i) < n+a+r+i)⟩
+  have hDigit (i:ℕ)(hi:i < m):0 ≤ digit i ∧ digit i < (b:ℤ):=by
+    dsimp[digit]
+    exact ⟨by positivity,by exact_mod_cast hQ i⟩
+  have hSteps (i:ℕ)(hi:i < m):
+      u (i+1)+(((n+a:ℕ):ℤ)+(i:ℤ)+1)*digit i=(b:ℤ)*u i ∧
+      v (i+1)+(((n+a:ℕ):ℤ)+(p:ℤ)+i+1)*digit i=(b:ℤ)*v i ∧
+      w (i+1)+(((n+a:ℕ):ℤ)+(r:ℤ)+i+1)*digit i=(b:ℤ)*w i := by
+    obtain ⟨hP,hR⟩:=hRepeat i hi
+    have H1:=hStep (a+i)
+    have H2:=hStep (a+p+i)
+    have H3:=hStep (a+r+i)
+    rw[hP] at H2
+    rw[hR] at H3
+    dsimp[u,v,w,digit]
+    push_cast
+    refine ⟨?_,?_,?_⟩
+    · convert H1 using 1 <;> push_cast <;> ring_nf <;> omega
+    · convert H2 using 1 <;> push_cast <;> ring_nf <;> omega
+    · convert H3 using 1 <;> push_cast <;> ring_nf <;> omega
+  have hU:=arbitrary_three_window_zero232 b (n+a) p r m u v w digit hb
+    (by omega) hp hpr hCop hBound hDigit hSteps (by simpa only[Nat.add_assoc] using hPow)
+  change (rumorSeq b n z (a+0):ℤ)=0 at hU
+  have H:(rumorSeq b n z a:ℤ)=0:=by simpa using hU
+  exact_mod_cast H
+
+
+/-- If the common denominator of the synchronized affine slope has
+only base-b prime factors, those factors can disappear after a
+finite number of shared digits. Integer interpolation creates a
+virtual window at unit offset, even when neither physical offset
+is coprime to the other. -/
+private def virtualSlope232 (b k:ℤ)(digit:ℕ→ℤ)(t:ℕ):ℕ→ℤ
+  | 0 => k
+  | i+1 => b*virtualSlope232 b k digit t i-digit (t+i)
+
+theorem smooth_three_window_zero232 (b M p r t m:ℕ)
+    (u v w digit:ℕ→ℤ) (hb:1 < b) (hM:0 < M) (hp:0 < p)
+    (hpr:p < r) (hsmooth:p.gcd r ∣ b^t)
+    (hBound:∀ i ≤ t+m,0 ≤ u i ∧ u i < (M:ℤ)+i ∧ 0 ≤ v i ∧ v i < (M:ℤ)+p+i ∧
+       0 ≤ w i ∧ w i < (M:ℤ)+r+i)
+    (hDigit:∀ i < t+m,0 ≤ digit i ∧ digit i < (b:ℤ))
+    (hStep:∀ i < t+m,
+      u (i+1)+((M:ℤ)+i+1)*digit i=(b:ℤ)*u i ∧
+      v (i+1)+((M:ℤ)+p+i+1)*digit i=(b:ℤ)*v i ∧
+      w (i+1)+((M:ℤ)+r+i+1)*digit i=(b:ℤ)*w i)
+    (hPow:2*(M+r+t+m)^2 < b^m) : u t=0 := by
+  let T:=t+m
+  let H:ℤ:=(M:ℤ)+r+t+m
+  let D:=fun i:ℕ=>v i-u i
+  let E:=fun i:ℕ=>w i-u i
+  have hbI:1 < (b:ℤ):=by exact_mod_cast hb
+  have hpI:0 < (p:ℤ):=by exact_mod_cast hp
+  have hrI:0 < (r:ℤ):=by exact_mod_cast (show 0 < r by omega)
+  have hpH:(p:ℤ) ≤ H:=by dsimp[H];omega
+  have hrH:(r:ℤ) ≤ H:=by dsimp[H];omega
+  have hH:0 < H:=by dsimp[H];omega
+  have hPowI:2*H^2 < (b:ℤ)^m:=by dsimp[H];exact_mod_cast hPow
+  have hPowT:2*H^2 < (b:ℤ)^T:=by
+    have H1: b^m ≤ b^T:=Nat.pow_le_pow_right (by omega:0 < b) (by dsimp[T];omega)
+    exact hPowI.trans_le (by exact_mod_cast H1)
+  have hDstep (i:ℕ)(hi:i < T):D (i+1)=(b:ℤ)*D i-p*digit i ∧
+      E (i+1)=(b:ℤ)*E i-r*digit i:=by
+    obtain ⟨hU,hV,hW⟩:=hStep i hi
+    dsimp[D,E]
+    exact ⟨by linear_combination hV-hU,by linear_combination hW-hU⟩
+  have hDB:-H ≤ D T ∧ D T ≤ H:=by
+    obtain ⟨hu0,hu1,hv0,hv1,hw0,hw1⟩:=hBound T le_rfl
+    dsimp[D,H,T] at *
+    omega
+  have hEB:-H ≤ E T ∧ E T ≤ H:=by
+    obtain ⟨hu0,hu1,hv0,hv1,hw0,hw1⟩:=hBound T le_rfl
+    dsimp[E,H,T] at *
+    omega
+  have hCoord:=affine_three232 (b:ℤ) (p:ℤ) (r:ℤ) H T D E digit hbI hpI hrI hpH hrH
+    hH hDB hEB hDstep hPowT
+  let J:=Nat.gcdA p r*D 0+Nat.gcdB p r*E 0
+  have hG:((p.gcd r:ℕ):ℤ)*E 0=(r:ℤ)*J:=by
+    dsimp[J]
+    linear_combination E 0*Nat.gcd_eq_gcd_ab p r-Nat.gcdA p r*hCoord
+  obtain ⟨k,hk⟩:=hsmooth
+  have hBpow:(b:ℤ)^t=((p.gcd r:ℕ):ℤ)*k:=by exact_mod_cast hk
+  have hDiv0:(r:ℤ)∣(b:ℤ)^t*E 0:=by
+    refine ⟨(k:ℤ)*J,?_⟩
+    rw[hBpow]
+    linear_combination (k:ℤ)*hG
+  have hEDiv(i:ℕ)(hi:i ≤ T):(r:ℤ)∣E i-(b:ℤ)^i*E 0:=by
+    induction i with
+    | zero => simp
+    | succ i ih =>
+      obtain ⟨j,hj⟩:=ih (by omega)
+      have hR: E (i+1)=(b:ℤ)*E i-r*digit i:=(hDstep i (by omega)).2
+      refine ⟨(b:ℤ)*j-digit i,?_⟩
+      rw[pow_succ]
+      linear_combination hR+(b:ℤ)*hj
+  obtain ⟨l,hl⟩:=hEDiv t (by dsimp[T];omega)
+  obtain ⟨j,hj⟩:=hDiv0
+  let k0:=l+j
+  have hK0:E t=(r:ℤ)*k0:=by dsimp[k0];linear_combination hl+hj
+  let slope:=virtualSlope232 (b:ℤ) k0 digit t
+  have hSlope (i:ℕ)(hi:i ≤ m):E (t+i)=(r:ℤ)*slope i:=by
+    induction i with
+    | zero => simpa [slope,virtualSlope232] using hK0
+    | succ i ih =>
+      have hR: E (t+i+1)=(b:ℤ)*E (t+i)-r*digit (t+i):=
+        (hDstep (t+i) (by dsimp[T];omega)).2
+      rw[show t+(i+1)=t+i+1 by omega,hR,ih (by omega)]
+      change _=(r:ℤ)*virtualSlope232 (b:ℤ) k0 digit t (i+1)
+      rw[virtualSlope232]
+      ring
+  let U:=fun i:ℕ=>u (t+i)
+  let V:=fun i:ℕ=>u (t+i)+slope i
+  let W:=fun i:ℕ=>w (t+i)
+  let Q:=fun i:ℕ=>digit (t+i)
+  have hB (i:ℕ)(hi:i ≤ m):0 ≤ U i ∧ U i < ((M+t:ℕ):ℤ)+i ∧
+      0 ≤ V i ∧ V i < ((M+t:ℕ):ℤ)+1+i ∧
+      0 ≤ W i ∧ W i < ((M+t:ℕ):ℤ)+r+i:=by
+    obtain ⟨hu0,hu1,hv0,hv1,hw0,hw1⟩:=hBound (t+i) (by omega)
+    have hId:(r:ℤ)*V i=((r:ℤ)-1)*U i+W i:=by
+      have K:=hSlope i hi
+      dsimp[E] at K
+      dsimp[V,U,W]
+      linear_combination -K
+    have hR1:0 < ((r:ℤ)-1):=by omega
+    have hu01:0 ≤ U i:=hu0
+    have hw01:0 ≤ W i:=hw0
+    have L:=mul_nonneg hR1.le hu01
+    have hV0:0 ≤ V i:=by
+      by_contra! h
+      have K:=mul_neg_of_pos_of_neg hrI h
+      linarith only[K,hId,L,hw01]
+    have hu11:U i < ((M+t:ℕ):ℤ)+i:=by dsimp[U];push_cast;push_cast at hu1;linarith
+    have hw11:W i < ((M+t:ℕ):ℤ)+r+i:=by dsimp[W];push_cast;push_cast at hw1;linarith
+    have L1:=mul_lt_mul_of_pos_left hu11 hR1
+    have hV1:V i < ((M+t:ℕ):ℤ)+1+i:=by
+      by_contra! h
+      have K:=mul_le_mul_of_nonneg_left h hrI.le
+      nlinarith only[K,hId,L1,hw11]
+    exact ⟨hu01,hu11,hV0,hV1,hw01,hw11⟩
+  have hS (i:ℕ)(hi:i < m):
+      U (i+1)+(((M+t:ℕ):ℤ)+i+1)*Q i=(b:ℤ)*U i ∧
+      V (i+1)+(((M+t:ℕ):ℤ)+1+i+1)*Q i=(b:ℤ)*V i ∧
+      W (i+1)+(((M+t:ℕ):ℤ)+r+i+1)*Q i=(b:ℤ)*W i:=by
+    obtain ⟨hU,hV,hW⟩:=hStep (t+i) (by omega)
+    have hSlopeStep:slope (i+1)=(b:ℤ)*slope i-Q i:=by rfl
+    have hUS:U (i+1)+(((M+t:ℕ):ℤ)+i+1)*Q i=(b:ℤ)*U i:=by
+      dsimp[U,Q]
+      push_cast
+      convert hU using 1 <;> push_cast <;> ring_nf <;> omega
+    have hWS:W (i+1)+(((M+t:ℕ):ℤ)+r+i+1)*Q i=(b:ℤ)*W i:=by
+      dsimp[W,Q]
+      push_cast
+      convert hW using 1 <;> push_cast <;> ring_nf <;> omega
+    refine ⟨hUS,?_,hWS⟩
+    have hUS':u (t+(i+1))+(((M+t:ℕ):ℤ)+i+1)*Q i=(b:ℤ)*u (t+i):=hUS
+    dsimp[V]
+    push_cast at hUS' ⊢
+    linear_combination hUS'+hSlopeStep
+  have hZero:=arbitrary_three_window_zero232 b (M+t) 1 r m U V W Q hb
+    (by omega) (by decide) (by omega) (by simp) hB
+    (fun i hi=>hDigit (t+i) (by omega)) hS
+    (by rw[show M+t+r+m=M+r+t+m by omega];exact hPow)
+  simpa[U] using hZero
+
+
+/-- The base-smooth offset gcd generalization for the actual orbit. -/
+theorem smooth_repeat_zero232 (b n z a p r t m:ℕ)
+    (hb:1 < b)(hn:0 < n)(ha:0 < a)(hp:0 < p)(hpr:p < r)
+    (hsmooth:p.gcd r ∣ b^t)(hPow:2*(n+a+r+t+m)^2 < b^m)
+    (hRepeat:∀ i < t+m,quotient b n z (a+p+i)=quotient b n z (a+i) ∧
+                       quotient b n z (a+r+i)=quotient b n z (a+i)) :
+    rumorSeq b n z (a+t)=0 := by
+  let u:=fun i:ℕ=>(rumorSeq b n z (a+i):ℤ)
+  let v:=fun i:ℕ=>(rumorSeq b n z (a+p+i):ℤ)
+  let w:=fun i:ℕ=>(rumorSeq b n z (a+r+i):ℤ)
+  let digit:=fun i:ℕ=>(quotient b n z (a+i):ℤ)
+  have hB (j:ℕ)(hj:0 < j):rumorSeq b n z j < n+j:=by
+    obtain ⟨k,hk⟩:=Nat.exists_eq_succ_of_ne_zero hj.ne'
+    rw[hk,rumorSeq]
+    have H:=Nat.mod_lt (b*rumorSeq b n z k) (show 0 < k+1+n by omega)
+    omega
+  have hStep (j:ℕ):(rumorSeq b n z (j+1):ℤ)+((n:ℤ)+j+1)*quotient b n z j=
+      (b:ℤ)*rumorSeq b n z j:=by
+    have H:rumorSeq b n z (j+1)+(n+j+1)*quotient b n z j=b*rumorSeq b n z j:=by
+      dsimp[quotient]
+      rw[rumorSeq,show j+1+n=n+j+1 by omega]
+      exact Nat.mod_add_div _ _
+    exact_mod_cast H
+  have hQ(i:ℕ):quotient b n z (a+i) < b:=by
+    dsimp[quotient]
+    apply (Nat.div_lt_iff_lt_mul (by omega:0 < n+(a+i)+1)).mpr
+    simpa only[mul_comm b] using Nat.mul_lt_mul_of_pos_left (show rumorSeq b n z (a+i) < n+(a+i)+1 by
+      have :=hB (a+i) (by omega);omega) (by omega:0 < b)
+  have hBound (i:ℕ)(hi:i ≤ t+m):0 ≤ u i ∧ u i < ((n+a:ℕ):ℤ)+i ∧
+      0 ≤ v i ∧ v i < ((n+a:ℕ):ℤ)+p+i ∧
+      0 ≤ w i ∧ w i < ((n+a:ℕ):ℤ)+r+i := by
+    have h1:=hB (a+i) (by omega)
+    have h2:=hB (a+p+i) (by omega)
+    have h3:=hB (a+r+i) (by omega)
+    dsimp[u,v,w]
+    exact ⟨by positivity,by exact_mod_cast (by omega:rumorSeq b n z (a+i) < n+a+i),
+      by positivity,by exact_mod_cast (by omega:rumorSeq b n z (a+p+i) < n+a+p+i),
+      by positivity,by exact_mod_cast (by omega:rumorSeq b n z (a+r+i) < n+a+r+i)⟩
+  have hDigit (i:ℕ)(hi:i < t+m):0 ≤ digit i ∧ digit i < (b:ℤ):=by
+    dsimp[digit]
+    exact ⟨by positivity,by exact_mod_cast hQ i⟩
+  have hSteps (i:ℕ)(hi:i < t+m):
+      u (i+1)+(((n+a:ℕ):ℤ)+(i:ℤ)+1)*digit i=(b:ℤ)*u i ∧
+      v (i+1)+(((n+a:ℕ):ℤ)+(p:ℤ)+i+1)*digit i=(b:ℤ)*v i ∧
+      w (i+1)+(((n+a:ℕ):ℤ)+(r:ℤ)+i+1)*digit i=(b:ℤ)*w i := by
+    obtain ⟨hP,hR⟩:=hRepeat i hi
+    have H1:=hStep (a+i)
+    have H2:=hStep (a+p+i)
+    have H3:=hStep (a+r+i)
+    rw[hP] at H2
+    rw[hR] at H3
+    dsimp[u,v,w,digit]
+    push_cast
+    refine ⟨?_,?_,?_⟩
+    · convert H1 using 1 <;> push_cast <;> ring_nf <;> omega
+    · convert H2 using 1 <;> push_cast <;> ring_nf <;> omega
+    · convert H3 using 1 <;> push_cast <;> ring_nf <;> omega
+  have hU:=smooth_three_window_zero232 b (n+a) p r t m u v w digit hb
+    (by omega) hp hpr hsmooth hBound hDigit hSteps (by simpa only[Nat.add_assoc] using hPow)
+  change (rumorSeq b n z (a+t):ℤ)=0 at hU
+  have H:(rumorSeq b n z (a+t):ℤ)=0:=hU
+  exact_mod_cast H
+
+
+
 end Rumor186
 
 
@@ -4008,26 +4504,41 @@ private theorem finite_option_terminate229 (b n z:ℕ)(hb:1<b)(hn:0<n)
   obtain ⟨F,hF,hNear⟩:=h
   exact Rumor186.eventual_finite_alphabet_zero229 b n z F hb hn hF hNear
 
+/-- Three occurrences with base-smooth offset gcd constitute a fifth
+sufficient certificate. Coprime offsets correspond to t=0. -/
+private def SmoothRepeatOption232 (b n z:ℕ):Prop :=
+  ∃ a p r t m:ℕ,0 < a ∧ 0 < p ∧ p < r ∧ p.gcd r ∣ b^t ∧
+    2*(n+a+r+t+m)^2 < b^m ∧
+    ∀ i < t+m,Rumor186.quotient b n z (a+p+i)=Rumor186.quotient b n z (a+i) ∧
+      Rumor186.quotient b n z (a+r+i)=Rumor186.quotient b n z (a+i)
+
+private theorem repeat_option_terminate232 (b n z:ℕ)(hb:1 < b)(hn:0 < n)
+    (H:SmoothRepeatOption232 b n z):∃ k,rumorSeq b n z k=0:=by
+  obtain ⟨a,p,r,t,m,ha,hp,hpr,hsmooth,hpow,hrep⟩:=H
+  exact ⟨a+t,Rumor186.smooth_repeat_zero232 b n z a p r t m hb hn ha hp hpr hsmooth hpow hrep⟩
+
 /-- Prime bases: either cofinal aligned checkpoints or an exact finite overlap or low normalized jumps. -/
 def H1 : Prop := ∀ b n z:ℕ,b.Prime→0 < n→
-  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z ∨ FiniteAlphabetOption229 b n z
+  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z ∨ FiniteAlphabetOption229 b n z ∨ SmoothRepeatOption232 b n z
 
 /-- Composite bases: the same two independent sufficient certificates. -/
 def H2 : Prop := ∀ b n z:ℕ,1 < b→¬b.Prime→0 < n→
-  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z ∨ FiniteAlphabetOption229 b n z
+  RepunitOption183 b (n+1) ∨ StripLagOption203 b n z ∨ JumpOption222 b n z ∨ FiniteAlphabetOption229 b n z ∨ SmoothRepeatOption232 b n z
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a177356.main := by
   intro h1 h2 b n z hb hn
   by_cases hp:b.Prime
-  · rcases h1 b n z hp hn with H | H | H | H
+  · rcases h1 b n z hp hn with H | H | H | H | H
     · exact crossing_option_terminate177 b n z hb hn (repunit_option_crossing183 b (n+1) hb H)
     · exact lag_option_terminate203 b n z hb hn H
     · exact jump_option_terminate222 b n z hb hn H
     · exact finite_option_terminate229 b n z hb hn H
-  · rcases h2 b n z hb hp hn with H | H | H | H
+    · exact repeat_option_terminate232 b n z hb hn H
+  · rcases h2 b n z hb hp hn with H | H | H | H | H
     · exact crossing_option_terminate177 b n z hb hn (repunit_option_crossing183 b (n+1) hb H)
     · exact lag_option_terminate203 b n z hb hn H
     · exact jump_option_terminate222 b n z hb hn H
     · exact finite_option_terminate229 b n z hb hn H
+    · exact repeat_option_terminate232 b n z hb hn H
 
 end OMA.R_oeis_a177356_R96
