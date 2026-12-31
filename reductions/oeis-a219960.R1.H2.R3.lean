@@ -50,7 +50,7 @@ expanding step both factors share a radical R and their reduced
 parts T,U satisfy T<U<2T. Equal prime support with squarefree
 primitive A forces exactly x=2, with image 4 and then zero. These necessary restrictions are now
 available along every hypothetical injective trajectory. New: joint radical divisibility in the primitive triple for no-new and equal-support steps. Equal support with cube-free primitive A forces exactly 2→4→0. If a positive deficit is at least one full integer below half its root, the second iterate is strictly smaller; retaining prime support resolves both boundary gaps as well. If the root repeated part is a prime power and all other root primes are large, a no-new step strictly returns in two iterates.
--/
+ R217: if the reduced C divides D, the shell forces D=C, B=1 and a square image. Every nonterminal no-new-prime step therefore has a prime p with positive D valuation, C valuation greater by at least two and an even valuation difference; in particular p³ divides C. This excludes the entire cube-free denominator branch without equal support. At the deficient prime the actual next iterate has valuation at least twice the current valuation plus one; the universal growth cap then forces a distinct prime with strictly decreasing valuation. -/
 namespace OMA.R_oeis_a219960_R1_H2_R3
 open OMA.S_oeis_a219960
 private lemma g_zero : g 0 = 0 := by decide
@@ -2944,6 +2944,191 @@ theorem cubefree_radical_square214 (A : ℕ) (hA : 0 < A) :
     omega
 
 
+/-- If the entire reduced C divides D, the square identity and
+the shell force the unique scale D=C and B=1. -/
+theorem primitive_C_dvd_terminal217 {x m D A B C : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hA : 0 < A) (hB : 0 < B)
+    (hABC : A+B=C) (hX : x=D*A) (hM : m^2=D*C)
+    (hG : g x=m*(D*B)) (hCap : D*B ≤ 2*m-2) (hCD : C∣D) :
+    D=C ∧ B=1 ∧ g (g x)=0 := by
+  have hC : 0 < C := by omega
+  have hC2 : C^2∣m^2 := by
+    rw [hM,pow_two]
+    exact mul_dvd_mul hCD (dvd_refl _)
+  have hCm : C∣m := (Nat.pow_dvd_pow_iff (by decide : 2 ≠ 0)).mp hC2
+  obtain ⟨t,ht⟩:=hCm
+  have htpos : 0 < t := by
+    by_contra! h
+    have E : t=0 := by omega
+    rw [E,mul_zero] at ht
+    omega
+  have hD' : D=C*t^2 := by
+    have E : D*C=(C*t^2)*C := by rw [←hM,ht];ring
+    exact Nat.eq_of_mul_eq_mul_right hC E
+  have hTB : t*B < 2 := by
+    by_contra! H
+    have J := Nat.mul_le_mul_left (C*t) H
+    have E : (C*t)*(t*B)=D*B := by rw [hD'];ring
+    have E' : (C*t)*2=2*m := by rw [ht];ring
+    omega
+  have ht1 : t=1 := by
+    have J := Nat.mul_le_mul_left t (show 1 ≤ B by omega)
+    rw [mul_one] at J
+    omega
+  have hB1 : B=1 := by simpa [ht1] using show t*B=1 by have := Nat.mul_pos htpos hB; omega
+  have hD1 : D=C := by simp [hD',ht1]
+  have hM1 : m=C := by simp [ht,ht1]
+  refine ⟨hD1,hB1,?_⟩
+  rw [hG,hM1,hD1,hB1,mul_one,←pow_two,g_sq]
+
+/-- Every deficient prime valuation in C versus D has positive
+D valuation, and the difference is a positive even integer. -/
+theorem primitive_C_defect217 {x m D A B C : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hA : 0 < A) (hB : 0 < B)
+    (hcop : A.Coprime B) (hABC : A+B=C) (hX : x=D*A)
+    (hM : m^2=D*C) (hG : g x=m*(D*B)) (hNo : NoNewPrime212 x) :
+    ∀ p : ℕ,C.factorization p > D.factorization p →
+      p.Prime ∧ 1 ≤ D.factorization p ∧ D.factorization p+2 ≤ C.factorization p ∧
+      (C.factorization p-D.factorization p)%2=0 ∧ p^3∣C := by
+  intro p hDef
+  have hC : 0 < C := by omega
+  have hp : p.Prime := by
+    by_contra H
+    rw [Nat.factorization_eq_zero_of_not_prime _ H] at hDef
+    omega
+  have hPC : p∣C := by
+    by_contra H
+    rw [Nat.factorization_eq_zero_of_not_dvd H] at hDef
+    omega
+  have hR:=primitive_C_radical212 hD hA hB hcop hABC hX hM hG hNo
+  have hPD : p∣D := by
+    have hIncl := (Nat.radical_dvd_iff hD.ne').mp hR
+    exact (Nat.mem_primeFactors.mp (hIncl (Nat.mem_primeFactors.mpr ⟨hp,hPC,hC.ne'⟩))).2.1
+  have hd : 1 ≤ D.factorization p := (hp.pow_dvd_iff_le_factorization hD.ne').mp (by simpa using hPD)
+  have he := congrArg (fun N : ℕ=>N.factorization p) hM
+  rw [Nat.factorization_pow,Nat.factorization_mul hD.ne' hC.ne'] at he
+  simp only [Finsupp.smul_apply,smul_eq_mul,Finsupp.add_apply] at he
+  have h3 : 3 ≤ C.factorization p := by omega
+  exact ⟨hp,hd,by omega,by omega,(hp.pow_dvd_iff_le_factorization hC.ne').mpr h3⟩
+
+/-- A nonterminal no-new-prime step forces a cube divisor of C.
+This excludes the entire cube-free primitive denominator branch,
+even without equality of the adjacent prime supports. -/
+theorem primitive_C_cubefree217 {x m D A B C : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hA : 0 < A) (hB : 0 < B)
+    (hcop : A.Coprime B) (hABC : A+B=C) (hX : x=D*A)
+    (hM : m^2=D*C) (hG : g x=m*(D*B)) (hCap : D*B ≤ 2*m-2)
+    (hNo : NoNewPrime212 x) :
+    (∀ p : ℕ,p.Prime → C.factorization p ≤ 2) →
+      D=C ∧ B=1 ∧ g (g x)=0 := by
+  intro hCub
+  have hC : 0 < C := by omega
+  have hCD : C∣D := by
+    apply (Nat.factorization_le_iff_dvd hC.ne' hD.ne').mp
+    intro p
+    by_contra! hDef
+    obtain ⟨hp,hD1,hDiff,_,_⟩ := primitive_C_defect217 hm hD hA hB hcop hABC hX hM hG hNo p hDef
+    have h2 := hCub p hp
+    omega
+  exact primitive_C_dvd_terminal217 hm hD hA hB hABC hX hM hG hCap hCD
+
+theorem primitive_C_cube_witness217 {x m D A B C : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hA : 0 < A) (hB : 0 < B)
+    (hcop : A.Coprime B) (hABC : A+B=C) (hX : x=D*A)
+    (hM : m^2=D*C) (hG : g x=m*(D*B)) (hCap : D*B ≤ 2*m-2)
+    (hNo : NoNewPrime212 x) (hNot : g (g x) ≠ 0) :
+    ∃ p : ℕ,p.Prime ∧ 1 ≤ D.factorization p ∧
+      D.factorization p+2 ≤ C.factorization p ∧
+      (C.factorization p-D.factorization p)%2=0 ∧ p^3∣C := by
+  have hC : 0 < C := by omega
+  have hCD : ¬C∣D := by
+    intro H
+    exact hNot (primitive_C_dvd_terminal217 hm hD hA hB hABC hX hM hG hCap H).2.2
+  rw [←Nat.factorization_le_iff_dvd hC.ne' hD.ne'] at hCD
+  change ¬∀ p : ℕ,C.factorization p ≤ D.factorization p at hCD
+  push Not at hCD
+  obtain ⟨p,hp⟩:=hCD
+  exact ⟨p,primitive_C_defect217 hm hD hA hB hcop hABC hX hM hG hNo p hp⟩
+
+
+/-- A deficient denominator prime witnesses more than doubled
+valuation in the actual next iterate, not merely in hidden
+normalizing data. -/
+theorem primitive_C_valuation_growth217 {x m D A B C : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hA : 0 < A) (hB : 0 < B)
+    (hcop : A.Coprime B) (hABC : A+B=C) (hX : x=D*A)
+    (hM : m^2=D*C) (hG : g x=m*(D*B)) {p : ℕ}
+    (hp : p.Prime) (hd : 1 ≤ D.factorization p)
+    (hDef : D.factorization p+2 ≤ C.factorization p) :
+    1 ≤ x.factorization p ∧ 2*x.factorization p+1 ≤ (g x).factorization p := by
+  have hC : 0 < C := by omega
+  have hPC1 : p^1∣C := (hp.pow_dvd_iff_le_factorization hC.ne').mpr (by omega)
+  have hPC : p∣C := by simpa using hPC1
+  have hAC : A.Coprime C := by rw [←hABC,add_comm];exact Nat.coprime_add_self_right.mpr hcop
+  have hBC : B.Coprime C := by rw [←hABC];exact Nat.coprime_add_self_right.mpr hcop.symm
+  have hPA : ¬p∣A := by
+    intro H
+    have J := Nat.dvd_gcd H hPC
+    rw [hAC.gcd_eq_one] at J
+    exact hp.not_dvd_one J
+  have hPB : ¬p∣B := by
+    intro H
+    have J := Nat.dvd_gcd H hPC
+    rw [hBC.gcd_eq_one] at J
+    exact hp.not_dvd_one J
+  have he := congrArg (fun N : ℕ=>N.factorization p) hM
+  rw [Nat.factorization_pow,Nat.factorization_mul hD.ne' hC.ne'] at he
+  simp only [Finsupp.smul_apply,smul_eq_mul,Finsupp.add_apply] at he
+  rw [hG,hX,Nat.factorization_mul hD.ne' hA.ne',
+    Nat.factorization_mul hm.ne' (mul_ne_zero hD.ne' hB.ne'),
+    Nat.factorization_mul hD.ne' hB.ne']
+  simp only [Finsupp.add_apply,Nat.factorization_eq_zero_of_not_dvd hPA,
+    Nat.factorization_eq_zero_of_not_dvd hPB,add_zero]
+  omega
+
+/-- A more-than-doubling prime cannot arise while every other prime
+valuation is nondecreasing: that would force p²*x|g(x), contrary
+to the universal growth cap. Thus nonterminal no-new steps transfer
+prime-power mass between at least two distinct primes. -/
+theorem valuation_redistribution217 {x p : ℕ}
+    (hx : 0 < x) (hg : 0 < g x) (hp : p.Prime)
+    (hpx : 1 ≤ x.factorization p)
+    (hGrow : 2*x.factorization p+1 ≤ (g x).factorization p) :
+    ∃ q : ℕ,q.Prime ∧ q ≠ p ∧ (g x).factorization q < x.factorization q := by
+  have hd : ¬x∣g x := by
+    intro H
+    have Hval := (Nat.factorization_le_iff_dvd hx.ne' hg.ne').mpr H
+    have hP2 : p^2*x ∣ g x := by
+      apply (Nat.factorization_le_iff_dvd (mul_ne_zero (pow_ne_zero _ hp.ne_zero) hx.ne') hg.ne').mp
+      intro q
+      rw [Nat.factorization_mul (pow_ne_zero _ hp.ne_zero) hx.ne',Nat.factorization_pow]
+      simp only [Finsupp.add_apply,Finsupp.smul_apply,smul_eq_mul]
+      by_cases E : q=p
+      · subst q
+        simp only [hp.factorization,Finsupp.single_eq_same,mul_one]
+        omega
+      · simpa [hp.factorization,E,Ne.symm E] using Hval q
+    have hLower := Nat.le_of_dvd hg hP2
+    have h4 : 4 ≤ p^2 := Nat.pow_le_pow_left hp.two_le 2
+    have H4 := Nat.mul_le_mul_right x h4
+    have Hcap := growth_cap210 x
+    omega
+  rw [←Nat.factorization_le_iff_dvd hx.ne' hg.ne'] at hd
+  change ¬∀ q : ℕ,x.factorization q ≤ (g x).factorization q at hd
+  push Not at hd
+  obtain ⟨q,hq⟩:=hd
+  have hPrime : q.Prime := by
+    by_contra H
+    have H0 : x.factorization q=0 := Nat.factorization_eq_zero_of_not_prime _ H
+    omega
+  have hneq : q ≠ p := by
+    intro E
+    subst q
+    omega
+  exact ⟨q,hPrime,hneq,hq⟩
+
+
+
 private def RadicalTransport214 (n : ℕ) : Prop :=
   ∀ t : ℕ, let x:=g^[t] n
     let m:=csqrt x
@@ -2954,7 +3139,13 @@ private def RadicalTransport214 (n : ℕ) : Prop :=
       NoNewPrime212 x → g (g x) < x) ∧
     (∀ D A B C : ℕ, 0 < D → 0 < A → 0 < B → A.Coprime B →
       A+B=C → x=D*A → m^2=D*C → b=D*B →
-      (∀ p : ℕ,p.Prime → A.factorization p ≤ 2) → ¬SamePrimeSupport212 x)
+      (∀ p : ℕ,p.Prime → A.factorization p ≤ 2) → ¬SamePrimeSupport212 x) ∧
+    (∀ D A B C : ℕ, 0 < D → 0 < A → 0 < B → A.Coprime B →
+      A+B=C → x=D*A → m^2=D*C → b=D*B → NoNewPrime212 x →
+      ∃ p : ℕ,p.Prime ∧ 1 ≤ D.factorization p ∧ D.factorization p+2 ≤ C.factorization p ∧
+        (C.factorization p-D.factorization p)%2=0 ∧ p^3∣C ∧
+        1 ≤ x.factorization p ∧ 2*x.factorization p+1 ≤ (g x).factorization p ∧
+        ∃ q : ℕ,q.Prime ∧ q ≠ p ∧ (g x).factorization q < x.factorization q)
 
 private theorem injective_radical_transport214 {n : ℕ}
     (hinj : Function.Injective (fun t:ℕ=> g^[t] n)) : RadicalTransport214 n := by
@@ -2991,7 +3182,7 @@ private theorem injective_radical_transport214 {n : ℕ}
     zify [show 1 ≤ m by omega,show 1 ≤ 2*m by omega]
     ring
   have hCap : b ≤ 2*m-2 := by omega
-  refine ⟨?_,?_,?_⟩
+  refine ⟨?_,?_,?_,?_⟩
   · intro hNo hHalf
     exact no_new_half_return214 hm hb hHalf hSum hG hNo
   · intro p e hp hM hOther hNo
@@ -3005,6 +3196,18 @@ private theorem injective_radical_transport214 {n : ℕ}
     have hCap' : D*B ≤ 2*m-2 := by rwa [←hBB]
     have H := (primitive_A_cubefree214 hm hD hA hB hcop hABC hX hM hg' hCap' hSame ((cubefree_radical_square214 A hA).mp hCub)).2
     exact (Nat.ne_of_gt hgg) H
+  · intro D A B C hD hA hB hcop hABC hX hM hBB hNo
+    change x=D*A at hX
+    change m^2=D*C at hM
+    change b=D*B at hBB
+    change NoNewPrime212 x at hNo
+    have hg' : g x=m*(D*B) := by rw [hG,hBB]
+    have hCap' : D*B ≤ 2*m-2 := by rwa [←hBB]
+    obtain ⟨p,hp,hd,hDef,hParity,hCube⟩ :=
+      primitive_C_cube_witness217 hm hD hA hB hcop hABC hX hM hg' hCap' hNo hgg.ne'
+    obtain ⟨hxp,hGrow⟩ :=
+      primitive_C_valuation_growth217 hm hD hA hB hcop hABC hX hM hg' hp hd hDef
+    exact ⟨p,hp,hd,hDef,hParity,hCube,hxp,hGrow,valuation_redistribution217 hx hg hp hxp hGrow⟩
 
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
