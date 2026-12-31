@@ -3209,19 +3209,337 @@ private theorem injective_radical_transport214 {n : ℕ}
       primitive_C_valuation_growth217 hm hD hA hB hcop hABC hX hM hg' hp hd hDef
     exact ⟨p,hp,hd,hDef,hParity,hCube,hxp,hGrow,valuation_redistribution217 hx hg hp hxp hGrow⟩
 
+
+/-- The primitive triple admits an exact radical criterion: all primes
+of B and C must divide the normalization D, and this condition is
+sufficient, not merely necessary. Equal support requires A as well. -/
+private theorem radical_criterion220 {N D : ℕ} (hN : 0 < N) (hD : 0 < D) :
+    UniqueFactorizationMonoid.radical N ∣ D ↔
+      ∀ p : ℕ, p.Prime → p ∣ N → p ∣ D := by
+  rw [Nat.radical_dvd_iff hD.ne']
+  constructor
+  · intro H p hp hd
+    exact (Nat.mem_primeFactors.mp (H (Nat.mem_primeFactors.mpr ⟨hp,hd,hN.ne'⟩))).2.1
+  · intro H p hp
+    obtain ⟨hP,hV,_⟩ := Nat.mem_primeFactors.mp hp
+    exact Nat.mem_primeFactors.mpr ⟨hP,H p hP hV,hD.ne'⟩
+
+theorem primitive_support_exact220 {x m D A B C : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hA : 0 < A) (hB : 0 < B)
+    (hcop : A.Coprime B) (hABC : A+B=C) (hX : x=D*A)
+    (hM : m^2=D*C) (hG : g x=m*(D*B)) :
+    (NoNewPrime212 x ↔ UniqueFactorizationMonoid.radical (B*C) ∣ D) ∧
+    (SamePrimeSupport212 x ↔ UniqueFactorizationMonoid.radical (A*(B*C)) ∣ D) := by
+  have hC : 0 < C := by omega
+  have hAC : A.Coprime C := by rw [←hABC,add_comm];exact Nat.coprime_add_self_right.mpr hcop
+  have hSum : x+D*B=m^2 := by rw [hX,←Nat.mul_add,hABC,hM]
+  have hBCpos : 0 < B*C := Nat.mul_pos hB hC
+  have hABCpos : 0 < A*(B*C) := Nat.mul_pos hA hBCpos
+  have noNew : NoNewPrime212 x ↔ UniqueFactorizationMonoid.radical (B*C) ∣ D := by
+    rw [radical_criterion220 hBCpos hD]
+    constructor
+    · intro H p hp hP
+      have hY : p∣g x := by
+        rw [hG]
+        rcases hp.dvd_mul.mp hP with hPB|hPC
+        · exact dvd_mul_of_dvd_right (dvd_mul_of_dvd_right hPB _) _
+        · have hPm : p∣m := hp.dvd_of_dvd_pow (hM.symm ▸ dvd_mul_of_dvd_right hPC D)
+          exact dvd_mul_of_dvd_left hPm _
+      have hPA : ¬p∣A := by
+        intro hPA
+        rcases hp.dvd_mul.mp hP with hPB|hPC
+        · have H := Nat.dvd_gcd hPA hPB
+          rw [hcop.gcd_eq_one] at H
+          exact hp.not_dvd_one H
+        · have H := Nat.dvd_gcd hPA hPC
+          rw [hAC.gcd_eq_one] at H
+          exact hp.not_dvd_one H
+      have hPX := H p hp hY
+      rw [hX] at hPX
+      exact (hp.dvd_mul.mp hPX).resolve_right hPA
+    · intro H p hp hY
+      rw [hG] at hY
+      have hPD : p∣D := by
+        rcases hp.dvd_mul.mp hY with hPM|hPDB
+        · have hPS : p∣D*C := by rw [←hM];exact hPM.trans (dvd_pow_self _ (by decide))
+          rcases hp.dvd_mul.mp hPS with hPD|hPC
+          · exact hPD
+          · exact H p hp (dvd_mul_of_dvd_right hPC _)
+        · rcases hp.dvd_mul.mp hPDB with hPD|hPB
+          · exact hPD
+          · exact H p hp (dvd_mul_of_dvd_left hPB _)
+      rw [hX]
+      exact dvd_mul_of_dvd_left hPD _
+  refine ⟨noNew,?_⟩
+  rw [radical_criterion220 hABCpos hD]
+  constructor
+  · intro H p hp hP
+    rcases hp.dvd_mul.mp hP with hPA|hPBC
+    · have hPX : p∣x := by rw [hX];exact dvd_mul_of_dvd_right hPA _
+      have hPY := (H p hp).mpr hPX
+      have hPB := ((prime_flow212 hSum hG hp).1.mp ⟨hPY,hPX⟩).2
+      rcases hp.dvd_mul.mp hPB with hPD|hPB
+      · exact hPD
+      · have K := Nat.dvd_gcd hPA hPB
+        rw [hcop.gcd_eq_one] at K
+        exact False.elim (hp.not_dvd_one K)
+    · have hR := noNew.mp (fun p hp h => (H p hp).mp h)
+      exact (radical_criterion220 hBCpos hD).mp hR p hp hPBC
+  · intro H p hp
+    have Hno : NoNewPrime212 x := noNew.mpr ((radical_criterion220 hBCpos hD).mpr
+      (fun q hq h => H q hq (dvd_mul_of_dvd_right h _)))
+    refine ⟨Hno p hp,?_⟩
+    intro hPX
+    rw [hX] at hPX
+    rw [hG]
+    have hPD : p∣D := by
+      rcases hp.dvd_mul.mp hPX with hPD|hPA
+      · exact hPD
+      · exact H p hp (dvd_mul_of_dvd_left hPA _)
+    exact dvd_mul_of_dvd_right (dvd_mul_of_dvd_left hPD _) _
+
+/-- Unique squarefree decomposition of the denominator fixes the
+entire quadratic dependence of the normalization on one scale t. -/
+theorem squarefree_scale220 {m D C s c : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hs : 0 < s) (hc : 0 < c)
+    (hSf : Squarefree s) (hC : C=c^2*s) (hM : m^2=D*C) :
+    ∃ t : ℕ, 0 < t ∧ m=s*c*t ∧ D=s*t^2 := by
+  have hCC : 0 < C := by rw [hC];positivity
+  have hDiv : s*c∣m := by
+    apply (Nat.factorization_le_iff_dvd (mul_ne_zero hs.ne' hc.ne') hm.ne').mp
+    intro p
+    have E := congrArg (fun N : ℕ => N.factorization p) hM
+    rw [Nat.factorization_pow,Nat.factorization_mul hD.ne' hCC.ne',
+      hC,Nat.factorization_mul (pow_ne_zero _ hc.ne') hs.ne',Nat.factorization_pow] at E
+    rw [Nat.factorization_mul hs.ne' hc.ne']
+    simp only [Finsupp.smul_apply,smul_eq_mul,Finsupp.add_apply] at E ⊢
+    have h1 := (Nat.squarefree_iff_factorization_le_one hs.ne').mp hSf p
+    omega
+  obtain ⟨t,ht⟩:=hDiv
+  have htpos : 0 < t := by
+    by_contra! h
+    have h0 : t=0 := by omega
+    rw [h0,mul_zero] at ht
+    omega
+  have E : D*C=(s*t^2)*C := by
+    rw [←hM,ht,hC]
+    ring
+  exact ⟨t,htpos,ht,Nat.eq_of_mul_eq_mul_right hCC E⟩
+
+/-- If s is a squarefree divisor of N, the radical of N equals
+s*r. For scales with D=s*t² its divisibility into D is exactly r|t. -/
+theorem squarefree_radical_scale220 {N s : ℕ}
+    (hN : 0 < N) (hs : 0 < s) (hSf : Squarefree s) (hDiv : s∣N) :
+    ∃ r : ℕ, 0 < r ∧ UniqueFactorizationMonoid.radical N=s*r ∧
+      ∀ t : ℕ, UniqueFactorizationMonoid.radical N ∣ s*t^2 ↔ r∣t := by
+  have H := (UniqueFactorizationMonoid.dvd_radical_iff hSf.isRadical hN.ne').mpr hDiv
+  obtain ⟨r,hr⟩:=H
+  have hrpos : 0 < r := by
+    by_contra! H0
+    have E : r=0 := by omega
+    rw [E,mul_zero] at hr
+    exact UniqueFactorizationMonoid.radical_ne_zero hr
+  refine ⟨r,hrpos,hr,fun t => ⟨?_,?_⟩⟩
+  · intro H
+    have H' : UniqueFactorizationMonoid.radical N∣(s*t)^2 := by
+      apply H.trans
+      refine ⟨s,?_⟩
+      ring
+    have H'' := (UniqueFactorizationMonoid.squarefree_radical.dvd_pow_iff_dvd (by decide : 2 ≠ 0)).mp H'
+    rw [hr] at H''
+    exact (Nat.mul_dvd_mul_iff_left hs).mp H''
+  · intro H
+    rw [hr]
+    exact mul_dvd_mul_left s (H.trans (dvd_pow_self _ (by decide)))
+
+/-- Complete scale parameterization for any positive primitive triple.
+The two support requirements are simple divisibility by explicit
+radical quotients. The shell imposes t*B<2*c, so all admissible scales
+of the triple lie in a known finite arithmetic progression. -/
+theorem primitive_scale_exact220 {x m D A B C : ℕ}
+    (hm : 0 < m) (hD : 0 < D) (hA : 0 < A) (hB : 0 < B)
+    (hcop : A.Coprime B) (hABC : A+B=C) (hX : x=D*A)
+    (hM : m^2=D*C) (hG : g x=m*(D*B)) (hCap : D*B ≤ 2*m-2) :
+    ∃ s c t r R : ℕ, 0 < s ∧ 0 < c ∧ 0 < t ∧ 0 < r ∧ 0 < R ∧
+      Squarefree s ∧ C=c^2*s ∧ m=s*c*t ∧ D=s*t^2 ∧
+      UniqueFactorizationMonoid.radical (B*C)=s*r ∧
+      UniqueFactorizationMonoid.radical (A*(B*C))=s*R ∧
+      t*B < 2*c ∧
+      (NoNewPrime212 x ↔ r∣t) ∧ (SamePrimeSupport212 x ↔ R∣t) := by
+  have hC : 0 < C := by omega
+  obtain ⟨s,c,hs,hc,hSC,hSf⟩:=Nat.sq_mul_squarefree_of_pos hC
+  have hSC' : C=c^2*s := hSC.symm
+  obtain ⟨t,ht,hmt,hdt⟩:=squarefree_scale220 hm hD hs hc hSf hSC' hM
+  have hSD : s∣C := by rw [hSC'];exact dvd_mul_left _ _
+  have hBCpos := Nat.mul_pos hB hC
+  have hABCpos := Nat.mul_pos hA hBCpos
+  obtain ⟨r,hr,hRad,hEq⟩:=squarefree_radical_scale220 hBCpos hs hSf
+    (hSD.trans (dvd_mul_left _ _))
+  obtain ⟨R,hR,hRadR,hEqR⟩:=squarefree_radical_scale220 hABCpos hs hSf
+    (hSD.trans ((dvd_mul_left C B).trans (dvd_mul_left (B*C) A)))
+  have hT : t*B < 2*c := by
+    by_contra! H
+    have J := Nat.mul_le_mul_left (s*t) H
+    have E : (s*t)*(t*B)=D*B := by rw [hdt];ring
+    have F : (s*t)*(2*c)=2*m := by rw [hmt];ring
+    rw [E,F] at J
+    omega
+  have hExact := primitive_support_exact220 hm hD hA hB hcop hABC hX hM hG
+  refine ⟨s,c,t,r,R,hs,hc,ht,hr,hR,hSf,hSC',hmt,hdt,hRad,hRadR,hT,?_,?_⟩
+  · rw [hExact.1,hdt,hEq]
+  · rw [hExact.2,hdt,hEqR]
+
+
+/-- The arithmetic progression of candidate scales is exact:
+whenever the radical quotient divides t, the strict shell inequality
+alone suffices. There is no missing small-scale exception, since
+the radical of B*C is at least two. -/
+theorem primitive_scale_lift220 {A B C s c r R t : ℕ}
+    (hA : 0 < A) (hB : 0 < B) (hcop : A.Coprime B) (hABC : A+B=C)
+    (hs : 0 < s) (hc : 0 < c) (hSf : Squarefree s) (hC : C=c^2*s)
+    (hr : 0 < r) (hR : 0 < R) (ht : 0 < t)
+    (hRad : UniqueFactorizationMonoid.radical (B*C)=s*r)
+    (hRadR : UniqueFactorizationMonoid.radical (A*(B*C))=s*R) :
+    let D:=s*t^2
+    let m:=s*c*t
+    let x:=D*A
+    ((D*B ≤ 2*m-2 ∧ NoNewPrime212 x) ↔ r∣t ∧ t*B < 2*c) ∧
+    ((D*B ≤ 2*m-2 ∧ SamePrimeSupport212 x) ↔ R∣t ∧ t*B < 2*c) := by
+  dsimp only
+  let D:=s*t^2
+  let m:=s*c*t
+  let x:=D*A
+  change ((D*B ≤ 2*m-2 ∧ NoNewPrime212 x) ↔ r∣t ∧ t*B < 2*c) ∧
+    ((D*B ≤ 2*m-2 ∧ SamePrimeSupport212 x) ↔ R∣t ∧ t*B < 2*c)
+  have hD : 0 < D := by dsimp [D];positivity
+  have hm : 0 < m := by dsimp [m];positivity
+  have hCpos : 0 < C := by omega
+  have hM : m^2=D*C := by dsimp [m,D];rw [hC];ring
+  have hSD : s∣C := by rw [hC];exact dvd_mul_left _ _
+  have hBCpos := Nat.mul_pos hB hCpos
+  have hABCpos := Nat.mul_pos hA hBCpos
+  obtain ⟨r',_,hr',hEq⟩:=squarefree_radical_scale220 hBCpos hs hSf
+    (hSD.trans (dvd_mul_left _ _))
+  obtain ⟨R',_,hR',hEqR⟩:=squarefree_radical_scale220 hABCpos hs hSf
+    (hSD.trans ((dvd_mul_left C B).trans (dvd_mul_left (B*C) A)))
+  have Er : r'=r := Nat.eq_of_mul_eq_mul_left hs (hr'.symm.trans hRad)
+  have ER : R'=R := Nat.eq_of_mul_eq_mul_left hs (hR'.symm.trans hRadR)
+  subst r'
+  subst R'
+  have ET : (s*t)*(t*B)=D*B := by dsimp [D];ring
+  have EM : (s*t)*(2*c)=2*m := by dsimp [m];ring
+  have shellForward : D*B ≤ 2*m-2 → t*B < 2*c := by
+    intro H
+    by_contra! h
+    have J := Nat.mul_le_mul_left (s*t) h
+    rw [ET,EM] at J
+    omega
+  have shellBackward : 2 ≤ s*t → t*B < 2*c → D*B ≤ 2*m-2 := by
+    intro hST h
+    have J := Nat.mul_le_mul_left (s*t) (show t*B+1 ≤ 2*c by omega)
+    rw [Nat.mul_add,mul_one,ET,EM] at J
+    omega
+  have hc2 : 2 ≤ C := by omega
+  have hBC2 : 2 ≤ B*C := by
+    exact hc2.trans (by simpa using Nat.mul_le_mul_right C (show 1≤B by omega))
+  have hr2 : 2 ≤ s*r := by
+    rw [←hRad]
+    exact Nat.two_le_radical_iff.mpr hBC2
+  have hR2 : 2 ≤ s*R := by
+    rw [←hRadR]
+    have J := Nat.mul_le_mul_right (B*C) (show 1 ≤ A by omega)
+    have K : B*C ≤ A*(B*C) := by simpa only [one_mul] using J
+    exact Nat.two_le_radical_iff.mpr (hBC2.trans K)
+  have support (hCap : D*B ≤ 2*m-2) :
+      (NoNewPrime212 x ↔ r∣t) ∧ (SamePrimeSupport212 x ↔ R∣t) := by
+    have hG := (primitive_lift204 hm hD hA hB hABC hM hCap).1
+    have E := primitive_support_exact220 hm hD hA hB hcop hABC rfl hM hG
+    exact ⟨E.1.trans (hEq t),E.2.trans (hEqR t)⟩
+  refine ⟨⟨?_,?_⟩,⟨?_,?_⟩⟩
+  · rintro ⟨hCap,hNo⟩
+    exact ⟨(support hCap).1.mp hNo,shellForward hCap⟩
+  · rintro ⟨hDiv,hLt⟩
+    have H := Nat.mul_le_mul_left s (Nat.le_of_dvd ht hDiv)
+    have hCap := shellBackward (hr2.trans H) hLt
+    exact ⟨hCap,(support hCap).1.mpr hDiv⟩
+  · rintro ⟨hCap,hSame⟩
+    exact ⟨(support hCap).2.mp hSame,shellForward hCap⟩
+  · rintro ⟨hDiv,hLt⟩
+    have H := Nat.mul_le_mul_left s (Nat.le_of_dvd ht hDiv)
+    have hCap := shellBackward (hR2.trans H) hLt
+    exact ⟨hCap,(support hCap).2.mpr hDiv⟩
+
+/-- Substituting t=r*k (or R*k) gives the exact closed interval of
+positive scale indices. Thus the number of admissible scales for a
+fixed primitive triple is floor((2*c-1)/(r*B)), respectively with R.
+This is a statement about scales, not a count of all orbit states. -/
+theorem scale_index_interval220 {c r B k : ℕ} (hr : 0 < r) (hB : 0 < B) :
+    (r*k)*B < 2*c ↔ k ≤ (2*c-1)/(r*B) ∧ 0 < c := by
+  have hRB := Nat.mul_pos hr hB
+  constructor
+  · intro H
+    refine ⟨(Nat.le_div_iff_mul_le hRB).mpr ?_,by omega⟩
+    have E : k*(r*B)=(r*k)*B := by ring
+    rw [E]
+    omega
+  · rintro ⟨H,hc⟩
+    have J := (Nat.le_div_iff_mul_le hRB).mp H
+    have E : k*(r*B)=(r*k)*B := by ring
+    rw [E] at J
+    omega
+
+private def ExactScale220 (n : ℕ) : Prop :=
+  ∀ i D A B C : ℕ, let x:=g^[i] n
+    let m:=csqrt x
+    let b:=m^2-x
+    0 < D → 0 < A → 0 < B → A.Coprime B → A+B=C →
+    x=D*A → m^2=D*C → b=D*B →
+    ∃ s c t r R : ℕ, 0 < s ∧ 0 < c ∧ 0 < t ∧ 0 < r ∧ 0 < R ∧
+      Squarefree s ∧ C=c^2*s ∧ m=s*c*t ∧ D=s*t^2 ∧
+      UniqueFactorizationMonoid.radical (B*C)=s*r ∧
+      UniqueFactorizationMonoid.radical (A*(B*C))=s*R ∧
+      t*B < 2*c ∧
+      (NoNewPrime212 x ↔ r∣t) ∧ (SamePrimeSupport212 x ↔ R∣t)
+
+private theorem injective_exact_scale220 {n : ℕ}
+    (hinj : Function.Injective (fun i : ℕ=>g^[i] n)) : ExactScale220 n := by
+  intro i D A B C
+  dsimp only
+  intro hD hA hB hcop hABC hX hM hb
+  let x:=g^[i] n
+  let m:=csqrt x
+  have hx : 0 < x := by rw [show x=D*A from hX]; positivity
+  have hhi : x ≤ m^2 := (csqrt_bounds x).1
+  have hlo : (m-1)^2 < x := (csqrt_bounds x).2 hx
+  have hm : 0 < m := by
+    by_contra! H
+    have E : m=0 := by omega
+    rw [E] at hhi
+    omega
+  have hCap : D*B ≤ 2*m-2 := by
+    have E : m^2=(m-1)^2+(2*m-1) := by
+      zify [show 1 ≤ m by omega,show 1 ≤ 2*m by omega]
+      ring
+    change m^2-x=D*B at hb
+    omega
+  have hG : g x=m*(D*B) := by
+    change m*(m^2-x)=m*(D*B)
+    rw [show m^2-x=D*B from hb]
+  exact primitive_scale_exact220 hm hD hA hB hcop hABC hX hM hG hCap
+
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
 def H1 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2 * d ≤ m →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 def H2 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2 * d →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 theorem all_bounded191 (h1 : H1) (h2 : H2) :
     ∀ n : ℕ, ∃ B : ℕ, ∀ k : ℕ, g^[k] n ≤ B := by
@@ -3305,8 +3623,8 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
           apply bad
           rw[En]
           by_cases hB:2 * d ≤ m
-          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
-          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
 
 theorem main : H1 → H2 → OMA.R_oeis_a219960_R1.H2 :=
   fun h1 h2 n _ => all_bounded191 h1 h2 n
