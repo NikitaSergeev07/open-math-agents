@@ -2,7 +2,7 @@ import OMAReductions.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1
 /-
 Exact elimination of any two missing squarefree cofactor primes in the large ordered two-square sector of A056777. Credit: @para1lel PR #355576, @eruannaarte PR #400643 for the
 overlapping two-square shape and residue bounds. Prior local carrier and
-dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. The exact gcd of the linear content is removed from each determinant, giving primitive slope congruences, pairwise gcd gap divisibility, and a joint pair/triple Vandermonde divisibility at the reduced resultant. A common factor of the product coefficients is automatically squared in the linear content, so the upper base r removes at least r^4 from the resultant. Exact upper-prime content: the upper base r never divides lower u or its totient, so for each missing prime the linear content has r-adic exponent exactly two, the determinant and its gcd content exactly one, and the primitive determinant is coprime to r. Also (Q-U)/(r*g) is an r-unit, and the reduced resultant R0 has exactly the r-adic valuation of c; since its primitive divisors avoid r, at least an additional r³ can be removed from R0 (total r⁷). New: exact prime support of the triple resultant and common linear content at every selected prefix prime, including the two repeated primes p,q. Nonzero quadratic residue tests at all prefix primes not dividing the sigma carrier filter complementary determinant candidates. Exactly (k−3)/2 distinct residue classes survive the prime sieve; for p and q the Chinese remainder count is the product of those counts. At selected primes dividing g, the second valuation reduces to a unique affine residue because d/k is a unit. If k² divides g, the exact content and reduced resultant have valuations as above, and at least k⁶ can be stripped from the raw resultant. The original large-support and carrier gcd prerequisites are rederived from R190, not claimed as new. New: exact J valuation two for every selected prime dividing g, including the first-power case. The exact quotient power test shifts valuation by four; a shared factor k always strips from R0 without losing any of the three primitive determinants, even if a primitive divisor still carries k. An extra prime factor in any of e,c,L(x),L(y),L(z) permits stripping k² jointly. The exact iff test characterizes every common removable exponent, not merely one or two. Arbitrarily weighted distinct-prime factors combine into one common quotient, with the converse proved. The maximal common removable factor for any normalized triple is a scaled gcd of its complementary pair products divided by J². The maximal common content is now subject to a stronger joint gap certificate: the scaled gcd of complementary products, multiplied by the gcd of all three root differences, divides their Vandermonde product. Thus J² times the maximal removable factor times the actual gap gcd divides the scaled Vandermonde, improving the earlier condition J² alone. No finite global cutoff or full proof is claimed.
+dyadic-support lemmas are rederived here, not claimed as new. The new argument uses the two moment equations to eliminate the two deleted primes, giving a positive determinant, exact sum and product, a square discriminant and uniqueness for every pair deletion. New: three omitted primes >=3 yield two exact symmetric moment identities and a strictly positive constant resultant. The last-pair determinant, a quadratic in the first omitted prime, divides that resultant. For each divisor at most two first-prime candidates exist (then the last pair is determined by the earlier certificate). The three strictly ordered positive complementary determinants also multiply to the resultant divided by e*c exactly, with strict cubic bounds for the extreme factors; this is a fixed product-based sieve rather than three independent divisor tests. The exact gcd of the linear content is removed from each determinant, giving primitive slope congruences, pairwise gcd gap divisibility, and a joint pair/triple Vandermonde divisibility at the reduced resultant. A common factor of the product coefficients is automatically squared in the linear content, so the upper base r removes at least r^4 from the resultant. Exact upper-prime content: the upper base r never divides lower u or its totient, so for each missing prime the linear content has r-adic exponent exactly two, the determinant and its gcd content exactly one, and the primitive determinant is coprime to r. Also (Q-U)/(r*g) is an r-unit, and the reduced resultant R0 has exactly the r-adic valuation of c; since its primitive divisors avoid r, at least an additional r³ can be removed from R0 (total r⁷). New: exact prime support of the triple resultant and common linear content at every selected prefix prime, including the two repeated primes p,q. Nonzero quadratic residue tests at all prefix primes not dividing the sigma carrier filter complementary determinant candidates. Exactly (k−3)/2 distinct residue classes survive the prime sieve; for p and q the Chinese remainder count is the product of those counts. At selected primes dividing g, the second valuation reduces to a unique affine residue because d/k is a unit. If k² divides g, the exact content and reduced resultant have valuations as above, and at least k⁶ can be stripped from the raw resultant. The original large-support and carrier gcd prerequisites are rederived from R190, not claimed as new. New: exact J valuation two for every selected prime dividing g, including the first-power case. The exact quotient power test shifts valuation by four; a shared factor k always strips from R0 without losing any of the three primitive determinants, even if a primitive divisor still carries k. An extra prime factor in any of e,c,L(x),L(y),L(z) permits stripping k² jointly. The exact iff test characterizes every common removable exponent, not merely one or two. Arbitrarily weighted distinct-prime factors combine into one common quotient, with the converse proved. The maximal common removable factor for any normalized triple is a scaled gcd of its complementary pair products divided by J². The maximal common content is now subject to a stronger joint gap certificate: the scaled gcd of complementary products, multiplied by the gcd of all three root differences, divides their Vandermonde product. Thus J² times the maximal removable factor times the actual gap gcd divides the scaled Vandermonde, improving the earlier condition J² alone. R231: two distinct ordered triples with the same prefix moments must interlace in increasing product order: smaller and largest roots increase and the middle decreases. Equal products force identical ordered triples. The normalized totient moment is strictly coordinatewise increasing, excluding componentwise comparable completions. All candidate product differences satisfy joint predecessor and successor lattice divisibility, with arbitrary common moduli on the corresponding factors; this applies to 216 and 8 for primes congruent to 1 mod 6, giving actual lower bounds on the positive product difference after scaling by the residual moments B and C. For such triples the least-root gap shrinks by at least 12 and therefore a first gap of 6 or 12 precludes a larger product with the same prefix; the largest root increases by at least 6. An exact example with six distinct primes shows generic uniqueness cannot be claimed without extra congruence restrictions. No finite global cutoff or full proof is claimed.
 Source: https://oeis.org/A056777
 -/
 open scoped BigOperators ArithmeticFunction.sigma
@@ -3228,6 +3228,420 @@ private theorem maximal_rules215 (S : Finset ℕ) (A β B D γ C : ℕ)
   exact maximal_certificate215 e h c U Q R x y z (by exact_mod_cast hxy) (by exact_mod_cast hyz) he hc hLx hLy hLz hProd hPrim
 
 
+/-- For a fixed residual B with 0 < B < b, the normalized
+totient moment is strictly increasing in each coordinate >=2.
+This prevents comparable distinct ordered completions. -/
+private def normalized231 (b B x y z : ℤ) : ℚ :=
+  ((b*((x-1)*(y-1)*(z-1))+B:ℤ):ℚ)/((x*y*z:ℤ):ℚ)
+
+private theorem normalized_swap12_231 (b B x y z : ℤ) :
+    normalized231 b B x y z=normalized231 b B y x z := by
+  unfold normalized231
+  congr 1 <;> push_cast <;> ring
+
+private theorem normalized_swap13_231 (b B x y z : ℤ) :
+    normalized231 b B x y z=normalized231 b B z y x := by
+  unfold normalized231
+  congr 1 <;> push_cast <;> ring
+
+private theorem normalized_first231 {b B x X y z : ℤ}
+    (hB0:0 < B)(hB:B < b)(hx:2 ≤ x)(hX:x < X)
+    (hy:2 ≤ y)(hz:2 ≤ z) :
+    normalized231 b B x y z < normalized231 b B X y z := by
+  have hb:0 < b:=by omega
+  have hx0:0 < x:=by omega
+  have hX0:0 < X:=by omega
+  have hy0:0 < y:=by omega
+  have hz0:0 < z:=by omega
+  have hyz:1 ≤ (y-1)*(z-1):=by
+    have H:=mul_le_mul (show (1:ℤ) ≤ y-1 by omega)
+      (show (1:ℤ) ≤ z-1 by omega) (by decide) (by omega)
+    simpa using H
+  have hK:0 < b*(y-1)*(z-1)-B:=by
+    have H:=mul_le_mul_of_nonneg_left hyz hb.le
+    nlinarith only[H,hB]
+  have hPos:=mul_pos (mul_pos (mul_pos (sub_pos.mpr hX) hy0) hz0) hK
+  have hCross:(b*((x-1)*(y-1)*(z-1))+B)*(X*y*z) <
+      (b*((X-1)*(y-1)*(z-1))+B)*(x*y*z):=by
+    have E:(b*((X-1)*(y-1)*(z-1))+B)*(x*y*z)-
+        (b*((x-1)*(y-1)*(z-1))+B)*(X*y*z)=
+        (X-x)*y*z*(b*(y-1)*(z-1)-B):=by ring
+    linarith only[E,hPos]
+  unfold normalized231
+  apply (div_lt_div_iff₀ (by exact_mod_cast mul_pos (mul_pos hx0 hy0) hz0)
+    (by exact_mod_cast mul_pos (mul_pos hX0 hy0) hz0)).mpr
+  exact_mod_cast hCross
+
+private theorem normalized_first_le231 {b B x X y z : ℤ}
+    (hB0:0 < B)(hB:B < b)(hx:2 ≤ x)(hX:x ≤ X)
+    (hy:2 ≤ y)(hz:2 ≤ z) :
+    normalized231 b B x y z ≤ normalized231 b B X y z := by
+  rcases hX.eq_or_lt with E|L
+  · rw[E]
+  · exact (normalized_first231 hB0 hB hx L hy hz).le
+
+private theorem normalized_eq231 (a b B x y z : ℤ)
+    (hx:0 < x)(hy:0 < y)(hz:0 < z)
+    (h:a*(x*y*z)=b*((x-1)*(y-1)*(z-1))+B) :
+    normalized231 b B x y z=(a:ℚ) := by
+  unfold normalized231
+  rw[←h]
+  push_cast
+  have hP:0 < (x:ℚ)*(y:ℚ)*(z:ℚ):=by
+    exact mul_pos (mul_pos (by exact_mod_cast hx) (by exact_mod_cast hy)) (by exact_mod_cast hz)
+  apply (div_eq_iff (ne_of_gt hP)).mpr
+  ring
+
+theorem triple_antichain231 {a b B x y z X Y Z:ℤ}
+    (hB0:0 < B)(hB:B < b)(hx:2 ≤ x)(hy:2 ≤ y)(hz:2 ≤ z)
+    (hX:x < X)(hY:y ≤ Y)(hZ:z ≤ Z)
+    (h1:a*(x*y*z)=b*((x-1)*(y-1)*(z-1))+B)
+    (h2:a*(X*Y*Z)=b*((X-1)*(Y-1)*(Z-1))+B) : False := by
+  have H1:=normalized_first231 hB0 hB hx hX hy hz
+  have H2:=normalized_first_le231 hB0 hB hy hY (show 2 ≤ X by omega) hz
+  rw[←normalized_swap12_231 b B X y z,←normalized_swap12_231 b B X Y z] at H2
+  have H3:=normalized_first_le231 hB0 hB hz hZ
+      (show 2 ≤ Y by omega) (show 2 ≤ X by omega)
+  rw[←normalized_swap13_231 b B X Y z,←normalized_swap13_231 b B X Y Z] at H3
+  have E1:=normalized_eq231 a b B x y z (by omega) (by omega) (by omega) h1
+  have E2:=normalized_eq231 a b B X Y Z (by omega) (by omega) (by omega) h2
+  have H:=H1.trans_le (H2.trans H3)
+  rw[E1,E2] at H
+  exact (lt_irrefl _ H)
+
+private theorem cubic_neg_location231 {a b c t:ℤ} (hab:a < b)(hbc:b < c)
+    (h:(t-a)*(t-b)*(t-c) < 0) : t < a ∨ b < t ∧ t < c := by
+  by_cases hA:t < a
+  · exact Or.inl hA
+  · right
+    have htA:0 ≤ t-a:=by omega
+    constructor
+    · by_contra! hB
+      have H:=mul_nonneg_of_nonpos_of_nonpos (show t-b ≤ 0 by omega) (show t-c ≤ 0 by omega)
+      have J:=mul_nonneg htA H
+      nlinarith only[h,J]
+    · by_contra! hC
+      have H:=mul_nonneg (mul_nonneg htA (show 0 ≤ t-b by omega)) (show 0 ≤ t-c by omega)
+      linarith only[h,H]
+
+private theorem cubic_pos_location231 {a b c t:ℤ} (hab:a < b)(hbc:b < c)
+    (h:0<(t-a)*(t-b)*(t-c)) : a < t ∧ t < b ∨ c < t := by
+  by_cases hC:c < t
+  · exact Or.inr hC
+  · left
+    have htC:t-c ≤ 0:=by omega
+    constructor
+    · by_contra! hA
+      have H:=mul_nonneg_of_nonpos_of_nonpos (show t-a ≤ 0 by omega) (show t-b ≤ 0 by omega)
+      have J:=mul_nonpos_of_nonneg_of_nonpos H htC
+      linarith only[h,J]
+    · by_contra! hB
+      have H:=mul_nonneg (show 0 ≤ t-a by omega) (show 0 ≤ t-b by omega)
+      have J:=mul_nonpos_of_nonneg_of_nonpos H htC
+      linarith only[h,J]
+
+private theorem cubic_root231 {a b c t:ℤ} (h:(t-a)*(t-b)*(t-c)=0) :
+    t=a ∨ t=b ∨ t=c := by
+  rcases mul_eq_zero.mp h with h|h
+  · rcases mul_eq_zero.mp h with h|h <;> omega
+  · omega
+
+/-- Two ordered positive integral completions of the same two
+moments cannot be ordered coordinatewise. More strongly, if the
+second product is larger, its least and greatest root increase
+while its middle root decreases, with both middle roots between
+the two extremes. This follows by comparing their monic cubics. -/
+theorem triple_interlace231 (a b d g B C x y z X Y Z:ℤ)
+    (hx:3 ≤ x)(hxy:x < y)(hyz:y < z)
+    (hX:3 ≤ X)(hXY:X < Y)(hYZ:Y < Z)
+    (ha0:0 < a)(ha:a < b)(hg0:0 < g)(hd:g < d)
+    (hB0:0 < B)(hB:B < b)(hC0:0 < C)(hC:C < g)
+    (hPhi:a*(x*y*z)=b*((x-1)*(y-1)*(z-1))+B)
+    (hSig:g*((x+1)*(y+1)*(z+1))=d*(x*y*z)+C)
+    (hPhi':a*(X*Y*Z)=b*((X-1)*(Y-1)*(Z-1))+B)
+    (hSig':g*((X+1)*(Y+1)*(Z+1))=d*(X*Y*Z)+C) :
+    (x*y*z < X*Y*Z → x < X ∧ Y < y ∧ z < Z) ∧
+    (x*y*z=X*Y*Z → x=X ∧ y=Y ∧ z=Z) := by
+  let e:=b*d+g*a-2*b*g
+  let h:=b*d-g*a
+  let c:=2*b*g
+  let v:=b*C+g*B-c
+  let L(t:ℤ):=e*t^2-h*t+c
+  let f(t:ℤ):=(t-x)*(t-y)*(t-z)
+  let F(t:ℤ):=(t-X)*(t-Y)*(t-Z)
+  have hb:0 < b:=by omega
+  have hc:0 < c:=by dsimp[c];positivity
+  have hS:c*(x+y+z)=e*(x*y*z)+b*C-g*B:=by
+    dsimp[c,e];linear_combination -g*hPhi+b*hSig
+  have hT:c*(x*y+x*z+y*z)=h*(x*y*z)+v:=by
+    dsimp[c,h,v];linear_combination g*hPhi+b*hSig
+  have hS':c*(X+Y+Z)=e*(X*Y*Z)+b*C-g*B:=by
+    dsimp[c,e];linear_combination -g*hPhi'+b*hSig'
+  have hT':c*(X*Y+X*Z+Y*Z)=h*(X*Y*Z)+v:=by
+    dsimp[c,h,v];linear_combination g*hPhi'+b*hSig'
+  have hDiff(t:ℤ):c*F t-c*f t=-(X*Y*Z-x*y*z)*L t:=by
+    dsimp[f,F,L]
+    linear_combination -t^2*(hS'-hS)+t*(hT'-hT)
+  have hOne:=triple_tail205 a b d g B C x y z hx hxy hyz ha0 ha hg0 hd
+    hB0 hB hC0 hC hPhi hSig
+  have hTwo:=triple_tail205 a b d g B C X Y Z hX hXY hYZ ha0 ha hg0 hd
+    hB0 hB hC0 hC hPhi' hSig'
+  have hLx:0 < L x:=hOne.2.2.2.2.1
+  have hLy:0 < L y:=hLx.trans hOne.2.2.2.2.2.2.2.2.2.1
+  have hLz:0 < L z:=hLy.trans hOne.2.2.2.2.2.2.2.2.2.2.1
+  have hLX:0 < L X:=hTwo.2.2.2.2.1
+  constructor
+  · intro hP
+    have hNeg(t:ℤ)(ht:f t=0)(hL:0 < L t):F t < 0:=by
+      have E:=hDiff t
+      rw[ht,mul_zero,sub_zero] at E
+      have H:=mul_pos (sub_pos.mpr hP) hL
+      by_contra! hn
+      have J:=mul_nonneg hc.le hn
+      linarith only[E,H,J]
+    have hPos(t:ℤ)(ht:F t=0)(hL:0 < L t):0 < f t:=by
+      have E:=hDiff t
+      rw[ht,mul_zero,zero_sub] at E
+      have H:=mul_pos (sub_pos.mpr hP) hL
+      by_contra! hn
+      have J:=mul_nonpos_of_nonneg_of_nonpos hc.le hn
+      linarith only[E,H,J]
+    have hXloc:=cubic_pos_location231 hxy hyz (hPos X (by simp[F]) hLX)
+    have hYloc:=cubic_neg_location231 hXY hYZ (hNeg y (by simp[f]) hLy)
+    have hZloc:=cubic_neg_location231 hXY hYZ (hNeg z (by simp[f]) hLz)
+    have hXinner:x < X ∧ X < y:=by
+      rcases hXloc with I|I
+      · exact I
+      · exfalso
+        exact triple_antichain231 hB0 hB (by omega) (by omega) (by omega)
+          (by omega:x < X) (by omega:y ≤ Y) (by omega:z ≤ Z) hPhi hPhi'
+    have hYinner:Y < y ∧ y < Z:=hYloc.resolve_left (by omega)
+    have hZinner:Y < z ∧ z < Z:=hZloc.resolve_left (by omega)
+    exact ⟨hXinner.1,hYinner.1,hZinner.2⟩
+  · intro hP
+    have hEq(t:ℤ):F t=f t:=by
+      have E:=hDiff t
+      rw[hP,sub_self,neg_zero,zero_mul] at E
+      have H:c*(F t-f t)=0:=by linear_combination E
+      exact sub_eq_zero.mp ((mul_eq_zero.mp H).resolve_left hc.ne')
+    have h1:=cubic_root231 (show F x=0 by rw[hEq];simp[f])
+    have h2:=cubic_root231 (show f X=0 by rw[←hEq];simp[F])
+    have hXX:x=X:=by rcases h1 with I|I|I <;> rcases h2 with J|J|J <;> omega
+    have h3:=cubic_root231 (show F y=0 by rw[hEq];simp[f])
+    have h4:=cubic_root231 (show f Y=0 by rw[←hEq];simp[F])
+    have hYY:y=Y:=by rcases h3 with I|I|I <;> rcases h4 with J|J|J <;> omega
+    have h5:=cubic_root231 (show F z=0 by rw[hEq];simp[f])
+    exact ⟨hXX,hYY,by rcases h5 with I|I|I <;> omega⟩
+
+/-- The gap in products of two completions must pay the entire
+normalized predecessor and successor lattice, not just differences
+of the original linear equations. Any common modulus on predecessor
+or successor factors can be put into these divisibilities. -/
+theorem triple_product_lattice231 (a b d g B C x y z X Y Z M N:ℤ)
+    (hPhi:a*(x*y*z)=b*((x-1)*(y-1)*(z-1))+B)
+    (hSig:g*((x+1)*(y+1)*(z+1))=d*(x*y*z)+C)
+    (hPhi':a*(X*Y*Z)=b*((X-1)*(Y-1)*(Z-1))+B)
+    (hSig':g*((X+1)*(Y+1)*(Z+1))=d*(X*Y*Z)+C)
+    (hM:M∣(x-1)*(y-1)*(z-1))(hM':M∣(X-1)*(Y-1)*(Z-1))
+    (hN:N∣(x+1)*(y+1)*(z+1))(hN':N∣(X+1)*(Y+1)*(Z+1)) :
+    b*M∣B*(X*Y*Z-x*y*z) ∧ g*N∣C*(X*Y*Z-x*y*z) := by
+  obtain ⟨f,hf⟩:=hM
+  obtain ⟨F,hF⟩:=hM'
+  obtain ⟨u,hu⟩:=hN
+  obtain ⟨U,hU⟩:=hN'
+  rw[hf] at hPhi
+  rw[hF] at hPhi'
+  rw[hu] at hSig
+  rw[hU] at hSig'
+  constructor
+  · refine ⟨F*(x*y*z)-f*(X*Y*Z),?_⟩
+    linear_combination -(X*Y*Z)*hPhi+(x*y*z)*hPhi'
+  · refine ⟨u*(X*Y*Z)-U*(x*y*z),?_⟩
+    linear_combination -(X*Y*Z)*hSig+(x*y*z)*hSig'
+
+
+
+/-- For cofactor primes 1 modulo 6 the common predecessor modulus
+is 216 and the common successor modulus is 8. The nonzero lattice
+gap gives effective product separation for every pair of completions. -/
+theorem triple_mod6_separation231 (a b d g B C x y z X Y Z:ℤ)
+    (hb:0 < b)(hg:0 < g)(hB:0 < B)(hC:0 < C)
+    (hP:x*y*z < X*Y*Z)
+    (hPhi:a*(x*y*z)=b*((x-1)*(y-1)*(z-1))+B)
+    (hSig:g*((x+1)*(y+1)*(z+1))=d*(x*y*z)+C)
+    (hPhi':a*(X*Y*Z)=b*((X-1)*(Y-1)*(Z-1))+B)
+    (hSig':g*((X+1)*(Y+1)*(Z+1))=d*(X*Y*Z)+C)
+    (hx:6∣x-1)(hy:6∣y-1)(hz:6∣z-1)
+    (hX:6∣X-1)(hY:6∣Y-1)(hZ:6∣Z-1) :
+    216*b∣B*(X*Y*Z-x*y*z) ∧ 8*g∣C*(X*Y*Z-x*y*z) ∧
+    216*b ≤ B*(X*Y*Z-x*y*z) ∧ 8*g ≤ C*(X*Y*Z-x*y*z) := by
+  have pred (i j k:ℤ) (hi:6∣i-1)(hj:6∣j-1)(hk:6∣k-1) :
+      216∣(i-1)*(j-1)*(k-1) := by
+    have H:=mul_dvd_mul (mul_dvd_mul hi hj) hk
+    norm_num at H
+    exact H
+  have succ_two (i:ℤ)(hi:6∣i-1):2∣i+1:=by
+    obtain ⟨w,hw⟩:=hi
+    exact ⟨3*w+1,by omega⟩
+  have succ (i j k:ℤ) (hi:6∣i-1)(hj:6∣j-1)(hk:6∣k-1) :
+      8∣(i+1)*(j+1)*(k+1) := by
+    have H:=mul_dvd_mul (mul_dvd_mul (succ_two i hi) (succ_two j hj)) (succ_two k hk)
+    norm_num at H
+    exact H
+  obtain ⟨h1,h2⟩:=triple_product_lattice231 a b d g B C x y z X Y Z 216 8
+    hPhi hSig hPhi' hSig' (pred x y z hx hy hz) (pred X Y Z hX hY hZ)
+    (succ x y z hx hy hz) (succ X Y Z hX hY hZ)
+  rw[mul_comm b 216] at h1
+  rw[mul_comm g 8] at h2
+  have hD:0 < X*Y*Z-x*y*z:=by omega
+  have h1P:0 < B*(X*Y*Z-x*y*z):=mul_pos hB hD
+  have h2P:0 < C*(X*Y*Z-x*y*z):=mul_pos hC hD
+  exact ⟨h1,h2,Int.le_of_dvd h1P h1,Int.le_of_dvd h2P h2⟩
+
+/-- Distinct prime triples can share the two moments in general.
+This explicit example warns against claiming generic uniqueness. -/
+theorem triple_nonunique_example231 :
+    (11:ℕ).Prime ∧ (41:ℕ).Prime ∧ (43:ℕ).Prime ∧
+      (13:ℕ).Prime ∧ (17:ℕ).Prime ∧ (353:ℕ).Prime ∧
+      let b:ℤ:=58620
+      let g:ℤ:=58620
+      let B:ℤ:=38112
+      let C:ℤ:=5544
+      let a:ℤ:=50784
+      let d:ℤ:=67032
+      a*(11*41*43)=b*(10*40*42)+B ∧
+      g*(12*42*44)=d*(11*41*43)+C ∧
+      a*(13*17*353)=b*(12*16*352)+B ∧
+      g*(14*18*354)=d*(13*17*353)+C := by
+  norm_num
+
+
+/-- In the actual congruence class 1 modulo 6, increasing the
+product shrinks the gap between the two least primes by at least 12
+and increases the largest prime by at least 6. In particular a
+candidate whose first gap is 6 or 12 cannot have a successor in
+product order with the same prefix. -/
+theorem interlace_mod6_gap231 (x y z X Y Z:ℤ)
+    (h1:x < X)(h2:X < Y)(h3:Y < y)(h4:z < Z)
+    (hx:6∣x-1)(hy:6∣y-1)(hz:6∣z-1)
+    (hX:6∣X-1)(hY:6∣Y-1)(hZ:6∣Z-1) :
+    12+(Y-X) ≤ y-x ∧ 6+z ≤ Z ∧ 18 ≤ y-x := by
+  obtain ⟨i,hi⟩:=hx
+  obtain ⟨j,hj⟩:=hy
+  obtain ⟨k,hk⟩:=hz
+  obtain ⟨I,hI⟩:=hX
+  obtain ⟨J,hJ⟩:=hY
+  obtain ⟨K,hK⟩:=hZ
+  omega
+
+/-- A fixed prefix carries the comparison constraint for every
+other candidate triple. -/
+private def TripleSearch231 (S:Finset ℕ)(A β B D γ C:ℕ):Prop :=
+  ∀ (V:Finset ℕ)(x y z:ℕ),V⊆S → 3 ≤ x → x < y → y < z →
+    S\V={x,y,z} →
+    let a:ℤ:=(A*pProd174 V:ℕ)
+    let b:ℤ:=(β*pMinus174 V:ℕ)
+    let d:ℤ:=(D*pProd174 V:ℕ)
+    let g:ℤ:=(γ*pPlus174 V:ℕ)
+    let P:ℤ:=(x:ℤ)*y*z
+    ∀ X Y Z:ℤ,3 ≤ X → X < Y → Y < Z →
+      a*(X*Y*Z)=b*((X-1)*(Y-1)*(Z-1))+B →
+      g*((X+1)*(Y+1)*(Z+1))=d*(X*Y*Z)+C →
+      ((P < X*Y*Z → (x:ℤ) < X ∧ Y < (y:ℤ) ∧ (z:ℤ) < Z) ∧
+        (P=X*Y*Z → (x:ℤ)=X ∧ (y:ℤ)=Y ∧ (z:ℤ)=Z) ∧
+        (X*Y*Z < P → X < (x:ℤ) ∧ (y:ℤ) < Y ∧ Z < (z:ℤ))) ∧
+      ∀ M N:ℤ,M∣((x:ℤ)-1)*((y:ℤ)-1)*((z:ℤ)-1) →
+        M∣(X-1)*(Y-1)*(Z-1) →
+        N∣((x:ℤ)+1)*((y:ℤ)+1)*((z:ℤ)+1) →
+        N∣(X+1)*(Y+1)*(Z+1) →
+        b*M∣(B:ℤ)*(X*Y*Z-P) ∧ g*N∣(C:ℤ)*(X*Y*Z-P)
+
+private theorem triple_search_rules231 (S : Finset ℕ) (A β B D γ C : ℕ)
+    (h : ∀ t∈S,2 ≤ t) (hA : 0 < A) (hB0 : 0 < B) (hBβ : B < β)
+    (hC0 : 0 < C) (hC : C < γ)
+    (hPhi : A*pProd174 S=β*pMinus174 S+B)
+    (hSig : γ*pPlus174 S=D*pProd174 S+C) :
+    TripleSearch231 S A β B D γ C := by
+  intro V x y z hV hx hxy hyz hTriple
+  let W := S\V
+  have hUnion : V∪W=S := Finset.union_sdiff_of_subset hV
+  have hDis : Disjoint V W := Finset.disjoint_sdiff
+  have hxW : x∈W := by change x∈S\V;rw [hTriple];simp
+  have hW : W.Nonempty := ⟨x,hxW⟩
+  have hV2 : ∀ t∈V,2 ≤ t := fun t ht=>h t (hV ht)
+  have hW2 : ∀ t∈W,2 ≤ t := fun t ht=>h t ((Finset.mem_sdiff.mp ht).1)
+  obtain ⟨hP,hF,hG,_,_⟩ := prod_pos174 V hV2
+  have hProd : pProd174 S=pProd174 V*pProd174 W := by
+    calc
+      _=pProd174 (V∪W):=congrArg pProd174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hMinus : pMinus174 S=pMinus174 V*pMinus174 W := by
+    calc
+      _=pMinus174 (V∪W):=congrArg pMinus174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hPlus : pPlus174 S=pPlus174 V*pPlus174 W := by
+    calc
+      _=pPlus174 (V∪W):=congrArg pPlus174 hUnion.symm
+      _=_:=Finset.prod_union hDis
+  have hPhi' : A*pProd174 V*pProd174 W=β*pMinus174 V*pMinus174 W+B := by
+    rw [hProd,hMinus] at hPhi
+    nlinarith only [hPhi]
+  have hSig' : γ*pPlus174 V*pPlus174 W=D*pProd174 V*pProd174 W+C := by
+    rw [hProd,hPlus] at hSig
+    nlinarith only [hSig]
+  have ha := prefix_phi174 W A β B _ _ hW2 hW hF hBβ hPhi'
+  have hd := prefix_sigma174 W D γ C _ _ hW2 hW hG hC hSig'
+  have hB' : B < β*pMinus174 V := hBβ.trans_le (by simpa using Nat.mul_le_mul_left β hF)
+  have hC' : C < γ*pPlus174 V := hC.trans_le (by simpa using Nat.mul_le_mul_left γ hG)
+  have hxny : x≠y := hxy.ne
+  have hxnz : x≠z := (hxy.trans hyz).ne
+  have hynz : y≠z := hyz.ne
+  have hxnot : x∉({y,z}:Finset ℕ) := by simp [hxny,hxnz]
+  have hynot : y∉({z}:Finset ℕ) := by simpa using hynz
+  change W={x,y,z} at hTriple
+  rw [hTriple] at hPhi' hSig'
+  simp only [pProd174,pMinus174,pPlus174,Finset.prod_insert hxnot,
+    Finset.prod_insert hynot,Finset.prod_singleton] at hPhi' hSig'
+  have hXP : 1 ≤ x := by omega
+  have hYP : 1 ≤ y := by omega
+  have hZP : 1 ≤ z := by omega
+  have hPhiN : A*pProd174 V*(x*y*z)=β*pMinus174 V*((x-1)*(y-1)*(z-1))+B := by
+    simpa only [pProd174,pMinus174,mul_assoc] using hPhi'
+  have hSigN : γ*pPlus174 V*((x+1)*(y+1)*(z+1))=D*pProd174 V*(x*y*z)+C := by
+    simpa only [pProd174,pPlus174,mul_assoc] using hSig'
+  zify [hXP,hYP,hZP] at hPhiN hSigN
+
+  have ha0I : (0:ℤ) < ((A*pProd174 V:ℕ):ℤ) := by
+    exact_mod_cast Nat.mul_pos hA hP
+  have haI : ((A*pProd174 V:ℕ):ℤ) < ((β*pMinus174 V:ℕ):ℤ) := by exact_mod_cast ha
+  have hg0I : (0:ℤ) < ((γ*pPlus174 V:ℕ):ℤ) := by
+    exact_mod_cast Nat.mul_pos (by omega:0<γ) hG
+  have hdI : ((γ*pPlus174 V:ℕ):ℤ) < ((D*pProd174 V:ℕ):ℤ) := by exact_mod_cast hd
+  have hBI : ((B:ℕ):ℤ) < ((β*pMinus174 V:ℕ):ℤ) := by exact_mod_cast hB'
+  have hCI : ((C:ℕ):ℤ) < ((γ*pPlus174 V:ℕ):ℤ) := by exact_mod_cast hC'
+  have hPhiI : ((A*pProd174 V:ℕ):ℤ)*((x:ℤ)*y*z)=
+      ((β*pMinus174 V:ℕ):ℤ)*(((x:ℤ)-1)*((y:ℤ)-1)*((z:ℤ)-1))+B := by
+    push_cast
+    exact hPhiN
+  have hSigI : ((γ*pPlus174 V:ℕ):ℤ)*(((x:ℤ)+1)*((y:ℤ)+1)*((z:ℤ)+1))=
+      ((D*pProd174 V:ℕ):ℤ)*((x:ℤ)*y*z)+C := by
+    push_cast
+    exact hSigN
+  dsimp only
+  intro X Y Z hX hXY hYZ hPh hSi
+  have hForward := triple_interlace231 _ _ _ _ _ _ _ _ _ X Y Z
+    (by exact_mod_cast hx) (by exact_mod_cast hxy) (by exact_mod_cast hyz)
+    hX hXY hYZ ha0I haI hg0I hdI (by exact_mod_cast hB0) hBI
+    (by exact_mod_cast hC0) hCI hPhiI hSigI hPh hSi
+  have hBackward := triple_interlace231 _ _ _ _ _ _ X Y Z _ _ _
+    hX hXY hYZ (by exact_mod_cast hx) (by exact_mod_cast hxy) (by exact_mod_cast hyz)
+    ha0I haI hg0I hdI (by exact_mod_cast hB0) hBI
+    (by exact_mod_cast hC0) hCI hPh hSi hPhiI hSigI
+  refine ⟨⟨hForward.1,hForward.2,hBackward.1⟩,?_⟩
+  intro M N hM hM' hN hN'
+  exact triple_product_lattice231 _ _ _ _ _ _ _ _ _ _ _ _ M N
+    hPhiI hSigI hPh hSi hM hM' hN hN'
+
 /-- All two-prime tails satisfy the exact reconstruction certificate. -/
 theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
     (hp:p.Prime)(hq:q.Prime)(hrp:r < p)(hpq:p < q)(hR:4096≤r)
@@ -3241,6 +3655,8 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
       BaseRules211 m.primeFactors r p q B ∧ PrefixRules213 m.primeFactors r p q B ∧
       MaximalRules215 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) ∧
+      TripleSearch231 m.primeFactors ((r-1)*(p*q)) (beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (gamma154 r p q) (sigmaCarrier154 r) := by
   obtain ⟨B,hB,hBr,hBM,_,hP,hS⟩:=broad_carrier158 hr hs hrs hR hp hq hrp hpq hm hcp hcq hU hab hPhi hSig
   have hm0:m≠0:=by omega
@@ -3273,7 +3689,9 @@ theorem reconstruct175 {u r s p q m:ℕ}(hr:r.Prime)(hs:s.Prime)(hrs:r≠s)
   exact ⟨B,hB,hBr,hBM,tail_rules175 _ _ _ _ _ _ _ hTwo hB (hBr.trans_le hβr) (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq,
     hTriple,base_rules211 hr hs hrs hp hq hpq.ne hR hm0 he hcp hcq hU hab hPhi hB hBr,
     prefix_rules213 hR hp hq hrp hpq hm0 hcp hcq he hB hBr hBM hP hS,
-    maximal_rules215 _ _ _ _ _ _ _ hTriple⟩
+    maximal_rules215 _ _ _ _ _ _ _ hTriple,
+    triple_search_rules231 _ _ _ _ _ _ _ hTwo (Nat.mul_pos (by omega) (Nat.mul_pos hp.pos hq.pos)) hB (hBr.trans_le hβr)
+      (sigmaCarrier_bound156 hR).1 hCγ hPhiEq hSigmaEq⟩
 
 end Pair78
 namespace OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
@@ -3311,6 +3729,8 @@ def H2 : Prop :=
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
       Pair78.BaseRules211 m.primeFactors r p q B ∧ Pair78.PrefixRules213 m.primeFactors r p q B ∧
       Pair78.MaximalRules215 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
+        ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
+      Pair78.TripleSearch231 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r)) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
@@ -3322,9 +3742,9 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
     have hm8:=Pair78.cofactor_size158 hm0 he hCard
     have hm:1 < m:=by omega
     have hab':u+6=r^2*s:=by simpa[hj1,hd1] using hab
-    obtain ⟨B,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
+    obtain ⟨B,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax,hSearch⟩:=Pair78.reconstruct175 hr hs hrs hp hq hrp hpq hR hm he hcp hcq hU hab' hphi hsig
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hRules,hTriple,hBase,hPrefix,hMax,hSearch⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R95
