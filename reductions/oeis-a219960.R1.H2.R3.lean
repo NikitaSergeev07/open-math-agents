@@ -3,6 +3,7 @@ import Mathlib
 
 /-
 A219960: general near-square factor descent and exact carry return.
+R236: a second consecutive no-new-prime image is three-full, and a third additionally forbids valuation exactly four. A surviving no-new step from any j-full source must have a prime (j+1)st power in its ceiling root; in particular a cube at the second step and a fourth power at the third. Multiplicative exponent representation and exact integer counting give at most 42 floor(cube root N) double visits and 5 floor(cube root N) triple visits at height N; a no-new stretch below N has length at most 5 floor(cube root N)+3. No unconditional divergence or termination claim.
 Source: OEIS A219960, Carl R. White (2012). Credit @vince-gonzalez
 and @science-prince / #360984 for the accepted R1 and its finite
 small-start/strict-descent proof. The helpers below rederive these
@@ -3987,19 +3988,591 @@ private def OrbitPowerful230 (n : ℕ) : Prop :=
   ∀ N k, (visitSet226 n N k).card ≤ 6*Nat.sqrt (12*N/5)
 
 
+/-- A three-full integer has no prime divisor of valuation one or
+two. The stronger class also forbids valuation exactly four. -/
+private def fullThree236 (x:ℕ):Prop :=
+  0 < x ∧ ∀ p:ℕ,p.Prime → p∣x → p^3∣x
+
+private def fullNoFour236 (x:ℕ):Prop :=
+  fullThree236 x ∧ ∀ p:ℕ,p.Prime → p^4∣x → p^5∣x
+
+/-- At a positive no-new step whose input is powerful, every prime
+of the ceiling root divides the deficit at least squared. -/
+private theorem powerful_deficit236 {x m b:ℕ}
+    (hPow:powerful230 x)(hSum:x+b=m^2)(hG:g x=m*b)
+    (hNo:NoNewPrime212 x) :
+    ∀ p:ℕ,p.Prime → p∣m → p^2∣b := by
+  intro p hp hPm
+  have hY:p∣g x:=by rw[hG];exact dvd_mul_of_dvd_left hPm _
+  have hx2:=hPow.2 p hp (hNo p hp hY)
+  have hm2:=pow_dvd_pow_of_dvd hPm 2
+  rw[←hSum] at hm2
+  exact (Nat.dvd_add_iff_right hx2).mpr hm2
+
+/-- The second consecutive no-new image is three-full, not merely
+powerful. Squares of root primes must divide the deficit. -/
+theorem powerful_step_three236 {x:ℕ}
+    (hPow:powerful230 x)(hg:0 < g x)(hNo:NoNewPrime212 x):
+    fullThree236 (g x) := by
+  obtain ⟨hm,hb,hmM,hcap,hSum,hG⟩:=shell_count_data226
+    (M:=x+1) (show x≤(x+1)^2 by nlinarith) hg
+  refine ⟨hg,?_⟩
+  intro p hp hP
+  rw[hG] at hP ⊢
+  have hmP:p∣csqrt x:=by
+    rcases hp.dvd_mul.mp hP with H|H
+    · exact H
+    · exact ((no_new_prime_iff212 hSum hG).mp hNo p hp).mpr H
+  have hbP:=powerful_deficit236 hPow hSum hG hNo p hp hmP
+  rw[show p^3=p*p^2 by ring]
+  exact mul_dvd_mul hmP hbP
+
+/-- A positive no-new step from a j-full source cannot survive
+if its ceiling root has no prime of valuation at least j+1.
+For each p^k dividing the root, k≤j gives p^k dividing both
+the source and the squared root, hence the deficit. The root
+divides the deficit, which must then equal the root. -/
+theorem full_root_terminal236 {x:ℕ}(j:ℕ)
+    (hx:0 < x)(hFull:∀ p:ℕ,p.Prime → p∣x → p^j∣x)
+    (hg:0 < g x)(hNo:NoNewPrime212 x)
+    (hCF:∀ p:ℕ,p.Prime → ¬p^(j+1)∣csqrt x) :
+    g (g x)=0 := by
+  obtain ⟨hm,hb,hmM,hcap,hSum,hG⟩:=shell_count_data226
+    (M:=x+1) (show x≤(x+1)^2 by nlinarith) hg
+  let m:=csqrt x
+  let b:=m^2-x
+  have hbD:m∣b:=by
+    apply (Nat.dvd_iff_prime_pow_dvd_dvd b m).mpr
+    intro p k hp hPk
+    by_cases hk:k=0
+    · simp [hk]
+    have hK:k≤j:=by
+      by_contra! H
+      exact hCF p hp ((Nat.pow_dvd_pow p (by omega:j+1≤k)).trans hPk)
+    have hPM:p∣m:=by
+      have H: p^1∣p^k:=Nat.pow_dvd_pow p (by omega)
+      simpa only[pow_one] using H.trans hPk
+    have hY:p∣g x:=by rw[hG];exact dvd_mul_of_dvd_left hPM _
+    have hXk:p^k∣x:=(Nat.pow_dvd_pow p hK).trans (hFull p hp (hNo p hp hY))
+    have hMk:p^k∣m^2:=by rw[pow_two];exact dvd_mul_of_dvd_left hPk _
+    change x+b=m^2 at hSum
+    rw[←hSum] at hMk
+    exact (Nat.dvd_add_iff_right hXk).mpr hMk
+  obtain ⟨t,ht⟩:=hbD
+  have ht1:t=1:=by
+    by_contra hh
+    by_cases h0:t=0
+    · simp[h0] at ht
+      change 0 < b at hb
+      omega
+    · have hJ:2≤t:=by omega
+      have H:=Nat.mul_le_mul_left m hJ
+      change 0 < m at hm
+      have hLo:(m-1)^2 < x:=(csqrt_bounds x).2 hx
+      have hShell:m^2=(m-1)^2+(2*m-1):=by
+        zify[show 1 ≤ m by omega,show 1 ≤ 2*m by omega]
+        ring
+      change x+b=m^2 at hSum
+      omega
+  have hEq:b=m:=by rw[ht,ht1,mul_one]
+  change g x=m*b at hG
+  rw[hG,hEq,←pow_two,g_sq]
+
+/-- At a no-new step from a three-full source, valuation four
+cannot occur in the image. If the root valuation is one, the
+deficit valuation is exactly two; otherwise it is at least three. -/
+theorem three_full_step_no_four236 {x:ℕ}
+    (hFull:fullThree236 x)(hg:0 < g x)(hNo:NoNewPrime212 x):
+    fullNoFour236 (g x) := by
+  have hPow:powerful230 x:=⟨hFull.1,fun p hp hx=>
+    (Nat.pow_dvd_pow p (by decide:2≤3)).trans (hFull.2 p hp hx)⟩
+  refine ⟨powerful_step_three236 hPow hg hNo,?_⟩
+  obtain ⟨hm,hb,hmM,hcap,hSum,hG⟩:=shell_count_data226
+    (M:=x+1) (show x≤(x+1)^2 by nlinarith) hg
+  let m:=csqrt x
+  let b:=m^2-x
+  intro p hp h4
+  have hY:p∣g x:=by
+    simpa only[pow_one] using (Nat.pow_dvd_pow p (by decide:1≤4)).trans h4
+  have hx3:=hFull.2 p hp (hNo p hp hY)
+  have hmP:p∣m:=by
+    have H:=hY
+    rw[hG] at H
+    rcases hp.dvd_mul.mp H with H|H
+    · exact H
+    · exact ((no_new_prime_iff212 hSum hG).mp hNo p hp).mpr H
+  have hm0:m≠0:=by change 0 < m at hm;omega
+  have hb0:b≠0:=by change 0 < b at hb;omega
+  have hm2:p^2∣m:=by
+    by_contra hNot
+    have hM1:1≤ m.factorization p:=(hp.dvd_iff_one_le_factorization hm0).mp hmP
+    have hM2:¬2≤ m.factorization p:=fun H=>hNot ((hp.pow_dvd_iff_le_factorization hm0).mpr H)
+    have hM:m.factorization p=1:=by omega
+    have J:=h4
+    change g x=m*b at hG
+    rw[hG] at J
+    have hL:4≤(m*b).factorization p:=(hp.pow_dvd_iff_le_factorization (mul_ne_zero hm0 hb0)).mp J
+    rw[Nat.factorization_mul hm0 hb0,Finsupp.add_apply,hM] at hL
+    have hb3:p^3∣b:=(hp.pow_dvd_iff_le_factorization hb0).mpr (by omega)
+    have H := Nat.dvd_add hx3 hb3
+    change x+b=m^2 at hSum
+    rw[hSum] at H
+    have hVal:3≤(m^2).factorization p:=(hp.pow_dvd_iff_le_factorization (pow_ne_zero _ hm0)).mp H
+    rw[Nat.factorization_pow,Finsupp.smul_apply,smul_eq_mul,hM] at hVal
+    omega
+  have hm3:p^3∣m^2:=by
+    exact (Nat.pow_dvd_pow p (by decide:3≤4)).trans (by simpa only[←pow_mul] using pow_dvd_pow_of_dvd hm2 2)
+  change x+b=m^2 at hSum
+  rw[←hSum] at hm3
+  have hb3:p^3∣b:=(Nat.dvd_add_iff_right hx3).mpr hm3
+  change g x=m*b at hG
+  rw[hG,show p^5=p^2*p^3 by ring]
+  exact mul_dvd_mul hm2 hb3
+
+/-- Assemble a multiplicative representation from the prime
+factorization exponent representations; no uniqueness is required. -/
+private theorem exponent_rep236 (e f x:ℕ) (hx:0 < x)
+    (h:∀ p:ℕ,p.Prime → p∣x →
+      ∃ i j k:ℕ,x.factorization p=3*i+e*j+f*k) :
+    ∃ a b c:ℕ,0 < a ∧ 0 < b ∧ 0 < c ∧ x=a^3*b^e*c^f := by
+  revert hx h
+  induction x using Nat.recOnPrimeCoprime with
+  | zero =>
+    omega
+  | prime_pow p n hp =>
+    intro hx h
+    by_cases hn:n=0
+    · exact ⟨1,1,1,by decide,by decide,by decide,by simp[hn]⟩
+    have hpD:p∣p^n:=dvd_pow_self p hn
+    obtain ⟨i,j,k,hEq⟩:=h p hp hpD
+    rw[Nat.factorization_pow_self hp] at hEq
+    refine ⟨p^i,p^j,p^k,pow_pos hp.pos _,pow_pos hp.pos _,pow_pos hp.pos _,?_⟩
+    rw[hEq,pow_add,pow_add,←pow_mul,←pow_mul,←pow_mul]
+    rw[mul_comm 3 i,mul_comm e j,mul_comm f k]
+  | coprime a b ha hb hcop ihA ihB =>
+    intro hx h
+    have ha0:a≠0:=by omega
+    have hb0:b≠0:=by omega
+    have hA:∀ p:ℕ,p.Prime → p∣a → ∃ i j k:ℕ,a.factorization p=3*i+e*j+f*k:=by
+      intro p hp hpd
+      have hnd:¬p∣b:=fun H=>(Nat.not_coprime_of_dvd_of_dvd hp.one_lt hpd H) hcop
+      obtain ⟨i,j,k,hEq⟩:=h p hp (dvd_mul_of_dvd_left hpd _)
+      rw[Nat.factorization_mul ha0 hb0,Finsupp.add_apply,
+        Nat.factorization_eq_zero_of_not_dvd hnd,add_zero] at hEq
+      exact ⟨i,j,k,hEq⟩
+    have hB:∀ p:ℕ,p.Prime → p∣b → ∃ i j k:ℕ,b.factorization p=3*i+e*j+f*k:=by
+      intro p hp hpd
+      have hnd:¬p∣a:=fun H=>(Nat.not_coprime_of_dvd_of_dvd hp.one_lt H hpd) hcop
+      obtain ⟨i,j,k,hEq⟩:=h p hp (dvd_mul_of_dvd_right hpd _)
+      rw[Nat.factorization_mul ha0 hb0,Finsupp.add_apply,
+        Nat.factorization_eq_zero_of_not_dvd hnd,zero_add] at hEq
+      exact ⟨i,j,k,hEq⟩
+    obtain ⟨u,v,w,hu,hv,hw,hU⟩:=ihA (by omega) hA
+    obtain ⟨X,Y,Z,hX,hY,hZ,hV⟩:=ihB (by omega) hB
+    refine ⟨u*X,v*Y,w*Z,Nat.mul_pos hu hX,Nat.mul_pos hv hY,Nat.mul_pos hw hZ,?_⟩
+    rw[hU,hV,mul_pow,mul_pow,mul_pow]
+    ring
+
+private theorem three_rep236 {x:ℕ}(h:fullThree236 x):
+    ∃ a b c:ℕ,0 < a ∧ 0 < b ∧ 0 < c ∧ x=a^3*b^4*c^5 := by
+  apply exponent_rep236 4 5 x h.1
+  intro p hp hP
+  have H := (hp.pow_dvd_iff_le_factorization h.1.ne').mp (h.2 p hp hP)
+  let k:=x.factorization p
+  change 3≤k at H
+  change ∃ i j l:ℕ,k=3*i+4*j+5*l
+  by_cases hm:k%3=0
+  · exact ⟨k/3,0,0,by omega⟩
+  by_cases hm':k%3=1
+  · exact ⟨(k-4)/3,1,0,by omega⟩
+  · exact ⟨(k-5)/3,0,1,by omega⟩
+
+private theorem nofour_rep236 {x:ℕ}(h:fullNoFour236 x):
+    ∃ a b c:ℕ,0 < a ∧ 0 < b ∧ 0 < c ∧ x=a^3*b^5*c^7 := by
+  apply exponent_rep236 5 7 x h.1.1
+  intro p hp hP
+  have H := (hp.pow_dvd_iff_le_factorization h.1.1.ne').mp (h.1.2 p hp hP)
+  let k:=x.factorization p
+  change 3≤k at H
+  have hNe:k≠4:=by
+    intro E
+    have h4:p^4∣x:=(hp.pow_dvd_iff_le_factorization h.1.1.ne').mpr (by change 4≤k;omega)
+    have h5:5≤x.factorization p:=(hp.pow_dvd_iff_le_factorization h.1.1.ne').mp (h.2 p hp h4)
+    change 5≤k at h5
+    omega
+  change ∃ i j l:ℕ,k=3*i+5*j+7*l
+  by_cases hm:k%3=0
+  · exact ⟨k/3,0,0,by omega⟩
+  by_cases hm':k%3=1
+  · exact ⟨(k-7)/3,0,1,by omega⟩
+  · exact ⟨(k-5)/3,1,0,by omega⟩
+
+private def cubeRoot236 (N:ℕ):ℕ:=Nat.nthRoot 3 N
+
+private theorem cubeRoot_le236 {n N:ℕ}:n≤cubeRoot236 N ↔ n^3≤N :=
+  Nat.le_nthRoot_iff (by decide:3≠0)
+
+private theorem cubeRoot_scale236 (N c:ℕ)(hc:0 < c):
+    c*cubeRoot236 (N/c^3)≤cubeRoot236 N := by
+  apply cubeRoot_le236.mpr
+  rw[mul_pow]
+  have H:=cubeRoot_le236.mp (le_refl (cubeRoot236 (N/c^3)))
+  exact (Nat.mul_le_mul_left (c^3) H).trans (Nat.mul_div_le _ _)
+
+private def cubePairs236 (e N:ℕ):Finset (ℕ×ℕ) :=
+  ((Finset.range (N+1)) ×ˢ (Finset.range (N+1))).filter fun z=>
+    0 < z.1 ∧ 0 < z.2 ∧ z.1^3*z.2^e≤N
+
+private theorem cube_pair_mem236 {e N a b:ℕ}(he:1≤e):
+    (a,b)∈cubePairs236 e N ↔ 0 < a ∧ 0 < b ∧ a^3*b^e≤N := by
+  constructor
+  · intro H;exact (Finset.mem_filter.mp H).2
+  · rintro ⟨ha,hb,hP⟩
+    have hpA:a^3≤a^3*b^e:=by
+      have H:=Nat.mul_le_mul_left (a^3) (Nat.succ_le_of_lt (pow_pos hb e))
+      change a^3*1≤a^3*b^e at H
+      rwa[mul_one] at H
+    have hpB:b^e≤a^3*b^e:=by
+      have H:=Nat.mul_le_mul_right (b^e) (Nat.succ_le_of_lt (pow_pos ha 3))
+      change 1*b^e≤a^3*b^e at H
+      rwa[one_mul] at H
+    have ha3:a≤a^3:=by simpa only[pow_one] using Nat.pow_le_pow_right ha (by decide:1≤3)
+    have hbE:b≤b^e:=by simpa only[pow_one] using Nat.pow_le_pow_right hb he
+    have haN:a≤N:=ha3.trans (hpA.trans hP)
+    have hbN:b≤N:=hbE.trans (hpB.trans hP)
+    exact Finset.mem_filter.mpr ⟨Finset.mem_product.mpr
+      ⟨Finset.mem_range.mpr (by omega),Finset.mem_range.mpr (by omega)⟩,ha,hb,hP⟩
+
+private theorem cube_pair_small236 (e N d:ℕ)(he:1≤e):
+    ((cubePairs236 e N).filter fun z=>z.2 < d).card≤(d-1)*cubeRoot236 N := by
+  classical
+  calc
+    _≤((Finset.range (cubeRoot236 N)) ×ˢ (Finset.range (d-1))).card:=by
+      apply Finset.card_le_card_of_injOn (fun z:ℕ×ℕ=>(z.1-1,z.2-1))
+      · rintro ⟨a,b⟩ hZ
+        obtain ⟨hZ,hbd⟩:=Finset.mem_filter.mp hZ
+        obtain ⟨ha,hb,hP⟩:=(cube_pair_mem236 he).mp hZ
+        have hA:a^3≤N:=by
+          have H:=Nat.mul_le_mul_left (a^3) (Nat.succ_le_of_lt (pow_pos hb e))
+          change a^3*1≤a^3*b^e at H
+          rw[mul_one] at H
+          exact H.trans hP
+        have J:=cubeRoot_le236.mpr hA
+        change b < d at hbd
+        change (a-1,b-1)∈Finset.range (cubeRoot236 N) ×ˢ Finset.range (d-1)
+        exact Finset.mem_product.mpr ⟨Finset.mem_range.mpr (by omega),Finset.mem_range.mpr (by omega)⟩
+      · rintro ⟨a,b⟩ hA ⟨v,w⟩ hB hEq
+        obtain ⟨ha,hb,_⟩:=(cube_pair_mem236 he).mp (Finset.mem_filter.mp hA).1
+        obtain ⟨hv,hw,_⟩:=(cube_pair_mem236 he).mp (Finset.mem_filter.mp hB).1
+        simp only[Prod.mk.injEq] at hEq ⊢
+        exact ⟨by omega,by omega⟩
+    _=_:=by simp[Finset.card_product,mul_comm]
+
+private theorem cube_pair_large236 (e N d c:ℕ)(he:1≤e)(hd:0 < d)(hc:0 < c)(hscale:c^3≤d^e):
+    ((cubePairs236 e N).filter fun z=>¬z.2 < d).card≤d*(cubePairs236 e (N/c^3)).card := by
+  classical
+  calc
+    _≤((cubePairs236 e (N/c^3)) ×ˢ Finset.range d).card:=by
+      apply Finset.card_le_card_of_injOn (fun z:ℕ×ℕ=>((z.1,z.2/d),z.2%d))
+      · rintro ⟨a,b⟩ hz
+        obtain ⟨hZ,hbd⟩:=Finset.mem_filter.mp hz
+        obtain ⟨ha,hb,hP⟩:=(cube_pair_mem236 he).mp hZ
+        have hB:0 < b/d:=Nat.div_pos (by omega) hd
+        have H:=Nat.mul_le_mul_left (a^3) (Nat.pow_le_pow_left (Nat.mul_div_le b d) e)
+        rw[mul_pow] at H
+        have I:=Nat.mul_le_mul_left (a^3*(b/d)^e) hscale
+        have J:(a^3*(b/d)^e)*(c^3)≤N:=by nlinarith only[H,hP,I]
+        have hDiv: a^3*(b/d)^e≤N/c^3:=(Nat.le_div_iff_mul_le (pow_pos hc 3)).mpr J
+        exact Finset.mem_product.mpr ⟨(cube_pair_mem236 he).mpr ⟨ha,hB,hDiv⟩,
+          Finset.mem_range.mpr (Nat.mod_lt _ hd)⟩
+      · rintro ⟨a,b⟩ _ ⟨v,w⟩ _ hEq
+        simp only[Prod.mk.injEq] at hEq ⊢
+        have H:=Nat.mod_add_div b d
+        have I:=Nat.mod_add_div w d
+        rw[hEq.1.2,hEq.2] at H
+        exact ⟨hEq.1.1,H.symm.trans I⟩
+    _=_:=by simp[Finset.card_product,mul_comm]
+
+private theorem cube_pair_zero236 (e:ℕ):cubePairs236 e 0=∅:=by
+  apply Finset.eq_empty_iff_forall_notMem.mpr
+  intro z hz
+  have H:=Finset.mem_filter.mp hz
+  have J:=Finset.mem_range.mp (Finset.mem_product.mp H.1).1
+  have P:=H.2.1
+  omega
+
+private theorem cube_pair_count236 (e d c K:ℕ)
+    (he:1≤e)(hd:2≤d)(hc:2≤c)(hscale:c^3≤d^e)
+    (hcoef:c*(d-1)+d*K≤c*K):
+    ∀ N:ℕ,(cubePairs236 e N).card≤K*cubeRoot236 N := by
+  intro N
+  induction N using Nat.strong_induction_on with
+  | h N ih =>
+    by_cases hN:N=0
+    · subst N
+      rw[cube_pair_zero236,Finset.card_empty]
+      exact Nat.zero_le _
+    have hc3:1 < c^3:=by
+      have H:(2:ℕ)^3≤c^3:=Nat.pow_le_pow_left hc _
+      omega
+    have hDiv:N/c^3 < N:=Nat.div_lt_self (by omega) hc3
+    have hS:=cube_pair_small236 e N d he
+    have hL:=cube_pair_large236 e N d c he (by omega) (by omega) hscale
+    have hI:=ih (N/c^3) hDiv
+    have hScale:=cubeRoot_scale236 N c (by omega)
+    have hPart:=Finset.card_filter_add_card_filter_not (s:=cubePairs236 e N) (fun z=>z.2 < d)
+    have hBound:(cubePairs236 e N).card≤(d-1)*cubeRoot236 N+d*(K*cubeRoot236 (N/c^3)):=by
+      have H:=Nat.mul_le_mul_left d hI
+      omega
+    have H:=Nat.mul_le_mul_left c hBound
+    have J:=Nat.mul_le_mul_left (d*K) hScale
+    have L:=Nat.mul_le_mul_right (cubeRoot236 N) hcoef
+    exact Nat.le_of_mul_le_mul_left (by nlinarith only[H,J,L]) (by omega:0 < c)
+
+private def cubeTriples236 (e f N:ℕ):Finset ((ℕ×ℕ)×ℕ) :=
+  ((cubePairs236 e N) ×ˢ (Finset.range (N+1))).filter fun z=>
+    0 < z.2 ∧ z.1.1^3*z.1.2^e*z.2^f≤N
+
+private theorem cube_triple_mem236 {e f N a b c:ℕ}(he:1≤e)(hf:1≤f):
+    ((a,b),c)∈cubeTriples236 e f N ↔ 0 < a ∧ 0 < b ∧ 0 < c ∧ a^3*b^e*c^f≤N := by
+  constructor
+  · intro H
+    obtain ⟨H,hc,hP⟩:=Finset.mem_filter.mp H
+    obtain ⟨ha,hb,_⟩:=(cube_pair_mem236 he).mp (Finset.mem_product.mp H).1
+    exact ⟨ha,hb,hc,hP⟩
+  · rintro ⟨ha,hb,hc,hP⟩
+    have H:=Nat.mul_le_mul_left (a^3*b^e) (Nat.succ_le_of_lt (pow_pos hc f))
+    change (a^3*b^e)*1≤a^3*b^e*c^f at H
+    rw[mul_one] at H
+    have I:=Nat.mul_le_mul_right (c^f) (Nat.succ_le_of_lt (Nat.mul_pos (pow_pos ha 3) (pow_pos hb e)))
+    change 1*c^f≤a^3*b^e*c^f at I
+    rw[one_mul] at I
+    have hCpow:c≤c^f:=by simpa only[pow_one] using Nat.pow_le_pow_right hc hf
+    have hC:c≤N:=hCpow.trans (I.trans hP)
+    exact Finset.mem_filter.mpr ⟨Finset.mem_product.mpr
+      ⟨(cube_pair_mem236 he).mpr ⟨ha,hb,H.trans hP⟩,Finset.mem_range.mpr (by omega)⟩,hc,hP⟩
+
+private theorem cube_triple_small236 (e f N d:ℕ):
+    ((cubeTriples236 e f N).filter fun z=>z.2 < d).card≤(d-1)*(cubePairs236 e N).card:=by
+  classical
+  calc
+    _≤((cubePairs236 e N) ×ˢ Finset.range (d-1)).card:=by
+      apply Finset.card_le_card_of_injOn (fun z:(ℕ×ℕ)×ℕ=>(z.1,z.2-1))
+      · intro z hz
+        obtain ⟨H,hD⟩:=Finset.mem_filter.mp hz
+        obtain ⟨H,hP,_⟩:=Finset.mem_filter.mp H
+        change (z.1,z.2-1) ∈ cubePairs236 e N ×ˢ Finset.range (d-1)
+        exact Finset.mem_product.mpr ⟨(Finset.mem_product.mp H).1,Finset.mem_range.mpr (by omega)⟩
+      · intro u hu v hv hEq
+        have hU:0 < u.2:=(Finset.mem_filter.mp (Finset.mem_filter.mp hu).1).2.1
+        have hV:0 < v.2:=(Finset.mem_filter.mp (Finset.mem_filter.mp hv).1).2.1
+        simp only[Prod.mk.injEq] at hEq
+        exact Prod.ext hEq.1 (by omega)
+    _=_:=by simp[Finset.card_product,mul_comm]
+
+private theorem cube_triple_large236 (e f N d c:ℕ)(he:1≤e)(hf:1≤f)(hd:0 < d)(hc:0 < c)
+    (hscale:c^3≤d^f):
+    ((cubeTriples236 e f N).filter fun z=>¬z.2 < d).card≤d*(cubeTriples236 e f (N/c^3)).card:=by
+  classical
+  calc
+    _≤((cubeTriples236 e f (N/c^3)) ×ˢ Finset.range d).card:=by
+      apply Finset.card_le_card_of_injOn (fun z:(ℕ×ℕ)×ℕ=>((z.1,z.2/d),z.2%d))
+      · rintro ⟨⟨a,b⟩,w⟩ hz
+        obtain ⟨H,hwd⟩:=Finset.mem_filter.mp hz
+        obtain ⟨ha,hb,hw,hP⟩:=(cube_triple_mem236 he hf).mp H
+        have hw0:0 < w/d:=Nat.div_pos (by omega) hd
+        have J:=Nat.mul_le_mul_left (a^3*b^e) (Nat.pow_le_pow_left (Nat.mul_div_le w d) f)
+        rw[mul_pow] at J
+        have I:=Nat.mul_le_mul_left (a^3*b^e*(w/d)^f) hscale
+        have K:(a^3*b^e*(w/d)^f)*c^3≤N:=by nlinarith only[J,I,hP]
+        have K':a^3*b^e*(w/d)^f≤N/c^3:=(Nat.le_div_iff_mul_le (pow_pos hc 3)).mpr K
+        exact Finset.mem_product.mpr ⟨(cube_triple_mem236 he hf).mpr ⟨ha,hb,hw0,K'⟩,
+          Finset.mem_range.mpr (Nat.mod_lt _ hd)⟩
+      · rintro ⟨u,w⟩ _ ⟨v,z⟩ _ hEq
+        simp only[Prod.mk.injEq] at hEq ⊢
+        have H:=Nat.mod_add_div w d
+        have I:=Nat.mod_add_div z d
+        rw[hEq.1.2,hEq.2] at H
+        exact ⟨hEq.1.1,H.symm.trans I⟩
+    _=_:=by simp[Finset.card_product,mul_comm]
+
+private theorem cube_triple_count236 (e f d c K M:ℕ)
+    (he:1≤e)(hf:1≤f)(hd:2≤d)(hc:2≤c)(hscale:c^3≤d^f)
+    (hcoef:c*(d-1)*K+d*M≤c*M)
+    (hPair:∀ N,(cubePairs236 e N).card≤K*cubeRoot236 N):
+    ∀ N:ℕ,(cubeTriples236 e f N).card≤M*cubeRoot236 N := by
+  intro N
+  induction N using Nat.strong_induction_on with
+  | h N ih =>
+    by_cases hN:N=0
+    · subst N
+      simp[cubeTriples236,cube_pair_zero236]
+    have hc3:1 < c^3:=by
+      have H:(2:ℕ)^3≤c^3:=Nat.pow_le_pow_left hc _
+      omega
+    have hDiv:N/c^3 < N:=Nat.div_lt_self (by omega) hc3
+    have hS:=cube_triple_small236 e f N d
+    have hL:=cube_triple_large236 e f N d c he hf (by omega) (by omega) hscale
+    have hI:=ih (N/c^3) hDiv
+    have hScale:=cubeRoot_scale236 N c (by omega)
+    have hPart:=Finset.card_filter_add_card_filter_not (s:=cubeTriples236 e f N) (fun z=>z.2 < d)
+    have hBound:(cubeTriples236 e f N).card≤(d-1)*(K*cubeRoot236 N)+d*(M*cubeRoot236 (N/c^3)):=by
+      have H:=Nat.mul_le_mul_left d hI
+      have I:=Nat.mul_le_mul_left (d-1) (hPair N)
+      omega
+    have H:=Nat.mul_le_mul_left c hBound
+    have J:=Nat.mul_le_mul_left (d*M) hScale
+    have L:=Nat.mul_le_mul_right (cubeRoot236 N) hcoef
+    exact Nat.le_of_mul_le_mul_left (by nlinarith only[H,J,L]) (by omega:0 < c)
+
+private def cubeValueSet236 (e f N:ℕ):Finset ℕ :=
+  (cubeTriples236 e f N).image fun z=>z.1.1^3*z.1.2^e*z.2^f
+
+private theorem three_mem236 {N x:ℕ}(h:fullThree236 x)(hN:x≤N):
+    x∈cubeValueSet236 4 5 N := by
+  obtain ⟨a,b,c,ha,hb,hc,hEq⟩:=three_rep236 h
+  apply Finset.mem_image.mpr
+  exact ⟨((a,b),c),(cube_triple_mem236 (by decide) (by decide)).mpr ⟨ha,hb,hc,hEq ▸ hN⟩,hEq.symm⟩
+
+private theorem nofour_mem236 {N x:ℕ}(h:fullNoFour236 x)(hN:x≤N):
+    x∈cubeValueSet236 5 7 N := by
+  obtain ⟨a,b,c,ha,hb,hc,hEq⟩:=nofour_rep236 h
+  apply Finset.mem_image.mpr
+  exact ⟨((a,b),c),(cube_triple_mem236 (by decide) (by decide)).mpr ⟨ha,hb,hc,hEq ▸ hN⟩,hEq.symm⟩
+
+theorem three_count236 (N:ℕ):(cubeValueSet236 4 5 N).card≤42*cubeRoot236 N :=
+  Finset.card_image_le.trans (cube_triple_count236 4 5 2 3 14 42 (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (cube_pair_count236 4 8 16 14 (by decide) (by decide) (by decide) (by decide) (by decide)) N)
+
+theorem nofour_count236 (N:ℕ):(cubeValueSet236 5 7 N).card≤5*cubeRoot236 N :=
+  Finset.card_image_le.trans (cube_triple_count236 5 7 2 5 3 5 (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (cube_pair_count236 5 2 3 3 (by decide) (by decide) (by decide) (by decide) (by decide)) N)
+
+/-- Consecutive no-new visits, measured at their endpoint. This
+avoids making any assertion about time density from height alone. -/
+private noncomputable def doubleVisit236 (n N k:ℕ):Finset ℕ := by
+  classical
+  exact (Finset.range k).filter fun i=>g^[i+2] n≤N ∧
+    NoNewPrime212 (g^[i] n) ∧ NoNewPrime212 (g^[i+1] n)
+
+private noncomputable def tripleVisit236 (n N k:ℕ):Finset ℕ := by
+  classical
+  exact (Finset.range k).filter fun i=>g^[i+3] n≤N ∧
+    NoNewPrime212 (g^[i] n) ∧ NoNewPrime212 (g^[i+1] n) ∧ NoNewPrime212 (g^[i+2] n)
+
+private theorem injective_pos236 {n:ℕ}
+    (hinj:Function.Injective (fun i:ℕ=>g^[i] n))(i:ℕ):0 < g^[i] n := by
+  by_contra! h
+  have E:g^[i] n=0:=by omega
+  have F:g^[i+1] n=0:=by rw[Function.iterate_succ_apply',E,g_zero]
+  have Z:=hinj (E.trans F.symm)
+  omega
+
+private theorem orbit_double_full236 {n:ℕ}
+    (hinj:Function.Injective (fun i:ℕ=>g^[i] n))(i:ℕ)
+    (h0:NoNewPrime212 (g^[i] n))(h1:NoNewPrime212 (g^[i+1] n)):
+    fullThree236 (g^[i+2] n) := by
+  have hp0:0 < g (g^[i] n):=by
+    simpa only[Function.iterate_succ_apply'] using injective_pos236 hinj (i+1)
+  have hp1:0 < g (g^[i+1] n):=by
+    simpa only[show i+2=(i+1)+1 by omega,Function.iterate_succ_apply'] using injective_pos236 hinj (i+2)
+  have H:=no_new_powerful_image230 hp0 h0
+  have H':powerful230 (g^[i+1] n):=by simpa only[Function.iterate_succ_apply'] using H
+  rw[show i+2=(i+1)+1 by omega,Function.iterate_succ_apply']
+  exact powerful_step_three236 H' hp1 h1
+
+private theorem orbit_triple_full236 {n:ℕ}
+    (hinj:Function.Injective (fun i:ℕ=>g^[i] n))(i:ℕ)
+    (h0:NoNewPrime212 (g^[i] n))(h1:NoNewPrime212 (g^[i+1] n))
+    (h2:NoNewPrime212 (g^[i+2] n)):
+    fullNoFour236 (g^[i+3] n) := by
+  have hp:0 < g (g^[i+2] n):=by
+    simpa only[show i+3=(i+2)+1 by omega,Function.iterate_succ_apply'] using injective_pos236 hinj (i+3)
+  rw[show i+3=(i+2)+1 by omega,Function.iterate_succ_apply']
+  exact three_full_step_no_four236 (orbit_double_full236 hinj i h0 h1) hp h2
+
+theorem orbit_double_count236 {n:ℕ}(hinj:Function.Injective (fun i:ℕ=>g^[i] n))(N k:ℕ):
+    (doubleVisit236 n N k).card≤42*cubeRoot236 N := by
+  classical
+  calc
+    _≤(cubeValueSet236 4 5 N).card:=by
+      apply Finset.card_le_card_of_injOn (fun i=>g^[i+2] n)
+      · intro i hi
+        have H: g^[i+2] n≤N ∧ NoNewPrime212 (g^[i] n) ∧ NoNewPrime212 (g^[i+1] n):=
+          (Finset.mem_filter.mp hi).2
+        exact three_mem236 (orbit_double_full236 hinj i H.2.1 H.2.2) H.1
+      · intro i _ j _ E
+        have H:=hinj E
+        omega
+    _≤_:=three_count236 N
+
+theorem orbit_triple_count236 {n:ℕ}(hinj:Function.Injective (fun i:ℕ=>g^[i] n))(N k:ℕ):
+    (tripleVisit236 n N k).card≤5*cubeRoot236 N := by
+  classical
+  calc
+    _≤(cubeValueSet236 5 7 N).card:=by
+      apply Finset.card_le_card_of_injOn (fun i=>g^[i+3] n)
+      · intro i hi
+        have H:g^[i+3] n≤N ∧ NoNewPrime212 (g^[i] n) ∧ NoNewPrime212 (g^[i+1] n) ∧ NoNewPrime212 (g^[i+2] n):=
+          (Finset.mem_filter.mp hi).2
+        exact nofour_mem236 (orbit_triple_full236 hinj i H.2.1 H.2.2.1 H.2.2.2) H.1
+      · intro i _ j _ E
+        have H:=hinj E
+        omega
+    _≤_:=nofour_count236 N
+
+/-- A stretch of no-new steps below height N is at most cubic-root
+long (up to three boundary terms), strengthening the earlier
+square-root bound for all no-new visits. -/
+theorem triple_stretch236 {n:ℕ}(hinj:Function.Injective (fun i:ℕ=>g^[i] n))
+    (N k:ℕ)(h:∀ i < k,g^[i] n≤N ∧ NoNewPrime212 (g^[i] n)):
+    k≤5*cubeRoot236 N+3 ∧ (k-3)^3≤125*N := by
+  classical
+  have hSet:tripleVisit236 n N (k-3)=Finset.range (k-3):=by
+    ext i
+    simp only[tripleVisit236,Finset.mem_filter,Finset.mem_range]
+    exact ⟨fun H=>H.1,fun H=>⟨H,(h (i+3) (by omega)).1,
+      (h i (by omega)).2,(h (i+1) (by omega)).2,(h (i+2) (by omega)).2⟩⟩
+  have hB:=orbit_triple_count236 hinj N (k-3)
+  rw[hSet,Finset.card_range] at hB
+  have H:=Nat.pow_le_pow_left hB 3
+  rw[show (5*cubeRoot236 N)^3=125*(cubeRoot236 N)^3 by ring] at H
+  exact ⟨by omega,H.trans (Nat.mul_le_mul_left 125 (cubeRoot_le236.mp le_rfl))⟩
+
+private def OrbitCubeFull236 (n:ℕ):Prop :=
+  (∀ N k,(doubleVisit236 n N k).card≤42*cubeRoot236 N) ∧
+  (∀ N k,(tripleVisit236 n N k).card≤5*cubeRoot236 N) ∧
+  (∀ i j,(∀ p:ℕ,p.Prime → p∣g^[i] n → p^j∣g^[i] n) →
+    NoNewPrime212 (g^[i] n) → ∃ p:ℕ,p.Prime ∧ p^(j+1)∣csqrt (g^[i] n))
+
+private theorem orbit_cube_full236 {n:ℕ}
+    (hinj:Function.Injective (fun i:ℕ=>g^[i] n)):OrbitCubeFull236 n := by
+  refine ⟨orbit_double_count236 hinj,orbit_triple_count236 hinj,?_⟩
+  intro i j hFull hNo
+  by_contra! H
+  have hp:0 < g (g^[i] n):=by
+    simpa only[Function.iterate_succ_apply'] using injective_pos236 hinj (i+1)
+  have K:=full_root_terminal236 j (injective_pos236 hinj i) hFull hp hNo H
+  have J:=injective_pos236 hinj (i+2)
+  rw[show i+2=(i+1)+1 by omega,Function.iterate_succ_apply',Function.iterate_succ_apply',K] at J
+  omega
+
+
 /-- Only the portions of the prior lower and upper expansion sectors
 that evade the explicit screen remain. -/
 def H1 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → 2 * d ≤ m →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → OrbitPowerful230 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → OrbitPowerful230 (m^2-(m+d)) → OrbitCubeFull236 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 def H2 : Prop :=
   ∀ m d : ℕ, 10 < m → 3 ≤ d → d ≤ m-2 → m < 2 * d →
     ¬ReturnScreen191 m d → ReverseBarrier200 m d →
     ComponentMinimum201 (m^2-(m+d)) →
-    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → OrbitPowerful230 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
+    OrbitAbove200 (m^2-(m + d)) → Function.Injective (fun t:ℕ=> g^[t] (m^2-(m + d))) → NoPrimePowerImage210 (m^2-(m+d)) → PrimeTransport212 (m^2-(m+d)) → RadicalTransport214 (m^2-(m+d)) → ExactScale220 (m^2-(m+d)) → OrbitScarcity226 (m^2-(m+d)) → OrbitPowerful230 (m^2-(m+d)) → OrbitCubeFull236 (m^2-(m+d)) → DenseRuns210 (m^2-(m+d)) → HeightEscape204 (m^2-(m+d)) → SmoothEscape204 (m^2-(m+d)) → ∃ B : ℕ, ∀ k : ℕ, g^[k] (m^2-(m + d)) ≤ B
 
 theorem all_bounded191 (h1 : H1) (h2 : H2) :
     ∀ n : ℕ, ∃ B : ℕ, ∀ k : ℕ, g^[k] n ≤ B := by
@@ -4083,8 +4656,8 @@ theorem all_bounded191 (h1 : H1) (h2 : H2) :
           apply bad
           rw[En]
           by_cases hB:2 * d ≤ m
-          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (orbit_no_new_root_bound230 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
-          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (orbit_no_new_root_bound230 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h1 m d hm hd3 hD hB hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (orbit_no_new_root_bound230 hInj) (orbit_cube_full236 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
+          · exact h2 m d hm hd3 hD (by omega) hS hBarrier hMin hAbove hInj (no_prime_power_image210 _ (by omega) hAbove) (injective_prime_transport212 hInj) (injective_radical_transport214 hInj) (injective_exact_scale220 hInj) (injective_orbit_scarcity226 hInj) (orbit_no_new_root_bound230 hInj) (orbit_cube_full236 hInj) (dense_runs210 hInj) (height_escape204 hInj) (smooth_escape_family204 hInj)
 
 theorem main : H1 → H2 → OMA.R_oeis_a219960_R1.H2 :=
   fun h1 h2 n _ => all_bounded191 h1 h2 n
