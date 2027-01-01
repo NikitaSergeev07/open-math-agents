@@ -13,7 +13,7 @@ forward stride is divisible by the reverse coefficient: no mixed
 modulus refinement is then necessary. Six entire residue classes
 modulo 15625 are excluded by this mechanism using the inverse of
 the slope-nine branch; their mixed modulus 421875 gives 130 new
-classes relative to R223. Universal cycle entry remains open.
+classes relative to R223. R237 uses reverse suffix budgets at a minimum, giving 10*(5^k-C)*n <= 5^k*(82*k-23*e) for every no-descent prefix and half-slope cutoff n>10k+10. The period proof uses two exact rational approximants and only sixteen exceptional exact gaps to exclude competing positive cycles of period <=1298. Universal cycle entry remains open.
 -/
 open scoped BigOperators
 open Function
@@ -1661,6 +1661,476 @@ theorem barrier_avoids_pure228 (n:ℕ) (h:CoalescenceBarrier223 n) : ¬PureForbi
   exact h y 6 1 hy hyn (by simpa using hM)
 
 
+
+/-- Reverse accumulation pays the additive offset of each branch
+using the coefficient of its *suffix*. When the endpoint is a
+positive minimum of the path, a suffix never has coefficient above
+its denominator. The slope-nine branch pays only 5/9 of its offset. -/
+private def reverseCharge237 (n : ℕ) : ℕ :=
+  (![0,35,58,22,82] : Fin 5 → ℕ) ⟨n%5,Nat.mod_lt n (by decide)⟩
+
+private def reverseBudget237 : ℕ → ℕ → ℕ
+  | 0,_ => 0
+  | k+1,n => reverseCharge237 n+reverseBudget237 k (T n)
+
+private theorem exponent_head237 (k n : ℕ) :
+    exponent206 (k+1) n=weight206 n+exponent206 k (T n) := by
+  induction k generalizing n with
+  | zero => simp [exponent206]
+  | succ k ih =>
+    rw [exponent206,ih,exponent206,Function.iterate_succ_apply]
+    omega
+
+private theorem reverse_charge_bound237 (n : ℕ) :
+    reverseCharge237 n+23*weight206 n≤82 := by
+  exact (show ∀ i:Fin 5,
+      (![0,35,58,22,82] : Fin 5 → ℕ) i+
+      23*(![0,2,1,1,0] : Fin 5 → ℕ) i≤82 by decide) ⟨n%5,Nat.mod_lt n (by decide)⟩
+
+private theorem reverse_budget_bound237 (k n : ℕ) :
+    reverseBudget237 k n+23*exponent206 k n≤82*k := by
+  induction k generalizing n with
+  | zero => simp [reverseBudget237,exponent206]
+  | succ k ih =>
+    rw [reverseBudget237,exponent_head237]
+    have H:=reverse_charge_bound237 n
+    have I:=ih (T n)
+    omega
+
+private theorem intercept_head237 (k n : ℕ) :
+    intercept206 (k+1) n=coeff k (T n)*offset206 n+5*intercept206 k (T n) := by
+  have E:=affine_exact206 (k+1) n
+  have F:=affine_exact206 k (T n)
+  have G:=exact_step206 n
+  rw [Function.iterate_succ_apply,coeff,pow_succ] at E
+  have H:=congrArg (fun t:ℕ=>5*t) F
+  have J:=congrArg (fun t:ℕ=>coeff k (T n)*t) G
+  nlinarith only[E,H,J]
+
+private theorem reverse_charge_pay237 (n c M : ℕ) (hC:c≤M)
+    (hS:slope n*c≤5*M) :
+    2*offset206 n*c≤M*reverseCharge237 n := by
+  let i:Fin 5:=⟨n%5,Nat.mod_lt n (by decide)⟩
+  have H : ∀ i:Fin 5, ∀ c M:ℕ, c≤M → a i*c≤5*M →
+      2*(![0,31,29,11,41] : Fin 5 → ℕ) i*c≤
+      M*(![0,35,58,22,82] : Fin 5 → ℕ) i := by
+    intro i c M hC hS
+    fin_cases i <;> simp [a] at * <;> omega
+  exact H i c M hC hS
+
+
+/-- The suffix argument works with any positive floor of the path,
+even if the endpoint is not minimal. The endpoint appears only as
+a factor on the right, and cancels in the no-descent inequality. -/
+theorem reverse_intercept_floor237 (k x m:ℕ) (_hm:0 < m)
+    (hFloor:∀ j ≤ k,m ≤ T^[j] x) :
+    10*intercept206 k x*m ≤ 5^k*T^[k] x*reverseBudget237 k x := by
+  induction k generalizing x with
+  | zero => simp [intercept206,reverseBudget237]
+  | succ k ih =>
+    have hTail:∀ j ≤ k,m ≤ T^[j] (T x):=by
+      intro j hj
+      simpa only[Function.iterate_succ_apply] using hFloor (j+1) (by omega)
+    have hE:=ih (T x) hTail
+    let z:=T^[k] (T x)
+    have hmT:m ≤ T x:=by simpa using hTail 0 (Nat.zero_le k)
+    have hmX:m ≤ x:=by simpa using hFloor 0 (Nat.zero_le (k+1))
+    have F:=affine_exact206 k (T x)
+    change 5^k*z=coeff k (T x)*T x+intercept206 k (T x) at F
+    have hC:coeff k (T x)*m ≤ 5^k*z:=
+      (Nat.mul_le_mul_left _ hmT).trans (by omega)
+    have J:=affine_exact206 (k+1) x
+    rw[Function.iterate_succ_apply,coeff,pow_succ] at J
+    change 5^k*5*z=slope x*coeff k (T x)*x+intercept206 (k+1) x at J
+    have hS:slope x*(coeff k (T x)*m) ≤ 5*(5^k*z):=by
+      have U:=Nat.mul_le_mul_left (slope x*coeff k (T x)) hmX
+      nlinarith only[U,J,Nat.zero_le (intercept206 (k+1) x)]
+    have hPay:=reverse_charge_pay237 x (coeff k (T x)*m) (5^k*z) hC hS
+    change 10*intercept206 k (T x)*m ≤ 5^k*z*reverseBudget237 k (T x) at hE
+    rw[intercept_head237,reverseBudget237,pow_succ,Function.iterate_succ_apply]
+    change 10*(coeff k (T x)*offset206 x+5*intercept206 k (T x))*m ≤ 
+      5^k*5*z*(reverseCharge237 x+reverseBudget237 k (T x))
+    calc
+      _=5*(2*offset206 x*(coeff k (T x)*m)+10*intercept206 k (T x)*m):=by ring
+      _ ≤ 5*(5^k*z*reverseCharge237 x+5^k*z*reverseBudget237 k (T x)):=
+        Nat.mul_le_mul_left _ (Nat.add_le_add hPay hE)
+      _= _:=by ring
+
+/-- All no-descent prefixes, of arbitrary length, satisfy the sharp
+reverse-budget slope bound. There is no assumption comparing the
+prefix length or its charge to the initial value. -/
+theorem prefix_reverse_gap237 (k n:ℕ) (hn:0 < n)
+    (hNo:∀ j ≤ k,n ≤ T^[j] n) :
+    10*(5^k-coeff k n)*n ≤ 5^k*(82*k-23*exponent206 k n) := by
+  by_cases HC:5^k ≤ coeff k n
+  · rw[Nat.sub_eq_zero_of_le HC];simp
+  have I:=reverse_intercept_floor237 k n n hn hNo
+  let z:=T^[k] n
+  have hz:0 < z:=iterate_pos k n hn
+  have hzN:n ≤ z:=hNo k le_rfl
+  change 10*intercept206 k n*n ≤ 5^k*z*reverseBudget237 k n at I
+  have E:=affine_exact206 k n
+  change 5^k*z=coeff k n*n+intercept206 k n at E
+  have Q:=congrArg (fun t:ℕ=>10*t*n) E
+  have C:=Nat.mul_le_mul_left (10*coeff k n*n) hzN
+  have H : (10*5^k*n)*z ≤ (10*coeff k n*n+5^k*reverseBudget237 k n)*z:=by
+    nlinarith only[I,Q,C]
+  have J:=Nat.le_of_mul_le_mul_right H hz
+  have hB:=reverse_budget_bound237 k n
+  have hEq: 5^k-coeff k n+coeff k n=5^k:=Nat.sub_add_cancel (by omega)
+  have hEq': 10*(5^k-coeff k n)*n+10*coeff k n*n=10*5^k*n:=by
+    nlinarith only[congrArg (fun t:ℕ=>10*t*n) hEq]
+  have hK:=Nat.mul_le_mul_left (5^k) (show reverseBudget237 k n ≤ 82*k-23*exponent206 k n by omega)
+  omega
+
+private def ReverseSlope237 (n:ℕ) : Prop :=
+  ∀ k:ℕ,10*(5^k-coeff k n)*n ≤ 5^k*(82*k-23*exponent206 k n)
+
+theorem no_descent_reverse_slope237 (n:ℕ) (hn:0 < n)
+    (hNo:∀ j:ℕ,n ≤ T^[j] n) : ReverseSlope237 n :=
+  fun k=>prefix_reverse_gap237 k n hn (fun i _=>hNo i)
+
+
+/-- The forward half-slope test now needs only n>10k+10 rather than
+n>29k+74. A first failed prefix would have accumulated too much
+reverse charge for the exponent already attained one step earlier. -/
+theorem reverse_linear237 (k n:ℕ) (hn:10*k+10 < n)
+    (hNo:∀ j ≤ k,n ≤ T^[j] n) : 5^k < 2*coeff k n := by
+  induction k with
+  | zero => simp[coeff]
+  | succ k ih =>
+    have hPrev:=ih (by omega) (fun j hj=>hNo j (by omega))
+    have hE:=exponent_lower206 k n hPrev.le
+    have hE':exponent206 k n ≤ exponent206 (k+1) n:=by rw[exponent206];omega
+    have hG:=prefix_reverse_gap237 (k+1) n (by omega) hNo
+    have hBudget:=reverse_budget_bound237 (k+1) n
+    by_contra! hBad
+    have hF:5^(k+1) ≤ 2*(5^(k+1)-coeff (k+1) n):=by omega
+    have H:=Nat.mul_le_mul_right (5*n) hF
+    have J:5^(k+1)*(5*n) ≤ 10*(5^(k+1)-coeff (k+1) n)*n:=by nlinarith only[H]
+    have K:=Nat.le_of_mul_le_mul_left (J.trans hG) (by positivity)
+    omega
+
+private def ReverseLinear237 (n:ℕ) : Prop :=
+  ∀ k:ℕ,10*k+10 < n → 5^k < 2*coeff k n
+
+theorem no_descent_reverse_linear237 (n:ℕ) (hNo:∀ j:ℕ,n ≤ T^[j] n) :
+    ReverseLinear237 n :=
+  fun k hk=>reverse_linear237 k n hk (fun i _=>hNo i)
+
+
+theorem reverse_filter237 (k : ℕ) (P : ℕ → Prop) [DecidablePred P]
+    (hP : ∀ n : ℕ, P n → 10*k+10 < n → 5^k ≤ 2*coeff k n) :
+    5^k * ((Finset.range (5^k)).filter P).card ≤ 5^k*(10*k+11)+2*17^k := by
+  let U := Finset.range (5^k)
+  let B := U.filter P
+  let L := B.filter (fun n => 10*k+10 < n)
+  let S := B.filter (fun n => ¬10*k+10 < n)
+  have hSL : S.card ≤ 10*k+11 := by
+    calc
+      S.card ≤ (Finset.range (10*k+11)).card := by
+        apply Finset.card_le_card
+        intro n hn
+        exact Finset.mem_range.mpr (by have H := (Finset.mem_filter.mp hn).2;omega)
+      _ = _ := Finset.card_range _
+  have hL : 5^k*L.card ≤ 2*17^k := by
+    have hSub : L⊆U := fun n hn=>(Finset.mem_filter.mp (Finset.mem_filter.mp hn).1).1
+    calc
+      _ = ∑ n ∈ L, 5^k := by simp [Nat.mul_comm]
+      _ ≤ ∑ n ∈ L, 2*coeff k n := by
+        apply Finset.sum_le_sum
+        intro n hn
+        have h1 := (Finset.mem_filter.mp hn).2
+        have h2 := (Finset.mem_filter.mp (Finset.mem_filter.mp hn).1).2
+        exact hP n h2 h1
+      _ ≤ ∑ n ∈ U, 2*coeff k n :=
+        Finset.sum_le_sum_of_subset_of_nonneg hSub (by intro n hn hnot;exact Nat.zero_le _)
+      _ = _ := by rw [←Finset.mul_sum];dsimp [U];rw [sum_coeff]
+  have hSplit := Finset.card_filter_add_card_filter_not (s:=B) (fun n=>10*k+10<n)
+  change L.card+S.card=B.card at hSplit
+  change 5^k*B.card≤_
+  have hS := Nat.mul_le_mul_left (5^k) hSL
+  nlinarith only[hL,hS,congrArg (fun x:ℕ=>5^k*x) hSplit]
+
+/-- The same power-saving stopping-time count with the smaller
+linear exceptional term, uniformly at every depth. -/
+theorem prefix_bad_count237 (k : ℕ) :
+    5^k*prefixBadCount206 k ≤ 5^k*(10*k+11)+2*17^k := by
+  classical
+  exact reverse_filter237 k (fun n=>∀ j≤k,n≤T^[j] n)
+    (fun n h hn=>(reverse_linear237 k n hn h).le)
+
+/-- Two adjacent rational bounds for log_3(5). For any k ≤ 1298,
+a period exponent necessarily satisfies 157e ≤ 230k. We use only
+exact integer powers and a 157-entry residue certificate. -/
+private theorem multiply_residue237 (k:ℕ) :
+    (230*(k%157))%157=(230*k)%157 := by
+  conv_rhs => rw [Nat.mul_mod]
+  conv_lhs => rw [Nat.mul_mod]
+  simp only [Nat.mod_mod]
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem period_exponent_upper237 (k e:ℕ) (hk:0  <  k) (hle:k ≤ 1298)
+    (hC:3^e  <  5^k) : 157*e ≤ 230*k := by
+  have H:=Nat.pow_lt_pow_left hC (by decide:1142≠0)
+  rw [←pow_mul,←pow_mul,mul_comm k 1142] at H
+  have J:=Nat.pow_lt_pow_left (by decide:(5:ℕ)^1142 < 3^1673) hk.ne'
+  rw[←pow_mul,←pow_mul] at J
+  have E:1142*e < 1673*k:=by
+    rw[mul_comm 1142 e]
+    exact (Nat.pow_lt_pow_iff_right (by decide:1 < (3:ℕ))).mp (H.trans J)
+  by_contra! h
+  have hEq:157*e=230*k+1:=by omega
+  have hK:1142 < k:=by omega
+  have hePos : 1 ≤ e := by omega
+  have E' : 230*k=156+157*(e-1):=by omega
+  have hMod:(230*k)%157=156:=by rw[E',Nat.add_mul_mod_self_left]
+  have R:(230*(k%157))%157=156:=by rwa[multiply_residue237]
+  have hTable : ∀ t : Fin 157, (230*t.val)%157 = 156 → t.val = 43 := by decide
+  have hr := hTable ⟨k%157,Nat.mod_lt _ (by decide)⟩ R
+  change k%157=43 at hr
+  omega
+
+/-- All except the two closest residue classes have a uniform
+rational gap: 75 times the coefficient is less than 74 times
+the denominator. This avoids thousands of huge-power comparisons. -/
+private theorem period_gap_away237 (k e:ℕ) (hk:0 < k)
+    (hD:157*e+2 ≤ 230*k) : 75*3^e < 74*5^k := by
+  have H:=Nat.pow_lt_pow_left (by decide:(3:ℕ)^230 < 5^157) hk.ne'
+  rw[←pow_mul,←pow_mul] at H
+  have J:3^(157*e+2) ≤ 3^(230*k):=Nat.pow_le_pow_right (by decide:0 < (3:ℕ)) hD
+  have K:9*(3^e)^157  <  (5^k)^157 := by
+    calc
+      _=3^(157*e+2):=by rw[pow_add,mul_comm 157 e,pow_mul];norm_num;ring
+      _ <  (5:ℕ)^(157*k):=J.trans_lt H
+      _=_:=by rw[mul_comm 157 k,pow_mul]
+  have hP:(75*3^e)^157  <  (74*5^k)^157 := by
+    rw[mul_pow,mul_pow]
+    calc
+      _ ≤ (9*74^157)*(3^e)^157:=Nat.mul_le_mul_right _ (by decide)
+      _=74^157*(9*(3^e)^157):=by ring
+      _ <  _:=Nat.mul_lt_mul_of_pos_left K (by positivity)
+  by_contra! h
+  exact hP.not_ge (Nat.pow_le_pow_left h 157)
+
+private def specialGap237 (k e:ℕ) : Prop :=
+  5^k*(82*k-23*e) < 10*(5^k-3^e)*830001
+
+private instance (k e:ℕ) : Decidable (specialGap237 k e) := by
+  unfold specialGap237
+  infer_instance
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem special_period_zero237 (q:ℕ) (hq:1 ≤ q) (hle:q ≤ 8) :
+    specialGap237 (157*q) (230*q) := by
+  interval_cases q <;> decide
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem special_period_one237 (q:ℕ) (hle:q ≤ 7) :
+    specialGap237 (114+157*q) (167+230*q) := by
+  interval_cases q <;> decide
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem special_period237 (k e:ℕ) (hk:0 < k) (hle:k ≤ 1298)
+    (hD:157*e ≤ 230*k) (hSmall:230*k < 157*e+2) :
+    specialGap237 k e := by
+  let q:=k/157
+  let r:=k%157
+  have hr:r < 157:=Nat.mod_lt _ (by decide)
+  have he:k=157*q+r:=by dsimp[q,r];omega
+  have hq:q ≤ 8:=by dsimp[q];omega
+  have hDiff : 230*k=(230*k-157*e)+157*e:=by omega
+  have hd : 230*k-157*e<157:=by omega
+  have hMod : (230*k)%157=0 ∨ (230*k)%157=1 := by
+    rw[hDiff,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt hd]
+    omega
+  have hR:(230*r)%157=0 ∨ (230*r)%157=1:=by dsimp[r];rw[multiply_residue237];exact hMod
+  have hTable : ∀ t : Fin 157, (230*t.val)%157=0 ∨ (230*t.val)%157=1 →
+      t.val=0 ∨ t.val=114 := by decide
+  rcases hTable ⟨r,hr⟩ hR with h0|h1
+  · change r=0 at h0
+    have hq1:1 ≤ q:=by omega
+    have H:k=157*q:=by omega
+    have E:e=230*q:=by omega
+    rw[H,E]
+    exact special_period_zero237 q hq1 hq
+  · change r=114 at h1
+    have hq7:q ≤ 7:=by omega
+    have H:k=114+157*q:=by omega
+    have E:e=167+230*q:=by omega
+    rw[H,E]
+    exact special_period_one237 q hq7
+
+theorem cycle_minimum_1298_237 {k n:ℕ} (hn:0 < n) (hk:0 < k) (hle:k ≤ 1298)
+    (hRet:T^[k] n=n) (hNo:∀ j ≤ k,n ≤ T^[j] n) : n ≤ 830000 := by
+  have hG:=prefix_reverse_gap237 k n hn hNo
+  rw[coeff_exponent206] at hG
+  let e:=exponent206 k n
+  let M:ℕ:=5^k
+  let C:ℕ:=3^e
+  change 10*(M-C)*n ≤ M*(82*k-23*e) at hG
+  have hC:=period_coeff_lt219 hk hn hRet
+  rw[coeff_exponent206] at hC
+  change C < M at hC
+  have hD:=period_exponent_upper237 k e hk hle hC
+  by_cases hAway:157*e+2 ≤ 230*k
+  · have hRat:=period_gap_away237 k e hk hAway
+    change 75*C < 74*M at hRat
+    have hGap:M ≤ 75*(M-C):=by omega
+    have hG':10*(M-C)*n ≤ M*(82*k):=
+      hG.trans (Nat.mul_le_mul_left _ (Nat.sub_le _ _))
+    have L:=Nat.mul_le_mul_right (10*n) hGap
+    have R:=Nat.mul_le_mul_left 75 hG'
+    have U:M*(10*n) ≤ M*(6150*k):=by nlinarith only[L,R]
+    have V:=Nat.le_of_mul_le_mul_left U (show 0 < M by dsimp[M];positivity)
+    omega
+  · have B:=special_period237 k e hk hle hD (by omega)
+    change M*(82*k-23*e) < 10*(M-C)*830001 at B
+    by_contra! h
+    have U:=Nat.mul_le_mul_left (10*(M-C)) (show 830001 ≤ n by omega)
+    omega
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_22237 : ∀ j:Fin 32, shortDescentTest219 (704+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_23237 : ∀ j:Fin 32, shortDescentTest219 (736+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_24237 : ∀ j:Fin 32, shortDescentTest219 (768+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_25237 : ∀ j:Fin 32, shortDescentTest219 (800+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_26237 : ∀ j:Fin 32, shortDescentTest219 (832+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_27237 : ∀ j:Fin 32, shortDescentTest219 (864+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_28237 : ∀ j:Fin 32, shortDescentTest219 (896+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_29237 : ∀ j:Fin 32, shortDescentTest219 (928+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_30237 : ∀ j:Fin 32, shortDescentTest219 (960+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_31237 : ∀ j:Fin 32, shortDescentTest219 (992+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_32237 : ∀ j:Fin 32, shortDescentTest219 (1024+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_33237 : ∀ j:Fin 32, shortDescentTest219 (1056+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_34237 : ∀ j:Fin 32, shortDescentTest219 (1088+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_35237 : ∀ j:Fin 32, shortDescentTest219 (1120+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_36237 : ∀ j:Fin 32, shortDescentTest219 (1152+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_37237 : ∀ j:Fin 32, shortDescentTest219 (1184+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_38237 : ∀ j:Fin 32, shortDescentTest219 (1216+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_39237 : ∀ j:Fin 32, shortDescentTest219 (1248+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_40237 : ∀ j:Fin 32, shortDescentTest219 (1280+j.val)=true := by decide
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem descent_block_41237 : ∀ j:Fin 32, shortDescentTest219 (1312+j.val)=true := by decide
+
+private theorem descent_table237 (q:ℕ) (hq:q<1344) : shortDescentTest219 q=true := by
+  by_cases hs:q<704
+  · exact short_test219 q hs
+  let i:=q%32
+  let j:=q/32
+  have hi:i<32:=Nat.mod_lt _ (by decide)
+  have hj:22≤j ∧ j<42:=by dsimp[j];omega
+  obtain ⟨hjlo,hjhi⟩:=hj
+  have H:q=32*j+i:=by dsimp[j,i];omega
+  rw[H]
+  interval_cases j
+  · exact descent_block_22237 ⟨i,hi⟩
+  · exact descent_block_23237 ⟨i,hi⟩
+  · exact descent_block_24237 ⟨i,hi⟩
+  · exact descent_block_25237 ⟨i,hi⟩
+  · exact descent_block_26237 ⟨i,hi⟩
+  · exact descent_block_27237 ⟨i,hi⟩
+  · exact descent_block_28237 ⟨i,hi⟩
+  · exact descent_block_29237 ⟨i,hi⟩
+  · exact descent_block_30237 ⟨i,hi⟩
+  · exact descent_block_31237 ⟨i,hi⟩
+  · exact descent_block_32237 ⟨i,hi⟩
+  · exact descent_block_33237 ⟨i,hi⟩
+  · exact descent_block_34237 ⟨i,hi⟩
+  · exact descent_block_35237 ⟨i,hi⟩
+  · exact descent_block_36237 ⟨i,hi⟩
+  · exact descent_block_37237 ⟨i,hi⟩
+  · exact descent_block_38237 ⟨i,hi⟩
+  · exact descent_block_39237 ⟨i,hi⟩
+  · exact descent_block_40237 ⟨i,hi⟩
+  · exact descent_block_41237 ⟨i,hi⟩
+
+theorem small_cycle_descent237 (n:ℕ) (hn:40<n) (hN:n≤830000) :
+    ∃ k:ℕ,T^[k] n<n := by
+  by_cases hR:OpenResidue (n%625)
+  · let q:=n/625
+    let r:=n%625
+    have hq:q<1344:=by dsimp[q];omega
+    have hN':n=625*q+r:=by dsimp[q,r];omega
+    have hList:r∈openList219:=(openList_eq219 _).mp hR
+    have H:=List.all_eq_true.mp (descent_table237 q hq) r hList
+    obtain ⟨j,hj,hJ⟩:=List.any_eq_true.mp H
+    exact ⟨j,by rw[hN'];exact of_decide_eq_true hJ⟩
+  · exact residue_descent n hn hR
+
+/-- Globally excludes every competing positive cycle of period up
+to 1298, not merely cycles whose starting points are in a finite
+search range. The reverse gap theorem proves the finite bound. -/
+theorem cycle_hits237 (n k:ℕ) (hn:0<n) (hk:0<k) (hle:k≤1298)
+    (hRet:T^[k] n=n) : ∃ j:ℕ,T^[j] n=2 := by
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    by_cases hsmall:n≤40
+    · exact small_hits n hn hsmall
+    · have hD:∃ j:ℕ,T^[j] n<n:=by
+        by_contra! H
+        obtain ⟨j,hj⟩:=small_cycle_descent237 n (by omega)
+          (cycle_minimum_1298_237 hn hk hle hRet (fun i _=>H i))
+        exact (H j).not_gt hj
+      obtain ⟨j,hj⟩:=hD
+      have hR':T^[k] (T^[j] n)=T^[j] n:=by
+        rw[←Function.iterate_add_apply,add_comm,Function.iterate_add_apply,hRet]
+      obtain ⟨l,hl⟩:=ih (T^[j] n) hj (iterate_pos j n hn) hR'
+      exact ⟨l+j,by rw[Function.iterate_add_apply,hl]⟩
+
+private def NoCycle237 (n:ℕ) : Prop :=
+  ∀ k:ℕ,0<k → k≤1298 → T^[k] n≠n
+
+theorem no_descent_no_cycle237 (n:ℕ) (hn:40<n) (h:∀ k:ℕ,n≤T^[k] n) :
+    NoCycle237 n := by
+  intro k hk hle hRet
+  have H:=cycle_minimum_1298_237 (by omega) hk hle hRet (fun i _=>h i)
+  obtain ⟨j,hj⟩:=small_cycle_descent237 n hn H
+  exact (h j).not_gt hj
+
+
 end Pentagon189
 
 namespace OMA.R_sierpinski_pentagon_cycle_entry_conjecture_R2
@@ -1671,15 +2141,15 @@ open Pentagon189
 all-depth high-slope test (a zero-density set), remain. -/
 def H1 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({51,301,551} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ReverseBarrier228 n → ¬ReverseForbidden228 n → ¬PureForbidden228 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoCycle237 n → ReverseSlope237 n → ReverseLinear237 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ReverseBarrier228 n → ¬ReverseForbidden228 n → ¬PureForbidden228 n → ∃ k : ℕ, T^[k] n < n
 
 def H2 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({131,256,506} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ReverseBarrier228 n → ¬ReverseForbidden228 n → ¬PureForbidden228 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoCycle237 n → ReverseSlope237 n → ReverseLinear237 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ReverseBarrier228 n → ¬ReverseForbidden228 n → ¬PureForbidden228 n → ∃ k : ℕ, T^[k] n < n
 
 def H3 : Prop :=
   ∀ n : ℕ, n % 625 ∈ ({111,136,211,336,361,386,461,486,511,586} : Finset ℕ) → 40 < n →
-    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoShortCycle219 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ReverseBarrier228 n → ¬ReverseForbidden228 n → ¬PureForbidden228 n → ∃ k : ℕ, T^[k] n < n
+    HighSlope n → PersistentSlope n → LinearSlope206 n → AdaptiveSlope206 n → NoCycle237 n → ReverseSlope237 n → ReverseLinear237 n → CoalescenceBarrier223 n → ¬certifiedResidue223 n → ReverseBarrier228 n → ¬ReverseForbidden228 n → ¬PureForbidden228 n → ∃ k : ℕ, T^[k] n < n
 
 theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_entry_conjecture.main := by
   intro h1 h2 h3 n
@@ -1708,15 +2178,17 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_sierpinski_pentagon_cycle_en
         have hP := no_descent_persistent n hn h
         have hLinear := no_descent_linear206 n h
         have hAdaptive := no_descent_adaptive206 n h
-        have hShort := no_descent_no_short_cycle219 n hbig h
+        have hShort := no_descent_no_cycle237 n hbig h
+        have hRS := no_descent_reverse_slope237 n hn h
+        have hRL := no_descent_reverse_linear237 n h
         by_cases c1 : n%625 ∈ ({51,301,551} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP hLinear hAdaptive hShort hBarrier hNo hReverse hAvoidReverse hAvoidPure
+        · obtain ⟨k,hk⟩ := h1 n c1 hbig hH hP hLinear hAdaptive hShort hRS hRL hBarrier hNo hReverse hAvoidReverse hAvoidPure
           exact (h k).not_gt hk
         by_cases c2 : n%625 ∈ ({131,256,506} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP hLinear hAdaptive hShort hBarrier hNo hReverse hAvoidReverse hAvoidPure
+        · obtain ⟨k,hk⟩ := h2 n c2 hbig hH hP hLinear hAdaptive hShort hRS hRL hBarrier hNo hReverse hAvoidReverse hAvoidPure
           exact (h k).not_gt hk
         by_cases c3 : n%625 ∈ ({111,136,211,336,361,386,461,486,511,586} : Finset ℕ)
-        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP hLinear hAdaptive hShort hBarrier hNo hReverse hAvoidReverse hAvoidPure
+        · obtain ⟨k,hk⟩ := h3 n c3 hbig hH hP hLinear hAdaptive hShort hRS hRL hBarrier hNo hReverse hAvoidReverse hAvoidPure
           exact (h k).not_gt hk
         have hR : ¬ OpenResidue (n%625) := by
           unfold OpenResidue
