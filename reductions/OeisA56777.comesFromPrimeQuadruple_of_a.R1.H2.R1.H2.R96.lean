@@ -17,6 +17,15 @@ primes divide the carrier, removing R235's extra-prime condition. Any carrier
 divisor coprime to U further improves the scaled bound. The maximal such divisor
 is computed from the carrier prime powers, and an adaptive extra-slot criterion
 allows fewer selected primes whenever the exact modulus budget pays for them.
+R239 further exploits every omitted prime being 1 modulo 3 and odd.
+Credit PR #248199 for the related combined 24^k divisibility; here the
+separate residue-class multipliers are inserted into the explicit CRT.
+Guess the number h of omitted primes 1 modulo 4 and l of primes 3 modulo 4.
+The two exact moments have mandatory respective divisors 12^h*6^l and
+2^h*4^l, of combined product 24^(h+l). Incorporating them before
+solving the congruences multiplies the guaranteed recovery lower bound
+by 24^(h+l), and improves the adaptive extra-slot criterion accordingly.
+The omitted product additionally has residue 7^l modulo 12.
 No finite global cutoff or full proof is claimed.
 Source: https://oeis.org/A056777
 -/
@@ -1630,6 +1639,330 @@ theorem third_recovery238 {m r p q B:ℕ}
     exact hURec ((cubic_card_free235 V W T hT hTop hBot hCard).trans (by have I:=Nat.mul_le_mul_right (U^2) (show 1≤83 by decide);simpa using I))
 
 
+
+/-- Counts of the two odd residue classes give stronger exact moment
+divisors: every omitted prime is 1 mod 3, and one of t-1,t+1 is
+a multiple of four. Their combined mandatory multiplier is 24 per prime. -/
+private theorem class_moment_divisors239 (W:Finset ℕ)
+    (hT:∀ t∈W,t%3=1)(hOdd:∀ t∈W,t%2=1):
+    ∃ h l:ℕ,h+l=W.card ∧
+      12^h*6^l∣pMinus174 W ∧ 2^h*4^l∣pPlus174 W ∧
+      (pProd174 W:ZMod 12)=(7:ZMod 12)^l := by
+  induction W using Finset.induction_on with
+  | empty => exact ⟨0,0,by simp[pMinus174,pPlus174,pProd174]⟩
+  | @insert t W ht ih =>
+    obtain ⟨h,l,hCard,hD,hG,hProd⟩:=ih
+      (fun x hx=>hT x (Finset.mem_insert_of_mem hx))
+      (fun x hx=>hOdd x (Finset.mem_insert_of_mem hx))
+    have ht3:=hT t (Finset.mem_insert_self _ _)
+    have ht2:=hOdd t (Finset.mem_insert_self _ _)
+    have hcard: (insert t W).card=W.card+1:=Finset.card_insert_of_notMem ht
+    have hMinus:pMinus174 (insert t W)=(t-1)*pMinus174 W:=Finset.prod_insert ht
+    have hPlus:pPlus174 (insert t W)=(t+1)*pPlus174 W:=Finset.prod_insert ht
+    have hProdIns:pProd174 (insert t W)=t*pProd174 W:=Finset.prod_insert ht
+    by_cases h4:t%4=1
+    · have hM:12∣t-1:=by omega
+      have hP:2∣t+1:=by omega
+      refine ⟨h+1,l,by omega,?_,?_,?_⟩
+      rw[hMinus, pow_succ,show 12^h*12*6^l=12*(12^h*6^l) by ring]
+      exact mul_dvd_mul hM hD
+      rw[hPlus, pow_succ,show 2^h*2*4^l=2*(2^h*4^l) by ring]
+      exact mul_dvd_mul hP hG
+      have ht12:(t:ZMod 12)=1:=(ZMod.natCast_eq_natCast_iff' t 1 12).mpr (by omega)
+      rw[hProdIns,Nat.cast_mul,ht12,hProd,one_mul]
+    · have hM:6∣t-1:=by omega
+      have hP:4∣t+1:=by omega
+      refine ⟨h,l+1,by omega,?_,?_,?_⟩
+      rw[hMinus, pow_succ,show 12^h*(6^l*6)=6*(12^h*6^l) by ring]
+      exact mul_dvd_mul hM hD
+      rw[hPlus, pow_succ,show 2^h*(4^l*4)=4*(2^h*4^l) by ring]
+      exact mul_dvd_mul hP hG
+      have ht12:(t:ZMod 12)=7:=(ZMod.natCast_eq_natCast_iff' t 7 12).mpr (by omega)
+      rw[hProdIns,Nat.cast_mul,ht12,hProd,pow_succ,mul_comm]
+
+private theorem class_multiplier239 (h l:ℕ):
+    (12^h*6^l)*(2^h*4^l)=24^(h+l) := by
+  calc
+    _=(12^h*2^h)*(6^l*4^l):=by ring
+    _=24^h*24^l:=by rw[←mul_pow,←mul_pow];norm_num
+    _=_:=by rw[pow_add]
+
+private def ClassRecovery239 (S:Finset ℕ)(r p q B:ℕ):Prop :=
+  r%3=2 ∧
+  ∀ V:Finset ℕ,V⊆S →
+    let U:=pProd174 V
+    let P:=pProd174 (S\V)
+    let W:=p*q
+    let H:=crossCarrier238 r
+    let C:=sigmaCarrier154 r
+    ∃ h l:ℕ,h+l=(S\V).card ∧
+    let a:=(r-1)*W*U
+    let b:=beta154 r p q*pMinus174 V*(12^h*6^l)
+    let d:=(r^2+r+1)*W^2*U
+    let g:=gamma154 r p q*pPlus174 V*(2^h*4^l)
+    let v:=b/(a.gcd b)
+    let w:=g/(d.gcd g)
+    let L:=v.lcm w
+    let z:=combineResidues235 v w (productResidue234 a b B) (productResidue234 d g (-(C:ℤ)))
+    (12^h*6^l∣pMinus174 (S\V)) ∧ (2^h*4^l∣pPlus174 (S\V)) ∧
+    (P:ZMod 12)=(7:ZMod 12)^l ∧ W.Coprime (b*g) ∧ U.Coprime b ∧ b*g∣(U.gcd C)*(2*r*H)*L ∧
+    961*r^2*W^3*U^2*24^(h+l)  ≤  2048*(U.gcd C)*H*L ∧
+    181629*U^2*24^(h+l) ≤ 2178*L ∧ 83*U^2*24^(h+l)  <  L ∧ P%L=z ∧
+    freeCarrier238 U C∣C ∧ (freeCarrier238 U C).Coprime U ∧
+    (∀ E:ℕ,E∣C → E.Coprime U → E∣freeCarrier238 U C) ∧
+    (P≤83*U^2*24^(h+l) → P < L ∧ P=z) ∧
+    (∀ E:ℕ,E∣C → E.Coprime U →
+      E*U.gcd C∣C ∧ 961*r^2*W^3*U^2*24^(h+l)*E  ≤  2048*H*C*L ∧
+      (2048*H*C*P < 961*r^2*W^3*U^2*24^(h+l)*E → P<L ∧ P=z) ∧
+      ∀ T j:ℕ,0 < T → (∀ t∈V,T≤t) → (∀ t∈S\V,t≤T) →
+        (S\V).card≤2*V.card+j → 2048*H*C*T^j < 961*r^2*W^3*24^(h+l)*E → P<L ∧ P=z) ∧
+    ∀ T:ℕ,0   <   T → (∀ t∈V,T ≤ t) → (∀ t∈S\V,t ≤ T) →
+      (S\V).card ≤ 2*V.card → P  <  L ∧ P=z
+
+theorem class_recovery239 {m r p q B:ℕ}
+    (hr:r.Prime)(hp:p.Prime)(hq:q.Prime)(hrp:r   <   p)(hpq:p   <   q)
+    (hR:4096  ≤  r)(hm:m≠0)(he:∀ t∈m.primeFactors,m.factorization t=1)
+    (hk:3  ≤  m.primeFactors.card)(hB:0   <   B)(hBr:B   <   r)
+    (hBM:B*(p*q)=carrier152 r)
+    (hPhi:(r-1)*(p*q)*m=beta154 r p q*m.totient+B)
+    (hSig:gamma154 r p q*σ 1 m=(r^2+r+1)*(p*q)^2*m+sigmaCarrier154 r):
+    ClassRecovery239 m.primeFactors r p q B := by
+  let S:=m.primeFactors
+  let W0:=p*q
+  let H:=crossCarrier238 r
+  let C:=sigmaCarrier154 r
+  let A:=(r-1)*W0
+  let D:=(r^2+r+1)*W0^2
+  let β:=beta154 r p q
+  let γ:=gamma154 r p q
+  have hAbove:=cofactor_above213 hR hrp hpq hm hBr he hPhi
+  have hNot3:¬3∣m:=by
+    intro hd
+    have J:3∈m.primeFactors:=Nat.mem_primeFactors.mpr ⟨Nat.prime_three,hd,hm⟩
+    have I:=hAbove 3 J
+    omega
+  obtain ⟨hPr,hQr,hT,hNon⟩:=cofactor_three_residues178 (B:=B) hr hp hq hR hrp hpq hm he hNot3 hSig
+  obtain ⟨hM3,_,hPhi3⟩:=cofactor_mod_three164 hm he hT
+  have hPhi9:9∣m.totient:=by
+    have I:(3:ℕ)^2∣3^m.primeFactors.card:=pow_dvd_pow 3 (by omega)
+    exact I.trans hPhi3
+  have hR3:=r_three164 hr.one_le (prime_three164 hr (by omega)) hPr hQr hM3 hPhi9 hBM hPhi
+  have hC3:3∣C:=by
+    have R:(r:ZMod 3)=2:=(ZMod.natCast_eq_natCast_iff' r 2 3).mpr hR3
+    apply (ZMod.natCast_eq_zero_iff C 3).mp
+    unfold C sigmaCarrier154
+    push_cast
+    rw[R]
+    decide
+  have hC:0   <   C:=(sigmaCarrier_bound156 hR).1
+  have hH:0   <   H:=by unfold H crossCarrier238;omega
+  obtain ⟨hHcap,hCcap⟩:=close_carrier_bounds238 hR
+  obtain ⟨hBcoef,hGcoef⟩:=repeated_coefficients238 hR hrp hpq
+  have hW0:0   <   W0:=Nat.mul_pos hp.pos hq.pos
+  have hm1:1  <  m:=by have J:=cofactor_size158 hm he hk;omega
+  have hBeta:r ≤ β:=by
+    have I:1 ≤ (p-1)*(q-1):=Nat.mul_pos (by omega) (by omega)
+    have J:=Nat.mul_le_mul_left r I
+    dsimp[β,beta154]
+    nlinarith only[J]
+  have hAp:A  <  β:=by
+    have hT:=Nat.totient_lt m hm1
+    have I:=Nat.mul_le_mul_left β (show m.totient+1 ≤ m by omega)
+    have E:A*m=β*m.totient+B:=hPhi
+    have J:A*m  <  β*m:=by nlinarith only[I,E,hBeta,hBr]
+    exact Nat.lt_of_mul_lt_mul_right J
+  have hBetaId:β+r*(p+q-1)=r*W0:=by
+    dsimp[β,beta154,W0]
+    zify[hp.one_le,hq.one_le,show 1 ≤ p+q by omega]
+    ring
+  have hAid:A+W0=r*W0:=by dsimp[A];zify[hr.one_le];ring
+  have hSlope:r*(p+q-1)  <  p*q:=by change r*(p+q-1) < W0;omega
+  have hW63:63*r^6≤W0^3:=repeated_product238 hR hrp hpq hSlope
+  have hW2:r^2  ≤  W0:=by
+    dsimp[W0]
+    rw[pow_two]
+    exact Nat.mul_le_mul hrp.le (by omega)
+  have hp0:0  <  β:=Nat.mul_pos (Nat.mul_pos hr.pos (by omega)) (by omega)
+  have hg0:0   <   γ:=Nat.mul_pos (pow_pos hr.pos _) (Nat.mul_pos (by positivity) (by positivity))
+  obtain ⟨hMP,hMS⟩:=squarefree_moments154 hm he
+  have hProdS:pProd174 S=m:=product156 hm he
+  have hMP':pMinus174 S=m.totient:=hMP.symm
+  have hMS':pPlus174 S=σ 1 m:=hMS.symm
+  have hPhiS:A*pProd174 S=β*pMinus174 S+B:=by rw[hProdS,hMP'];exact hPhi
+  have hSigS:γ*pPlus174 S=D*pProd174 S+C:=by rw[hProdS,hMS'];exact hSig
+  refine ⟨hR3,?_⟩
+  intro V hV
+  let W:=S\V
+  have hWT:∀ t∈W,t%3=1:=fun t ht=>hT t (Finset.mem_sdiff.mp ht).1
+  have hWO (t:ℕ)(ht:t∈W):t%2=1:=by
+    have hS':t∈S:=(Finset.mem_sdiff.mp ht).1
+    have htP:=Nat.prime_of_mem_primeFactors hS'
+    have hAbove':=hAbove t hS'
+    exact htP.eq_two_or_odd.resolve_left (by omega)
+  obtain ⟨h,l,hCard,hFD,hGD,hProdClass⟩:=class_moment_divisors239 W hWT hWO
+  refine ⟨h,l,hCard,?_⟩
+  obtain ⟨F,hF⟩:=hFD
+  obtain ⟨G0,hG0⟩:=hGD
+  let U:=pProd174 V
+  let P:=pProd174 W
+  let a:=A*U
+  let b:=β*pMinus174 V*(12^h*6^l)
+  let d:=D*U
+  let g:=γ*pPlus174 V*(2^h*4^l)
+  let v:=b/(a.gcd b)
+  let w:=g/(d.gcd g)
+  let L:=v.lcm w
+  let G:=U.gcd C
+  let z:=combineResidues235 v w (productResidue234 a b B) (productResidue234 d g (-(C:ℤ)))
+  have hUnion:V∪W=S:=Finset.union_sdiff_of_subset hV
+  have hDis:Disjoint V W:=Finset.disjoint_sdiff
+  have hS2:∀ t∈S,2 ≤ t:=fun t ht=>(Nat.prime_of_mem_primeFactors ht).two_le
+  obtain ⟨hU,hFV,hGV,hFP,hPG⟩:=prod_pos174 V (fun t ht=>hS2 t (hV ht))
+  obtain ⟨hP,hFW,hGW,hFWP,hPWG⟩:=prod_pos174 W (fun t ht=>hS2 t (Finset.mem_sdiff.mp ht).1)
+  have hProd:pProd174 S=U*P:=by rw[←hUnion];exact Finset.prod_union hDis
+  have hMinus:pMinus174 S=pMinus174 V*pMinus174 W:=by rw[←hUnion];exact Finset.prod_union hDis
+  have hPlus:pPlus174 S=pPlus174 V*pPlus174 W:=by rw[←hUnion];exact Finset.prod_union hDis
+  have hPhiW:a*P=b*F+B:=by rw[hProd,hMinus,hF] at hPhiS;dsimp[a,b];nlinarith only[hPhiS]
+  have hSigW:g*G0=d*P+C:=by rw[hProd,hPlus,hG0] at hSigS;dsimp[d,g];nlinarith only[hSigS]
+  have hb:0  <  b:=Nat.mul_pos (Nat.mul_pos hp0 hFV) (by positivity)
+  have hg:0  <  g:=Nat.mul_pos (Nat.mul_pos hg0 hGV) (by positivity)
+  have hv:0   <   v:=Nat.div_gcd_pos_of_pos_right a hb
+  have hw:0   <   w:=Nat.div_gcd_pos_of_pos_right d hg
+  have hL:0   <   L:=Nat.lcm_pos hv hw
+  have hG:0   <   G:=Nat.gcd_pos_of_pos_right U hC
+  have haW:W0∣a:=by dsimp[a,A]; exact dvd_mul_of_dvd_left (dvd_mul_left _ _) _
+  have hdW:W0∣d:=by
+    dsimp[d,D]
+    exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_right (dvd_pow_self _ (by decide:2≠0)) _) _
+  have hWCop:W0.Coprime (b*g):=
+    repeated_primes_coprime238 hR hp hq hrp hpq hB hBr hBM haW hdW hPhiW hSigW
+  have hUb : U.Coprime b := by
+    apply Nat.coprime_prod_left_iff.mpr
+    intro t ht
+    have htp:t.Prime:=Nat.prime_of_mem_primeFactors (hV ht)
+    apply htp.coprime_iff_not_dvd.mpr
+    intro htb
+    have htU:t∣U:=Finset.dvd_prod_of_mem (fun t:ℕ=>t) ht
+    have hta:t∣a:=dvd_mul_of_dvd_right htU A
+    have J:=Nat.dvd_sub (dvd_mul_of_dvd_left hta P) (dvd_mul_of_dvd_left htb F)
+    rw[hPhiW,Nat.add_sub_cancel_left] at J
+    have K:=Nat.le_of_dvd hB J
+    have I:=hAbove t (hV ht)
+    omega
+  have hDvd0: b*g∣G*(D*B+A*C)*L :=
+    (joint_content235 A D U b g B C P F G0
+      hb hg hC hUb hPhiW hSigW).2.2
+  have hE:D*B+A*C=W0*(2*r*H):=cross_factor238 r p q B hr.one_le hBM
+  rw[hE,show G*(W0*(2*r*H))*L=W0*(G*(2*r*H)*L) by ring] at hDvd0
+  have hDvd:b*g∣G*(2*r*H)*L:=hWCop.symm.dvd_of_dvd_mul_left hDvd0
+  have hCross:b*g ≤ G*(2*r*H)*L:=Nat.le_of_dvd (by positivity) hDvd
+  have hNear:31*U ≤ 32*pMinus174 V:=near_phi_prefix238 S V r p q B hR hrp hpq hBr hS2 hV hPhiS
+  have hBg0:961*r^3*W0^3*U^2 ≤ 1024*((β*pMinus174 V)*(γ*pPlus174 V)):=by
+    change 31*r*W0 ≤ 32*β at hBcoef
+    change r^2*W0^2 ≤ γ at hGcoef
+    have I:=Nat.mul_le_mul (Nat.mul_le_mul hBcoef hGcoef) (Nat.mul_le_mul hNear hPG)
+    nlinarith only[I]
+  have hBG:b*g=((β*pMinus174 V)*(γ*pPlus174 V))*24^(h+l):=by
+    dsimp[b,g]
+    calc
+      _=((β*pMinus174 V)*(γ*pPlus174 V))*((12^h*6^l)*(2^h*4^l)):=by ring
+      _=_:=by rw[class_multiplier239]
+  have hBg:961*r^3*W0^3*U^2*24^(h+l) ≤ 1024*(b*g):=by
+    rw[hBG]
+    have I:=Nat.mul_le_mul_right (24^(h+l)) hBg0
+    nlinarith only[I]
+  have hScaled:961*r^2*W0^3*U^2*24^(h+l) ≤ 2048*G*H*L:=by
+    have J:=Nat.mul_le_mul_left 1024 hCross
+    have I:r*(961*r^2*W0^3*U^2*24^(h+l)) ≤ r*(2048*G*H*L):=by nlinarith only[hBg,J]
+    exact Nat.le_of_mul_le_mul_left I hr.pos
+  have h3U:(3:ℕ).Coprime U:=by
+    apply Nat.coprime_prod_right_iff.mpr
+    intro t ht
+    have htP:=Nat.prime_of_mem_primeFactors (hV ht)
+    have hct:t.Coprime 3:=htP.coprime_iff_not_dvd.mpr (fun H=>by
+      have K:=Nat.le_of_dvd (by decide:0  <  3) H
+      have I:=hAbove t (hV ht)
+      omega)
+    exact hct.symm
+  have h3G:3*G∣C:=carrier_divisor238 U C 3 hC3 h3U
+  have h3GC:3*G ≤ C:=Nat.le_of_dvd hC h3G
+  change 32*H ≤ 33*r^4 at hHcap
+  change 32*C ≤ 33*r^4 at hCcap
+  have hGcap:96*G ≤ 33*r^4:=by
+    have I:=Nat.mul_le_mul_left 32 h3GC
+    nlinarith only[I,hCcap]
+  have hGH:3072*G*H ≤ 1089*r^8:=by
+    have I:=Nat.mul_le_mul hGcap hHcap
+    nlinarith only[I]
+  have hRatio:181629*U^2*24^(h+l) ≤ 2178*L:=by
+    have I:=Nat.mul_le_mul_left 3 hScaled
+    have J:=Nat.mul_le_mul_right (2*L) hGH
+    have K:=Nat.mul_le_mul_left (2883*r^2*U^2*24^(h+l)) hW63
+    have E:r^8*(181629*U^2*24^(h+l))≤r^8*(2178*L):=by nlinarith only[I,J,K]
+    exact Nat.le_of_mul_le_mul_left E (by positivity)
+  have hBigger:83*U^2*24^(h+l)  <  L:=by
+    have I:0  <  U^2*24^(h+l):=by positivity
+    have J:181629*(U^2*24^(h+l)) ≤ 2178*L:=by nlinarith only[hRatio]
+    have K:83*(U^2*24^(h+l)) < L:=by omega
+    nlinarith only[K]
+  have hpI:(a:ℤ)*P=(b:ℤ)*F+B:=by exact_mod_cast hPhiW
+  have hsI':(g:ℤ)*G0=(d:ℤ)*P+C:=by exact_mod_cast hSigW
+  have hsI:(d:ℤ)*P=(g:ℤ)*G0+(-(C:ℤ)):=by linarith
+  have Rp:=signed_moment_residue234 a b P F B hb hpI
+  have Rs:=signed_moment_residue234 d g P G0 (-(C:ℤ)) hg hsI
+  have hRes:P%L=z:=by
+    have J:=combined_residue235 v w P hv hw
+    change P%v=productResidue234 a b B at Rp
+    change P%w=productResidue234 d g (-(C:ℤ)) at Rs
+    rw[Rp,Rs] at J
+    exact J
+  have hRec (hLt:P   <   L):P  <  L ∧ P=z:=⟨hLt,by rwa[Nat.mod_eq_of_lt hLt] at hRes⟩
+  have hURec (hPU:P≤83*U^2*24^(h+l)):P  <  L ∧ P=z:=hRec (hPU.trans_lt hBigger)
+  change (12^h*6^l∣pMinus174 W) ∧ (2^h*4^l∣pPlus174 W) ∧ (P:ZMod 12)=(7:ZMod 12)^l ∧ W0.Coprime (b*g) ∧ U.Coprime b ∧ b*g∣G*(2*r*H)*L ∧
+    961*r^2*W0^3*U^2*24^(h+l) ≤ 2048*G*H*L ∧ 181629*U^2*24^(h+l) ≤ 2178*L ∧ 83*U^2*24^(h+l)  <  L ∧ P%L=z ∧ _
+  obtain ⟨hFreeD,hFreeCo,hFreeMax⟩:=freeCarrier_max238 U C hC.ne'
+  refine ⟨⟨F,hF⟩,⟨G0,hG0⟩,hProdClass,hWCop,hUb,hDvd,hScaled,hRatio,hBigger,hRes,hFreeD,hFreeCo,hFreeMax,hURec,?_,?_⟩
+  · intro E hE hCo
+    have hEG:E*G∣C:=carrier_divisor238 U C E hE hCo
+    have hEGC:E*G ≤ C:=Nat.le_of_dvd hC hEG
+    have I:=Nat.mul_le_mul_right E hScaled
+    have J:=Nat.mul_le_mul_right (2048*H*L) hEGC
+    have hBound:961*r^2*W0^3*U^2*24^(h+l)*E ≤ 2048*H*C*L:=by nlinarith only[I,J]
+    refine ⟨hEG,hBound,?_,?_⟩
+    · intro hSmall
+      apply hRec
+      exact Nat.lt_of_mul_lt_mul_left (hSmall.trans_le hBound)
+    · intro T j hT hTop hBot hCard hBudget
+      have hUp:T^V.card≤U:=by
+        calc
+          _=∏ _t∈V,T:=by simp
+          _≤U:=by dsimp[U,pProd174];exact Finset.prod_le_prod' hTop
+      have hPp:P≤T^W.card:=by
+        calc
+          _≤∏ _t∈W,T:=by dsimp[P,pProd174];exact Finset.prod_le_prod' hBot
+          _=_:=by simp
+      have hUp2:T^(2*V.card)≤U^2:=by
+        rw[mul_comm 2 V.card,pow_mul]
+        exact Nat.pow_le_pow_left hUp _
+      have hCap:P≤T^j*U^2:=by
+        calc
+          P≤T^W.card:=hPp
+          _≤T^(2*V.card+j):=Nat.pow_le_pow_right hT hCard
+          _=T^j*T^(2*V.card):=by rw[pow_add,mul_comm]
+          _≤T^j*U^2:=Nat.mul_le_mul_left _ hUp2
+      have I:=Nat.mul_le_mul_left (2048*H*C) hCap
+      change 2048*H*C*T^j < 961*r^2*W0^3*24^(h+l)*E at hBudget
+      have J:=Nat.mul_lt_mul_of_pos_right hBudget (show 0 < U^2 by positivity)
+      have hSmall:2048*H*C*P < 961*r^2*W0^3*U^2*24^(h+l)*E:=by nlinarith only[I,J]
+      exact hRec (Nat.lt_of_mul_lt_mul_left (hSmall.trans_le hBound))
+  · intro T hT hTop hBot hCard
+    apply hURec
+    have I:=cubic_card_free235 V W T hT hTop hBot hCard
+    have J:=Nat.mul_le_mul_left (83*U^2) (Nat.succ_le_of_lt (show 0 < 24^(h+l) by positivity))
+    have K:=Nat.mul_le_mul_right (U^2) (show 1≤83 by decide)
+    nlinarith only[I,J,K]
+
+
 end Pair78
 
 namespace OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R96
@@ -1669,7 +2002,8 @@ def H2 : Prop :=
       m ≤ Pair78.rootCap174 r ∧
       Pair78.PrefixRules174 m.primeFactors ((r-1)*(p*q)) (Pair78.beta154 r p q) B
         ((r^2+r+1)*(p*q)^2) (Pair78.gamma154 r p q) (Pair78.sigmaCarrier154 r) ∧
-      Pair78.ThirdRecovery238 m.primeFactors r p q B) → False
+      Pair78.ThirdRecovery238 m.primeFactors r p q B ∧
+      Pair78.ClassRecovery239 m.primeFactors r p q B) → False
 
 theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1.H2 := by
   intro outside inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc
@@ -1684,8 +2018,9 @@ theorem main : H1 → H2 → OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2
       Pair78.finite_height174 hr hs hrs hp hq hrp hpq hR hu hm he hcp hcq hU hab' hphi hsig
     obtain ⟨hP,hS⟩:=Pair78.moments154 hr hs hrs hp hq hpq.ne hcp hcq hU hab' hphi hsig hBM
     have hThird:=Pair78.third_recovery238 hr hp hq hrp hpq hR hm0 he hCard hB hBr hBM hP hS
+    have hClass:=Pair78.class_recovery239 hr hp hq hrp hpq hR hm0 he hCard hB hBr hBM hP hS
     exact inside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h huBound hsBound
-      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hK,hmBound,hmCap,hRules,hThird⟩
+      ⟨p,q,m,B,hp,hq,hrp,hpq,hm,hcp,hcq,hU,he,hB,hBr,hBM,hK,hmBound,hmCap,hRules,hThird,hClass⟩
   · exact outside u r s j d hu hu1 hr hs hrs hr4 hs8 hj hd hab hphi hsig hc h
 
 end OMA.R_OeisA56777_comesFromPrimeQuadruple_of_a_R1_H2_R1_H2_R96
